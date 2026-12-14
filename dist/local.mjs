@@ -34842,16 +34842,23 @@ var ConfirmRequired = class extends ArcGISError {
 function requireConfirm(confirm2, action, preview, hint) {
   if (!confirm2) throw new ConfirmRequired(action, redactSecrets(preview), hint);
 }
+var sink = null;
+function setAuditSink(next) {
+  sink = next;
+}
+function emit(record2) {
+  const line = JSON.stringify(record2);
+  if (!sink) {
+    console.log(line);
+    return;
+  }
+  sink(line);
+}
 function audit(props, record2) {
-  console.log(JSON.stringify({ audit: {
-    time: (/* @__PURE__ */ new Date()).toISOString(),
-    user: props.username,
-    portal: props.portal,
-    ...record2
-  } }));
+  emit({ audit: { time: (/* @__PURE__ */ new Date()).toISOString(), user: props.username, portal: props.portal, ...record2 } });
 }
 function logCall(props, record2) {
-  console.log(JSON.stringify({ call: { time: (/* @__PURE__ */ new Date()).toISOString(), user: props.username, portal: props.portal, ...record2 } }));
+  emit({ call: { time: (/* @__PURE__ */ new Date()).toISOString(), user: props.username, portal: props.portal, ...record2 } });
 }
 var MAX_EDITS = 5e3;
 var MAX_UPLOAD_CHARS = 5e6;
@@ -47483,10 +47490,60 @@ function registerTools(server, props, extraHosts = [], maxSubrequests = DEFAULT_
 // src/local/auth.ts
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync as existsSync2, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
+
+// src/local/audit.ts
+import { appendFileSync, existsSync, renameSync, rmSync, statSync } from "node:fs";
+var DEFAULT_AUDIT_MAX_BYTES = 10 * 1024 * 1024;
+var DEFAULT_AUDIT_MAX_FILES = 5;
+function rotate(file2, maxFiles) {
+  if (maxFiles < 1) {
+    rmSync(file2, { force: true });
+    return;
+  }
+  rmSync(`${file2}.${maxFiles}`, { force: true });
+  for (let i = maxFiles - 1; i >= 1; i--) {
+    if (existsSync(`${file2}.${i}`)) renameSync(`${file2}.${i}`, `${file2}.${i + 1}`);
+  }
+  renameSync(file2, `${file2}.1`);
+}
+function fileAuditSink(file2, options = {}) {
+  const maxBytes = options.maxBytes && options.maxBytes > 0 ? options.maxBytes : DEFAULT_AUDIT_MAX_BYTES;
+  const maxFiles = options.maxFiles !== void 0 && options.maxFiles >= 0 ? options.maxFiles : DEFAULT_AUDIT_MAX_FILES;
+  const warn = options.warn ?? ((message) => console.error(message));
+  let warned = false;
+  return (line) => {
+    try {
+      const size = existsSync(file2) ? statSync(file2).size : 0;
+      const bytes = Buffer.byteLength(line, "utf8") + 1;
+      if (size > 0 && size + bytes > maxBytes) rotate(file2, maxFiles);
+      appendFileSync(file2, `${line}
+`, { mode: 384 });
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      if (!warned) {
+        warned = true;
+        warn(`audit: cannot write ${file2} (${reason}); the audit lines go to the console instead.`);
+      }
+      console.log(line);
+    }
+  };
+}
+function auditFileFromEnv(env2) {
+  const file2 = String(env2.MCP_AUDIT_FILE ?? "").trim() || void 0;
+  const bytes = Number(env2.MCP_AUDIT_MAX_BYTES);
+  const files = Number(env2.MCP_AUDIT_MAX_FILES);
+  return {
+    file: file2,
+    maxBytes: Number.isFinite(bytes) && bytes > 0 ? Math.trunc(bytes) : DEFAULT_AUDIT_MAX_BYTES,
+    maxFiles: Number.isInteger(files) && files >= 0 ? files : DEFAULT_AUDIT_MAX_FILES
+  };
+}
+
+// src/local/auth.ts
 var directFetch = globalThis.fetch.bind(globalThis);
 var env = (name) => {
   const value = process.env[name]?.trim();
@@ -47516,7 +47573,8 @@ function configFromEnv() {
     extraHosts: (env("ARCGIS_EXTRA_HOSTS") || "").split(",").map((h) => h.trim()).filter(Boolean),
     maxSubrequests: Number(env("MAX_SUBREQUESTS")) || void 0,
     structured: (env("STRUCTURED_CONTENT") || "false").toLowerCase() === "true",
-    policy: policyFromEnv(process.env)
+    policy: policyFromEnv(process.env),
+    audit: auditFileFromEnv(process.env)
   };
 }
 function tokenCacheFile(portal) {
@@ -47526,7 +47584,7 @@ function tokenCacheFile(portal) {
 }
 function readCachedTokens(portal) {
   const file2 = tokenCacheFile(portal);
-  if (!existsSync(file2)) return null;
+  if (!existsSync2(file2)) return null;
   try {
     return JSON.parse(readFileSync(file2, "utf8"));
   } catch {
@@ -47891,7 +47949,7 @@ function withToken(request, body, token) {
 }
 
 // src/local/env.ts
-import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
+import { existsSync as existsSync3, readFileSync as readFileSync2 } from "node:fs";
 import { dirname, join as join2 } from "node:path";
 import { fileURLToPath } from "node:url";
 function loadEnvFiles() {
@@ -47901,7 +47959,7 @@ function loadEnvFiles() {
   for (const root of roots) {
     for (const name of [".dev.vars", ".env"]) {
       const file2 = join2(root, name);
-      if (!existsSync2(file2)) continue;
+      if (!existsSync3(file2)) continue;
       loaded.push(file2);
       for (const line of readFileSync2(file2, "utf8").split(/\r?\n/)) {
         const trimmed = line.trim();
@@ -47954,6 +48012,15 @@ async function main() {
   note(`config from ${files.length ? files.join(", ") : "the environment only"}`);
   const cfg = configFromEnv();
   note(`portal ${cfg.portal} \xB7 ${describe3(cfg)}`);
+  if (cfg.audit.file) {
+    setAuditSink(fileAuditSink(cfg.audit.file, {
+      maxBytes: cfg.audit.maxBytes,
+      maxFiles: cfg.audit.maxFiles,
+      warn: (message) => note(message)
+    }));
+    note(`audit log ${cfg.audit.file} (rotate at ${cfg.audit.maxBytes} bytes, keep ${cfg.audit.maxFiles})`);
+  }
+  if (cfg.policy.readOnly) note("read-only: only read actions run, and a write is refused before it is sent");
   const manager = new TokenManager(cfg, note);
   const props = emptyProps(cfg);
   installTokenRefresh(manager, props, note);

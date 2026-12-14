@@ -10,6 +10,10 @@
  *   ARCGIS_USERNAME / ARCGIS_PASSWORD      for AUTH_MODE=password
  *   ARCGIS_TOKEN                           for AUTH_MODE=token
  *   ARCGIS_CLIENT_ID (+ ARCGIS_CLIENT_SECRET, ARCGIS_OAUTH_PORT)  for AUTH_MODE=oauth
+ *   MCP_READ_ONLY=1     expose read actions only; every write is refused before it is sent
+ *   MCP_TOOLS=a,b,c     expose only these tools
+ *   MCP_AUDIT_FILE      append one JSON line per call and per write to this file (rotated)
+ *   MCP_AUDIT_MAX_BYTES / MCP_AUDIT_MAX_FILES   rotation size (default 10 MiB) and how many files to keep (5)
  *
  * stdout carries the MCP protocol; every log line goes to stderr.
  */
@@ -23,6 +27,8 @@ import { buildProps, configFromEnv, currentToken, emptyProps, installTokenRefres
 import { loadEnvFiles } from "./local/env";
 import { VERSION } from "./pages/identity";
 import { nodeVersionProblem } from "./local/runtime";
+import { fileAuditSink } from "./local/audit";
+import { setAuditSink } from "./tools/shared/safety";
 
 function note(message: string): void {
 	for (const line of message.split("\n")) process.stderr.write(`[arcgis-web-mcp] ${line}\n`);
@@ -53,6 +59,14 @@ async function main(): Promise<void> {
 
 	const cfg = configFromEnv();
 	note(`portal ${cfg.portal} · ${describe(cfg)}`);
+	// The audit trail on disk, when the operator asked for one: one JSON line per call and per write, rotated, and the
+	// console when the file cannot be written. Installed before the first tool call, so no call is ever unaudited.
+	if (cfg.audit.file) {
+		setAuditSink(fileAuditSink(cfg.audit.file, { maxBytes: cfg.audit.maxBytes, maxFiles: cfg.audit.maxFiles,
+			warn: (message) => note(message) }));
+		note(`audit log ${cfg.audit.file} (rotate at ${cfg.audit.maxBytes} bytes, keep ${cfg.audit.maxFiles})`);
+	}
+	if (cfg.policy.readOnly) note("read-only: only read actions run, and a write is refused before it is sent");
 
 	const manager = new TokenManager(cfg, note);
 	const props = emptyProps(cfg);

@@ -21,6 +21,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ArcGISProps, ArcGISError, arcgisRequest, challengeFor, type Fetch, randomVerifier, sharingUrl } from "../arcgis";
 import { policyFromEnv, type ToolPolicy } from "../tools/policy";
+import { auditFileFromEnv } from "./audit";
 
 /**
  * The platform fetch, captured before installTokenRefresh replaces globalThis.fetch: sign-in requests must not go
@@ -46,6 +47,8 @@ export type LocalConfig = {
 	structured: boolean;
 	/** What this deployment exposes: MCP_READ_ONLY and MCP_TOOLS, read once at start-up. */
 	policy: ToolPolicy;
+	/** Where the audit lines go: MCP_AUDIT_FILE, or the console when unset. */
+	audit: { file?: string; maxBytes: number; maxFiles: number };
 };
 
 const env = (name: string): string | undefined => {
@@ -79,6 +82,7 @@ export function configFromEnv(): LocalConfig {
 		maxSubrequests: Number(env("MAX_SUBREQUESTS")) || undefined,
 		structured: (env("STRUCTURED_CONTENT") || "false").toLowerCase() === "true",
 		policy: policyFromEnv(process.env),
+		audit: auditFileFromEnv(process.env),
 	};
 }
 

@@ -14,6 +14,7 @@ const cfg = (over: Partial<LocalConfig> = {}): LocalConfig => ({
 	extraHosts: [],
 	structured: false,
 	policy: OPEN_POLICY,
+	audit: { maxBytes: 10 * 1024 * 1024, maxFiles: 5 },
 	...over,
 });
 
