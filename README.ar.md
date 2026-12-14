@@ -178,7 +178,74 @@ claude mcp add arcgis -- node /absolute/path/arcgis-web-mcp-portal/dist/local.mj
 
 ---
 
-## 4) المسار التاني: Cloudflare Worker (لو البوابة متاحة من الإنترنت)
+## 4) التشغيل بـ npx (من غير clone ولا build)
+
+مش محتاج تنزّل الريبو ولا تبنيه. `npx` بيجيب الحزمة من GitHub ويشغّل الباينري المبني `dist/local.mjs` على طول:
+
+```bash
+npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+`npx` بياخد من فرع `main`. لو عايز تجرّب فرع تاني، زوّد `#اسم-الفرع` في الآخر:
+
+```bash
+npx -y github:mahmoudamgad/arcgis-portal-hub#feat/npx
+```
+
+### 4.1 الإعداد مع npx
+
+`npx` بيشتغل من غير مجلد مشروع، فمفيش `.dev.vars` جنبه. الإعدادات بتيجي من متغيرات البيئة:
+
+```bash
+ARCGIS_PORTAL_URL=https://gis.example.com/portal \
+AUTH_MODE=password \
+ARCGIS_USERNAME=your_username \
+ARCGIS_PASSWORD=your_password \
+npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+أو من ملف العميل:
+
+```json
+{
+  "mcpServers": {
+    "arcgis": {
+      "command": "npx",
+      "args": ["-y", "github:mahmoudamgad/arcgis-portal-hub"],
+      "env": {
+        "ARCGIS_PORTAL_URL": "https://gis.example.com/portal",
+        "AUTH_MODE": "password",
+        "ARCGIS_USERNAME": "your_username",
+        "ARCGIS_PASSWORD": "your_password"
+      }
+    }
+  }
+}
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add arcgis \
+  --env ARCGIS_PORTAL_URL=https://gis.example.com/portal \
+  --env AUTH_MODE=password \
+  --env ARCGIS_USERNAME=your_username \
+  --env ARCGIS_PASSWORD=your_password \
+  -- npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+### 4.2 ملاحظات
+
+- بيحتاج **Node.js 22 أو أحدث**.
+- أول تشغيل بينزّل الحزمة (حوالي 2MB) وبيخزّنها في كاش `npx`، فالمرات اللي بعدها أسرع.
+- اسم الباينري `arcgis-portal-hub`. لو ثبّتت الحزمة: `npx arcgis-portal-hub` أو `node_modules/.bin/arcgis-portal-hub`.
+- مفيش build على جهازك: `dist/local.mjs` متتبَّع في الريبو وجاهز.
+- `npm pack` بيضمّن `dist/local.mjs` والـREADMEs و`.dev.vars.example` بس (قايمة `files` في `package.json`)، فالحزمة صغيرة.
+- لو شغّلت الباينري من جوه مجلد فيه `.dev.vars` أو `.env`، السيرفر بيقراهم زي العادي.
+
+---
+
+## 5) المسار التاني: Cloudflare Worker (لو البوابة متاحة من الإنترنت)
 
 Cloudflare Worker مش بيوصل شبكة داخلية أو VPN، فالمسار ده للبوابات المنشورة على الإنترنت بس.
 
@@ -203,7 +270,7 @@ npx wrangler deploy
 
 ---
 
-## 5) اللي محتاج حساباتك
+## 6) اللي محتاج حساباتك
 
 | الحاجة | مين يعملها | ملاحظات |
 |---|---|---|
@@ -215,7 +282,7 @@ npx wrangler deploy
 
 ---
 
-## 6) مشاكل شائعة
+## 7) مشاكل شائعة
 
 | اللي بيظهر | السبب والحل |
 |---|---|
@@ -229,7 +296,7 @@ npx wrangler deploy
 
 ---
 
-## 7) الأدوات: 26 أداة، وكل واحدة بتغطي إيه من قايمة الـ31
+## 8) الأدوات: 26 أداة، وكل واحدة بتغطي إيه من قايمة الـ31
 
 الأساس 20 أداة من أحمد، واتضافوا 4 أدوات جديدة (آخر أربعة في الجدول):
 
@@ -283,7 +350,7 @@ npx wrangler deploy
 
 ---
 
-## 8) التحقق اللي اتعمل
+## 9) التحقق اللي اتعمل
 
 ```
 npm ci                         -> 337 packages
@@ -312,7 +379,7 @@ npx wrangler deploy --dry-run  -> Total Upload 1351 KiB / gzip 369 KiB (مسار
 
 ---
 
-## 9) هيكل المشروع
+## 10) هيكل المشروع
 
 ```
 arcgis-web-mcp-portal/
@@ -335,7 +402,7 @@ arcgis-web-mcp-portal/
 
 ---
 
-## 10) أوامر سريعة
+## 11) أوامر سريعة
 
 ```bash
 npm ci                       # تثبيت
