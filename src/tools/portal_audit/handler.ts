@@ -3,7 +3,7 @@
  * edit, what nobody has touched for a long time, and where credits and storage stand. It changes nothing; what it
  * finds is acted on with portal_share, portal_layer_schema or portal_item.
  */
-import { ArcGISError, hostAllowed } from "../../arcgis";
+import { ArcGISError } from "../../arcgis";
 import type { Ctx } from "../shared/context";
 import { iso, itemCard } from "../shared/format";
 import { portalSelf } from "../shared/items";
@@ -76,7 +76,9 @@ export async function contentAudit(ctx: Ctx, args: AuditArgs) {
 		const items = await mapLimit(results, SERVICES_AT_ONCE, async (it) => {
 			const card: Record<string, unknown> = { ...itemCard(it, ctx.props.portal), views: it.numViews ?? null };
 			if (it.type !== "Feature Service" || !it.url) return card;
-			if (!hostAllowed(it.url, ctx.props.portal, ctx.extraHosts)) return { ...card, editable_by_anyone: null, capabilities: "not checked: outside your portal" };
+			// a public item can point anywhere: only the portal's own hosts get the token (learned on the first miss)
+			const own = ctx.hosts.allows(it.url) || await ctx.ensureAllowed(it.url).then(() => true, () => false);
+			if (!own) return { ...card, editable_by_anyone: null, capabilities: "not checked: outside your portal" };
 			if ((ctx.budget?.left() ?? Infinity) < 1) return { ...card, editable_by_anyone: null, capabilities: "not checked: request limit" };
 			try {
 				const capabilities = String((await ctx.request(it.url)).capabilities ?? "");

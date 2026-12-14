@@ -60,11 +60,12 @@ function progressTo(extra: any): Ctx["progress"] {
 }
 
 export function registerTools(server: McpServer, props: ArcGISProps, extraHosts: string[] = [],
-	maxSubrequests = DEFAULT_MAX_SUBREQUESTS, options: { structured?: boolean } = {}): void {
+	maxSubrequests = DEFAULT_MAX_SUBREQUESTS, options: { structured?: boolean; auth?: () => Promise<void> } = {}): void {
 	for (const t of TOOLS) {
 		server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.schema, annotations: t.annotations },
 			async (args: any, extra: any) => {
-				const ctx = makeCtx(props, extraHosts, maxSubrequests, { progress: progressTo(extra) }); // a fresh budget per call
+				const ctx = makeCtx(props, extraHosts, maxSubrequests,
+					{ progress: progressTo(extra), auth: options.auth }); // a fresh budget per call
 				const started = Date.now();
 				const result = await envelope(ctx.props, () => t.handle(ctx, args));
 				logCall(props, { tool: t.name, action: typeof args?.action === "string" ? args.action : null, ok: result.ok,

@@ -37,7 +37,8 @@ export async function envelope(props: ArcGISProps, body: () => Promise<unknown>)
 	} catch (e) {
 		const code = e instanceof ArcGISError ? e.code : "exception";
 		const error = scrub(e instanceof Error ? e.message : String(e), props.accessToken, props.refreshToken);
-		const extra = e instanceof ConfirmRequired ? { preview: e.preview, ...(e.hint ? { hint: e.hint } : {}) } : {};
+		const extra = e instanceof ConfirmRequired ? { preview: e.preview, ...(e.hint ? { hint: e.hint } : {}) }
+			: e instanceof ArcGISError && e.auth ? { auth: e.auth } : {};
 		return { ok: false, error, code, ...extra };
 	}
 }

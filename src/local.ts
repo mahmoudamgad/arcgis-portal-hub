@@ -19,8 +19,9 @@ import { MCP_INSTRUCTIONS, MCP_SERVER_INFO } from "./pages/identity";
 import { registerPrompts } from "./prompts";
 import { registerTools } from "./tools";
 import { DEFAULT_MAX_SUBREQUESTS } from "./tools/shared/context";
-import { buildProps, configFromEnv, emptyProps, installTokenRefresh, type LocalConfig, TokenManager } from "./local/auth";
+import { buildProps, configFromEnv, currentToken, emptyProps, installTokenRefresh, type LocalConfig, TokenManager } from "./local/auth";
 import { loadEnvFiles } from "./local/env";
+import { nodeVersionProblem } from "./local/runtime";
 
 function note(message: string): void {
 	for (const line of message.split("\n")) process.stderr.write(`[arcgis-web-mcp] ${line}\n`);
@@ -33,6 +34,13 @@ function describe(cfg: LocalConfig): string {
 }
 
 async function main(): Promise<void> {
+	// First, before anything else can fail quietly: an old Node must say so, not hang.
+	const tooOld = nodeVersionProblem(process.versions.node);
+	if (tooOld) {
+		note(tooOld);
+		process.exit(1);
+	}
+
 	const files = loadEnvFiles();
 	note(`config from ${files.length ? files.join(", ") : "the environment only"}`);
 
@@ -55,7 +63,8 @@ async function main(): Promise<void> {
 	serveStdio(() => {
 		const server = new McpServer(MCP_SERVER_INFO, { instructions: MCP_INSTRUCTIONS });
 		registerTools(server, props, cfg.extraHosts, cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
-			{ structured: cfg.structured });
+			// every tool call signs in (or renews) first, so a failed start-up is not sticky: see currentToken
+			{ structured: cfg.structured, auth: () => currentToken(manager, props) });
 		registerPrompts(server);
 		return server;
 	});

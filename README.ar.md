@@ -30,7 +30,7 @@
 
 ## 2) المتطلبات
 
-- **Node.js 22 أو أحدث** (النسخة اللي اتجرّب عليها: 22.24).
+- **Node.js 22 أو أحدث** (النسخة اللي اتجرّب عليها: 22.24). على Node أقدم من كده السيرفر **بيرفض يشتغل** وبيطبع رسالة واضحة على stderr وبيرجع بكود خطأ، بدل ما يفضل معلّق من غير ما يقول حاجة.
 - **حساب ArcGIS** على البورتال، بصلاحية تنشر محتوى (Publisher أو أعلى) لو هتستخدم أدوات الكتابة.
 - الجهاز لازم يكون **شايف البورتال** (نفس الشبكة أو VPN). مفيش أي حاجة على الإنترنت مطلوبة.
 
@@ -80,6 +80,8 @@ POST {portal}/sharing/rest/generateToken
 
 ويستخدم التوكن في كل الطلبات، ويجدده قبل انتهائه بدقيقتين (أو فورًا لو البورتال رد `498`). مفيش متصفح ومفيش OAuth app.
 
+مسار `generateToken` مش متركّب من رابط البورتال: السيرفر بيقرا `GET {portal}/sharing/rest/info` وبيستخدم `authInfo.tokenServicesUrl` اللي البورتال نفسه بيعلنه، لأن البورتال الفيدرالي ممكن يكون token service بتاعه على هوست الـowning system مش على هوست البورتال. لو `/info` مش رادّ، بيرجع للمسار التقليدي `{portal}/sharing/rest/generateToken`. ولو الهوست مختلف، السيرفر بيطبع سطر على stderr يقول إن اليوزر/الباسورد رايحين هناك، وده اللي البورتال نفسه بيوجّه له.
+
 **(ب) `AUTH_MODE=token`**
 
 ```env
@@ -107,6 +109,22 @@ ARCGIS_OAUTH_PORT=8765            اختياري
 - **مش هيشتغل** لو الحساب بيدخل عن طريق **SSO / Enterprise logins** (SAML، LDAP، OpenID Connect) أو عليه **2FA**، لأن `generateToken` بيرفض الحسابات دي.
 - **مش هيشتغل** لو الأدمن قافل **token generation** للـOrganization.
 - الباسورد بيتقرا من ملف الإعداد على جهازك، فخلي صلاحيات الملف مقفولة (`chmod 600 .dev.vars`) وما ترفعوش على git (`.gitignore` شايله).
+
+**(د) أنهي وضع تختار؟ - `AUTH_MODE=token` هو المستند**
+
+**الافتراضي المستند في النسخة دي هو `AUTH_MODE=token`**، لسببين: هو الوحيد اللي بيعدّي SSO/MFA/قفل توليد التوكنات، وهو الوحيد اللي مش بيحتاج تحط باسورد في أي ملف.
+
+إزاي تجيب التوكن:
+
+```bash
+# من البورتال نفسه (نفس النداء اللي السيرفر بيعمله في وضع الباسورد)
+curl -s "https://gis.example.com/portal/sharing/rest/generateToken"   -d "username=YOUR_USER&password=YOUR_PASSWORD&client=referer&referer=http://localhost:3000&expiration=120&f=json"
+# الرد فيه "token": "..."
+```
+
+أو من صفحة التوكن في البورتال (Profile → Security → Generate Token)، وتحطه في `ARCGIS_TOKEN`.
+
+> **تحذير صريح:** وضع الباسورد (`AUTH_MODE=password`) بيكتب السر **plain text** جوه ملف العميل (`~/.claude.json` أو `.mcp.json`) لو حطيت `ARCGIS_PASSWORD` هناك، لأن العميل بيحفظ إعدادات السيرفر كـJSON عادي من غير تشفير. لو استخدمت وضع الباسورد، سيبه في `.dev.vars` بس (مش في ملف العميل) وخلي صلاحياته `600`، وما ترفعش أي ملف فيه سر على git. وضع `token` بيحل ده لأن اللي بيتحفظ هو توكن قصير المدة تقدر تلغيه من البورتال.
 
 ### 3.4 التسجيل في العميل
 
@@ -228,13 +246,25 @@ npx -y github:mahmoudamgad/arcgis-portal-hub
 **Claude Code:**
 
 ```bash
-claude mcp add arcgis \
+# macOS / Linux
+claude mcp add -s user arcgis \
   --env ARCGIS_PORTAL_URL=https://gis.example.com/portal \
-  --env AUTH_MODE=password \
-  --env ARCGIS_USERNAME=your_username \
-  --env ARCGIS_PASSWORD=your_password \
+  --env AUTH_MODE=token \
+  --env ARCGIS_TOKEN=your_token \
   -- npx -y github:mahmoudamgad/arcgis-portal-hub
 ```
+
+```bat
+:: Windows (cmd) - لازم cmd /c قبل npx
+claude mcp add -s user arcgis ^
+  --env ARCGIS_PORTAL_URL=https://gis.example.com/portal ^
+  --env AUTH_MODE=token ^
+  --env ARCGIS_TOKEN=your_token ^
+  -- cmd /c npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+- `-s user`: يسجّل السيرفر على مستوى المستخدم (متاح في كل المشاريع). من غيرها Claude Code بيسجله في المشروع الحالي بس، ولو شغّلت من مجلد تاني مش هتلاقيه.
+- على Windows لازم `cmd /c` قبل `npx`، لأن `npx` بيطلع `.cmd` وClaude Code بينفّذ الأمر مباشرة.
 
 ### 4.2 ملاحظات
 
@@ -244,6 +274,21 @@ claude mcp add arcgis \
 - مفيش build على جهازك: `dist/local.mjs` متتبَّع في الريبو وجاهز.
 - `npm pack` بيضمّن `dist/local.mjs` والـREADMEs و`.dev.vars.example` بس (قايمة `files` في `package.json`)، فالحزمة صغيرة.
 - لو شغّلت الباينري من جوه مجلد فيه `.dev.vars` أو `.env`، السيرفر بيقراهم زي العادي.
+
+### 4.3 أول تشغيل ومهلة العميل
+
+أول `npx` بيـclone الريبو ويبني الحزمة: في القياس هنا أخد **~85 ثانية**. Claude Code بيستنى افتراضيًا **30 ثانية** على تشغيل سيرفر MCP، فممكن يعتبر السيرفر فشل في أول مرة وهو شغال عادي.
+
+الحل (واحد من الاتنين):
+
+1. **سخّن الكاش مرة لوحدك** قبل ما تضيفه للعميل:
+   ```bash
+   npx -y github:mahmoudamgad/arcgis-portal-hub --version   # أو شغّله وقفله بـ Ctrl+C
+   ```
+   بعد كده التشغيل من الكاش بيبقى في حدود ثانية.
+2. **زوّد المهلة** لو العميل بيسمح: `MCP_TIMEOUT=120000` (بالميلي ثانية) في بيئة Claude Code، أو في إعداد العميل لو فيه خيار timeout.
+
+ولو لسه بيبطّل: شغّل `npx` من التيرمنال الأول، وبعد ما يتأكد إنه بيعمل handshake، ضيفه للعميل.
 
 ---
 
@@ -289,6 +334,13 @@ npx wrangler deploy
 | اللي بيظهر | السبب والحل |
 |---|---|
 | `Unable to generate token` | يوزر/باسورد غلط، أو الحساب على SSO/2FA، أو token generation مقفول، أو الـreferer مرفوض |
+| الرد `"auth": "sso"` (أو رسالة عن صفحة دخول بدل JSON) | البوابة ورا Identity Provider: الرد HTML صفحة login مش JSON. استخدم `AUTH_MODE=token` أو `oauth` |
+| الرد `"auth": "mfa"` | الحساب عنده تحقق بخطوتين و`generateToken` بيرفضه. استخدم `AUTH_MODE=token` |
+| الرد `"auth": "token_disabled"` | الأدمن قافل توليد التوكنات للـOrganization. توكن من مصدر تاني أو OAuth app |
+| الخطأ بقى فيه URL وstatus وcontent-type وأول 500 حرف من الرد | ده مقصود: بيوريك بالظبط أي هوست وأي رد رفض الطلب (من غير أي توكن) |
+| السيرفر بيهنج ومفيش أي مخرجات | غالبًا Node أقدم من 22. `node -v`، وحدّث Node |
+| `claude mcp add` بيسجّل السيرفر في مشروع واحد بس | زوّد `-s user` |
+| على Windows الأمر بيفشل من غير رسالة | زوّد `cmd /c` قبل `npx` |
 | `code 498` متكرر | التوكن بينتهي بسرعة أو الحساب بيبطله. قلّل `ARCGIS_TOKEN_EXPIRATION` أو استخدم `AUTH_MODE=oauth` |
 | `missing_credentials` | `ARCGIS_USERNAME`/`ARCGIS_PASSWORD` مش موجودين في البيئة ولا في `.dev.vars` |
 | السيرفر بيقف فورًا | شوف stderr: غالبًا `AUTH_MODE` غلط أو `ARCGIS_PORTAL_URL` مش قابل للوصول |

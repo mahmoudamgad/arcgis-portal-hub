@@ -5,13 +5,16 @@
 # Your portal: no /sharing/rest, no trailing slash. ArcGIS Online: https://www.arcgis.com
 ARCGIS_PORTAL_URL=https://your-portal.example.com/portal
 
-# password (default) | token | oauth
-AUTH_MODE=password
-ARCGIS_USERNAME=your_username
-ARCGIS_PASSWORD=your_password
+# token (recommended, and the only mode that passes SSO/MFA) | password | oauth
+AUTH_MODE=token
+# A token from {portal}/sharing/rest/generateToken or Profile -> Security -> Generate Token.
+# It cannot be renewed by this server: when it expires, put a fresh one here.
+ARCGIS_TOKEN=
 
-# AUTH_MODE=token: a token you already have (it cannot be renewed by this server)
-# ARCGIS_TOKEN=
+# AUTH_MODE=password: needs the account's own credentials, and writes them wherever this file is used as a
+# client config. Leave them in this file (gitignored, chmod 600), never in ~/.claude.json or .mcp.json.
+# ARCGIS_USERNAME=your_username
+# ARCGIS_PASSWORD=your_password
 
 # AUTH_MODE=oauth: an OAuth app whose redirect URI is http://localhost:8765/callback
 # ARCGIS_CLIENT_ID=

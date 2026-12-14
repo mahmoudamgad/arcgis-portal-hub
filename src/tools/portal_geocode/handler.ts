@@ -27,7 +27,7 @@ export async function geocoderUrl(ctx: Ctx): Promise<string> {
 	const url = String(self.helperServices?.geocode?.[0]?.url ?? (self.isPortal ? "" : WORLD_GEOCODER)).replace(/\/+$/, "");
 	if (!url) throw new ArcGISError("Your portal has no geocoder (helperServices.geocode).", "not_found");
 	try {
-		requireAllowed(ctx, url);
+		await requireAllowed(ctx, url);
 	} catch {
 		throw new ArcGISError(`Your geocoder is on ${new URL(url).hostname}; add that host to ARCGIS_EXTRA_HOSTS to use it here.`,
 			"host_not_allowed");

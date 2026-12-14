@@ -158,7 +158,7 @@ async function appendFrom(ctx: Ctx, url: string, props: any, args: EditArgs) {
 	let status = statusUrl ? "processing" : started.success === false ? "failed" : "completed";
 	if (status === "failed") throw new ArcGISError(`The append did not start: ${JSON.stringify(started).slice(0, 200)}`, "append_failed");
 	if (statusUrl && args.wait !== false) {
-		requireAllowed(ctx, statusUrl);
+		await requireAllowed(ctx, statusUrl);
 		status = await pollJob(ctx, { what: "The append", reserve: 2, failed: "append_failed",
 			check: async () => {
 				const st = await ctx.request(statusUrl);

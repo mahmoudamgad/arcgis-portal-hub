@@ -14,6 +14,8 @@ never sees your password and can only do what your account can do.
 
 ## Run locally (stdio, no Cloudflare)
 
+**Requires Node.js 22 or newer.** On an older Node the server now refuses to start and prints why, instead of hanging.
+
 For a portal on an intranet or behind a VPN, run the tools on the machine that can see it:
 
 ```bash
@@ -26,18 +28,78 @@ node dist/local.mjs                 # stdio MCP server; logs go to stderr
 Register it with your MCP client:
 
 ```bash
-claude mcp add arcgis -- node /absolute/path/arcgis-web-mcp-portal/dist/local.mjs
+claude mcp add -s user arcgis -- node /absolute/path/arcgis-web-mcp-portal/dist/local.mjs
 ```
 
+`-s user` registers it for every project; without it Claude Code keeps it in the current project only.
+
 `.vscode/mcp.json` in this repository already points at `dist/local.mjs`.
+
+### Run it straight from GitHub with npx (no clone, no build)
+
+`dist/local.mjs` is committed, and `package.json` exposes it as the `arcgis-portal-hub` bin, so npx can run it:
+
+```bash
+npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+Settings come from the environment, since there is no project folder next to the package:
+
+```bash
+ARCGIS_PORTAL_URL=https://gis.example.com/portal AUTH_MODE=token ARCGIS_TOKEN=... \
+  npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+```bash
+# macOS / Linux
+claude mcp add -s user arcgis \
+  --env ARCGIS_PORTAL_URL=https://gis.example.com/portal \
+  --env AUTH_MODE=token --env ARCGIS_TOKEN=your_token \
+  -- npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+```bat
+:: Windows (cmd): npx resolves to a .cmd shim, so it needs cmd /c
+claude mcp add -s user arcgis ^
+  --env ARCGIS_PORTAL_URL=https://gis.example.com/portal ^
+  --env AUTH_MODE=token ^
+  --env ARCGIS_TOKEN=your_token ^
+  -- cmd /c npx -y github:mahmoudamgad/arcgis-portal-hub
+```
+
+The first `npx` clones and packs the repository (measured: ~85 s here), which is longer than the 30 s an MCP client
+like Claude Code waits by default. Warm the cache once by running the command yourself before registering it, or raise
+the client's timeout (`MCP_TIMEOUT=120000` for Claude Code). After the first run it starts from the npx cache in about a
+second.
 
 `AUTH_MODE` for the local server:
 
 | Mode | Needs | Notes |
 | --- | --- | --- |
-| `password` (default) | `ARCGIS_USERNAME`, `ARCGIS_PASSWORD` | `generateToken` with `client=referer` and `ARCGIS_REFERER`; the token is renewed before it expires and once more on a `498`. Does not work for accounts behind SSO/2FA or when an administrator disabled token generation. |
+| `password` (default) | `ARCGIS_USERNAME`, `ARCGIS_PASSWORD` | `generateToken` with `client=referer` and `ARCGIS_REFERER`, sent to the token service the portal names in `/sharing/rest/info` (`authInfo.tokenServicesUrl`), falling back to `<portal>/sharing/rest/generateToken` when the portal does not answer. The token is renewed before it expires and once more on a `498`. Does not work for accounts behind SSO/2FA or when an administrator disabled token generation. |
 | `token` | `ARCGIS_TOKEN` | a token you already have; it cannot be renewed, so an expired token stops the server with a clear message |
 | `oauth` | `ARCGIS_CLIENT_ID` (redirect URI `http://localhost:8765/callback`) | authorization code + PKCE in the browser, tokens cached in `~/.arcgis-web-mcp` and refreshed |
+
+**`AUTH_MODE=token` is the documented default.** It is the only mode that passes SSO, MFA and an organization that
+disabled token generation, and the only one that needs no password anywhere. Get a token with:
+
+```bash
+curl -s "https://gis.example.com/portal/sharing/rest/generateToken" \
+  -d "username=YOUR_USER&password=YOUR_PASSWORD&client=referer&referer=http://localhost:3000&expiration=120&f=json"
+```
+
+(or Profile -> Security -> Generate Token in the portal) and put it in `ARCGIS_TOKEN`.
+
+**Warning:** `AUTH_MODE=password` writes the password as plain text into the client's config file (`~/.claude.json`,
+`.mcp.json`) when `ARCGIS_PASSWORD` is set there - MCP clients store server settings as ordinary JSON. With password
+mode, keep it in `.dev.vars` only (mode 600) and out of version control. `token` mode avoids that: what sits in the
+file is a short-lived token you can revoke in the portal.
+
+Errors name what failed: the URL (never the token), the HTTP status, the content type, and the first ~500 characters of
+the body. Sign-in problems also carry a classification in the envelope's `auth` field: `sso` (the portal answered with
+an identity provider's login page), `mfa` (the account needs a second factor `generateToken` cannot do), or
+`token_disabled` (an administrator turned token generation off). Codes `498`/`499` keep reporting as `token_expired`
+and are retried once with a fresh token; `403` reports as `forbidden`.
 
 `node scripts/local-smoke.mjs` proves the whole path against a mock portal, with no account: handshake, 20 tools,
 `portal_whoami`, `portal_search`, and the `generateToken` request shape.

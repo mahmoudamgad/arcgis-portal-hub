@@ -231,7 +231,8 @@ export async function tiledLayers(ctx: Ctx, data: any): Promise<{ url: string; l
 			let lods: Lod[] | undefined = l.resourceInfo?.tileInfo?.lods;
 			if (!lods?.length) {
 				// Esri's basemaps are public and not on the portal's hosts: they are read without the token
-				const info = hostAllowed(url, ctx.props.portal, ctx.extraHosts) ? await ctx.request(url) : await ctx.publicGet!(url);
+				const own = ctx.hosts.allows(url) || await ctx.ensureAllowed(url).then(() => true, () => false);
+				const info = own ? await ctx.request(url) : await ctx.publicGet!(url);
 				lods = info.tileInfo?.lods;
 			}
 			if (lods?.length) out.push({ url, lods });
@@ -271,7 +272,7 @@ export async function createMapAreas(ctx: Ctx, map: any, data: any, self: any, s
 	}
 	const packaging = String(self.helperServices?.packaging?.url ?? "").replace(/\/+$/, "");
 	if (!packaging) throw new ArcGISError("Your portal has no packaging service (helperServices.packaging), which makes offline areas.", "not_found");
-	requireAllowed(ctx, packaging);
+	await requireAllowed(ctx, packaging);
 	const areas = specs.map((s, i) => {
 		const name = String(s.name ?? "").trim();
 		if (!name) throw bad(`options.areas[${i}]: name is required.`);

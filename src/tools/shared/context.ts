@@ -2,7 +2,8 @@
  * What every tool handler receives: the signed-in user's props and the ways to call ArcGIS with their token.
  * Tests pass a fake context, so no network or ArcGIS SDK is needed.
  */
-import { type ArcGISProps, ArcGISError, arcgisGet, arcgisRequest, arcgisUpload, hostAllowed, hubApi, type UploadFile } from "../../arcgis";
+import { type ArcGISProps, ArcGISError, arcgisGet, arcgisRequest, arcgisUpload, hostAllowed, hubApi, sharingUrl, type UploadFile } from "../../arcgis";
+import { refuseHost, TrustedHosts } from "./hosts";
 
 /** Cloudflare's limit on the requests one Worker call may make, on the free plan. */
 export const DEFAULT_MAX_SUBREQUESTS = 50;
@@ -64,6 +65,16 @@ export type Ctx = {
 	hub?: (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => Promise<{ status: number; body: any }>;
 	budget?: Budget; // every request above takes one
 	progress?: (message: string, done?: number, total?: number) => void; // tells the client a long job is still going
+	/**
+	 * The hosts this call may send the token to: the portal, the owning system and federated servers the portal reports,
+	 * plus any item's own service host that was read from this portal. A fixed host list refuses a federated portal's
+	 * own hosting server, which is where its hosted layers live.
+	 */
+	hosts: TrustedHosts;
+	/** Remembers one more host for this session (an item's service URL, a helper service the portal names). */
+	trust: (url: string | null | undefined) => void;
+	/** Throws host_not_allowed unless the URL may receive the token; asks the portal what it owns before refusing. */
+	ensureAllowed: (url: string) => Promise<void>;
 };
 
 /** How long a refused request waits before its one retry. */
@@ -91,7 +102,16 @@ function lastSegment(url: string): string {
 /** ArcGIS Online's Hub; an Enterprise portal has no Hub API (its sites need none). */
 export const HUB_API = "https://hub.arcgis.com/api/v3";
 
-export type CtxOptions = { wait?: (ms: number) => Promise<void>; progress?: Ctx["progress"] };
+export type CtxOptions = {
+	wait?: (ms: number) => Promise<void>;
+	progress?: Ctx["progress"];
+	/**
+	 * Signs in, or renews the token, before every request this context sends. The local server passes the token
+	 * manager's ensureFresh, so a tool call made after a failed start-up (or after the token expired) signs in by
+	 * itself instead of sending an empty or stale token - the same lazy (re)auth portal_rest always got.
+	 */
+	auth?: () => Promise<void>;
+};
 
 /** A context for ONE tool call: its own request budget, and its own memo of repeated reads. */
 export function makeCtx(props: ArcGISProps, extraHosts: string[] = [], maxSubrequests = DEFAULT_MAX_SUBREQUESTS,
@@ -99,12 +119,14 @@ export function makeCtx(props: ArcGISProps, extraHosts: string[] = [], maxSubreq
 	const budget = new Budget(maxSubrequests);
 	const wait = options.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 	const memo = new Map<string, Promise<any>>();
+	const ensureAuth = options.auth ?? (async () => undefined);
 
 	/**
 	 * One request, retried once when ArcGIS refused it without doing it: 429 (rate limited) for anything, 503 only for
 	 * a GET, which cannot have changed anything. The retry is a second request and takes from the budget like any other.
 	 */
 	const send = async <T>(isGet: boolean, call: () => Promise<T>): Promise<T> => {
+		await ensureAuth(); // the token is current before the request is built, so the first attempt already carries it
 		budget.take();
 		try {
 			return await call();
@@ -115,6 +137,37 @@ export function makeCtx(props: ArcGISProps, extraHosts: string[] = [], maxSubreq
 			budget.take();
 			return call();
 		}
+	};
+
+	/**
+	 * What the portal itself says belongs to it: the owning system's host and its federated servers. Asked once per
+	 * context, and only when a request is about to be refused, so the ordinary path pays nothing for it.
+	 */
+	const hosts = new TrustedHosts(props.portal, extraHosts, props.trustedHosts ?? []);
+	let askedPortal = false;
+	const learnPortalHosts = async (): Promise<void> => {
+		if (askedPortal) return;
+		askedPortal = true;
+		try {
+			const info = await request(`${sharingUrl(props.portal)}/info`);
+			hosts.add(info?.authInfo?.owningSystemUrl);
+		} catch { /* no /info: the federated server list below is the other half of the answer */ }
+		try {
+			const servers = await request(`${sharingUrl(props.portal)}/portals/self/servers`);
+			for (const server of servers?.servers ?? []) hosts.add(server?.serverUrl ?? server?.url ?? server?.name);
+		} catch { /* no server list: ArcGIS Online, or an account that may not read it */ }
+		props.trustedHosts = hosts.list(); // the local server keeps one props object, so the next call starts ahead
+	};
+
+	const trust = (url: string | null | undefined): void => {
+		if (hosts.add(url)) props.trustedHosts = hosts.list();
+	};
+
+	const ensureAllowed = async (url: string): Promise<void> => {
+		if (hosts.allows(url)) return;
+		await learnPortalHosts();
+		if (hosts.allows(url)) return;
+		throw refuseHost(url, hosts.list(), props.portal);
 	};
 
 	const request: Call = async (url, params = {}) => {
@@ -138,6 +191,9 @@ export function makeCtx(props: ArcGISProps, extraHosts: string[] = [], maxSubreq
 		budget,
 		wait: options.wait,
 		progress: options.progress,
+		hosts,
+		trust,
+		ensureAllowed,
 		request,
 		get: (url, params = {}) => send(true, () => arcgisGet(url, params, props.accessToken)),
 		upload: (url, params, file) => (memo.clear(), send(false, () => arcgisUpload(url, params, file, props.accessToken))),

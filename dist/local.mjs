@@ -34593,16 +34593,18 @@ function registerPrompts(server) {
 
 // src/arcgis.ts
 var ArcGISError = class extends Error {
-  constructor(message, code, status, body) {
+  constructor(message, code, status, body, auth) {
     super(message);
     this.code = code;
     this.status = status;
     this.body = body;
+    this.auth = auth;
     this.name = "ArcGISError";
   }
   code;
   status;
   body;
+  auth;
 };
 var REQUEST_TIMEOUT_MS = 3e4;
 var UPLOAD_TIMEOUT_MS = 9e4;
@@ -34656,16 +34658,65 @@ async function arcgisRequest(url2, params, token, fetchImpl = fetch) {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: form.toString(),
     signal
-  })));
+  }), url2, token));
 }
-async function parseArcGIS(res) {
+var ERROR_BODY_CHARS = 500;
+function displayUrl(url2) {
+  try {
+    const u = new URL(url2);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return url2;
+  }
+}
+function excerpt(text2, limit = ERROR_BODY_CHARS) {
+  const clean = text2.replace(/\s+/g, " ").trim();
+  if (!clean) return "(empty)";
+  return clean.length > limit ? `${clean.slice(0, limit)}... (+${clean.length - limit} more chars)` : clean;
+}
+function hostOf(url2) {
+  try {
+    return new URL(url2).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+function where(res, url2) {
+  const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  return `${displayUrl(url2)} -> HTTP ${res.status}${contentType ? `, ${contentType}` : ""}`;
+}
+function ssoAnswer(res, url2, contentType, text2) {
+  const redirected = res.status >= 300 && res.status < 400;
+  const html = contentType === "text/html" || /^\s*(?:<!doctype html|<html)/i.test(text2);
+  if (!html) return redirected;
+  const elsewhere = Boolean(res.redirected) || (res.url ? hostOf(res.url) !== hostOf(url2) : false);
+  if (redirected || elsewhere) return true;
+  return /(?:sign ?in|log ?in|single sign-on|saml|username|password)/i.test(text2.slice(0, 4e3));
+}
+function authKind(message) {
+  if (/multi-?factor|\bmfa\b|verification code|two-step|one-time (?:pass)?code|\botp\b/i.test(message)) return "mfa";
+  if (/(token generation|generate ?token)[^.]{0,60}(disabled|not allowed|forbidden|not permitted)/i.test(message) || /(disabled|not allowed|not permitted)[^.]{0,60}(token generation|generate ?token)/i.test(message)) return "token_disabled";
+  return null;
+}
+async function parseArcGIS(res, url2, token) {
   const text2 = await res.text();
+  const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   let body;
   try {
     body = JSON.parse(text2);
   } catch {
+    const facts = `${where(res, url2)}. The body starts: ${excerpt(scrub(text2, token))}`;
+    if (ssoAnswer(res, url2, contentType, text2)) {
+      throw new ArcGISError(
+        `The portal answered with a sign-in page instead of JSON (${facts}) - this is what an identity provider (SSO) does to a REST call that is not signed in. Password sign-in cannot pass an SSO page: use AUTH_MODE=token with a token from the portal, or AUTH_MODE=oauth, or run the server where the portal's REST API answers directly.`,
+        "not_json",
+        res.status,
+        text2,
+        "sso"
+      );
+    }
     throw new ArcGISError(
-      `Not a JSON response (HTTP ${res.status}).`,
+      `Not a JSON response (${facts}).`,
       res.ok ? "not_json" : res.status === 429 ? "rate_limited" : "http_error",
       res.status,
       text2
@@ -34674,9 +34725,10 @@ async function parseArcGIS(res) {
   if (body && typeof body === "object" && body.error) {
     const code = Number(body.error.code) || res.status;
     const details = Array.isArray(body.error.details) ? body.error.details.filter(Boolean).join("; ") : "";
-    const message = [body.error.message, details].filter(Boolean).join(" - ") || `Error ${code}`;
+    const message = scrub([body.error.message, details].filter(Boolean).join(" - ") || `Error ${code}`, token);
     const hint = code === 498 || code === 499 ? " Sign in again (reconnect the MCP server)." : "";
-    throw new ArcGISError(`${message}${hint}`, errorCode(code), code);
+    const auth = authKind(message) ?? void 0;
+    throw new ArcGISError(`${message}${hint} (${where(res, url2)})`, auth ?? errorCode(code), code, void 0, auth);
   }
   return body;
 }
@@ -34689,7 +34741,7 @@ async function arcgisGet(url2, params, token, fetchImpl = fetch) {
   }
   const headers = {};
   if (token) headers["X-Esri-Authorization"] = `Bearer ${token}`;
-  return withTimeout(url2, REQUEST_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(u.href, { method: "GET", headers, signal })));
+  return withTimeout(url2, REQUEST_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(u.href, { method: "GET", headers, signal }), url2, token));
 }
 async function arcgisUpload(url2, params, file2, token, fetchImpl = fetch) {
   const form = new FormData();
@@ -34700,7 +34752,7 @@ async function arcgisUpload(url2, params, file2, token, fetchImpl = fetch) {
   }
   if (token) form.set("token", token);
   form.set(file2.field ?? "file", new Blob([file2.content], { type: file2.type }), file2.name);
-  return withTimeout(url2, UPLOAD_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(url2, { method: "POST", body: form, signal })));
+  return withTimeout(url2, UPLOAD_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(url2, { method: "POST", body: form, signal }), url2, token));
 }
 async function hubApi(url2, method, body, token, fetchImpl = fetch) {
   return withTimeout(url2, REQUEST_TIMEOUT_MS, async (signal) => {
@@ -34727,17 +34779,17 @@ function adminUrl(url2) {
 }
 function hostAllowed(url2, portal, extraHosts = []) {
   let parsed;
-  let portalHost;
+  let portalHost2;
   try {
     parsed = new URL(url2);
-    portalHost = new URL(portal).hostname.toLowerCase();
+    portalHost2 = new URL(portal).hostname.toLowerCase();
   } catch {
     return false;
   }
   if (parsed.protocol !== "https:") return false;
   const host = parsed.hostname.toLowerCase();
-  if (host === portalHost || extraHosts.map((h) => h.toLowerCase()).includes(host)) return true;
-  const online = portalHost === "arcgis.com" || portalHost.endsWith(".arcgis.com");
+  if (host === portalHost2 || extraHosts.map((h) => h.toLowerCase()).includes(host)) return true;
+  const online = portalHost2 === "arcgis.com" || portalHost2.endsWith(".arcgis.com");
   return online && (host === "arcgis.com" || host.endsWith(".arcgis.com"));
 }
 function scrub(text2, ...secrets) {
@@ -34792,7 +34844,7 @@ async function envelope(props, body) {
   } catch (e) {
     const code = e instanceof ArcGISError ? e.code : "exception";
     const error62 = scrub(e instanceof Error ? e.message : String(e), props.accessToken, props.refreshToken);
-    const extra = e instanceof ConfirmRequired ? { preview: e.preview, ...e.hint ? { hint: e.hint } : {} } : {};
+    const extra = e instanceof ConfirmRequired ? { preview: e.preview, ...e.hint ? { hint: e.hint } : {} } : e instanceof ArcGISError && e.auth ? { auth: e.auth } : {};
     return { ok: false, error: error62, code, ...extra };
   }
 }
@@ -34855,6 +34907,62 @@ function itemCard(it, portal, full = false) {
 
 // src/pages/credit.ts
 var esc2 = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+
+// src/tools/shared/hosts.ts
+function hostOf2(url2) {
+  if (!url2) return null;
+  const text2 = String(url2).trim();
+  if (!text2) return null;
+  try {
+    const parsed = new URL(text2);
+    return parsed.protocol === "https:" ? parsed.hostname.toLowerCase() : null;
+  } catch {
+    return /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(text2) ? text2.toLowerCase() : null;
+  }
+}
+function portalHost(portal) {
+  try {
+    return new URL(portal).hostname.toLowerCase();
+  } catch {
+    return portal;
+  }
+}
+var TrustedHosts = class {
+  constructor(portal, extraHosts = [], seed = []) {
+    this.portal = portal;
+    this.extraHosts = extraHosts;
+    for (const host of seed) {
+      const clean = hostOf2(host) ?? (/^[a-z0-9.-]+$/i.test(host) ? host.toLowerCase() : null);
+      if (clean) this.learned.add(clean);
+    }
+  }
+  portal;
+  extraHosts;
+  learned = /* @__PURE__ */ new Set();
+  /** Trusts the host of `url` (or a bare host). True when that added something new. */
+  add(url2) {
+    const host = hostOf2(url2) ?? (url2 && /^[a-z0-9][a-z0-9.-]*$/i.test(String(url2).trim()) ? String(url2).trim().toLowerCase() : null);
+    if (!host || this.learned.has(host)) return false;
+    this.learned.add(host);
+    return true;
+  }
+  /** True when this URL may receive the token: https, and the portal's host, an extra host, or a learned one. */
+  allows(url2) {
+    return hostAllowed(url2, this.portal, [...this.extraHosts, ...this.learned]);
+  }
+  /** Every host learned so far (the portal's own host is not in here: it is always allowed). */
+  list() {
+    return [...this.learned].sort();
+  }
+};
+function refuseHost(url2, trusted, portal) {
+  const asked = hostOf2(url2) ?? "that host";
+  const known = [portalHost(portal), ...trusted];
+  return new ArcGISError(
+    `Refusing to send your token to ${asked}: it is not ${portalHost(portal)} or one of the portal's services. Trusted in this session: ${known.join(", ")}. If ${asked} really is part of this portal (a hosting or federated server), add it with ARCGIS_EXTRA_HOSTS (comma-separated) - the server also learns the owning system and the federated servers the portal reports by itself.`,
+    "host_not_allowed"
+  );
+}
 
 // src/tools/shared/context.ts
 var DEFAULT_MAX_SUBREQUESTS = 50;
@@ -34924,7 +35032,9 @@ function makeCtx(props, extraHosts = [], maxSubrequests = DEFAULT_MAX_SUBREQUEST
   const budget = new Budget(maxSubrequests);
   const wait = options.wait ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const memo3 = /* @__PURE__ */ new Map();
+  const ensureAuth = options.auth ?? (async () => void 0);
   const send = async (isGet, call) => {
+    await ensureAuth();
     budget.take();
     try {
       return await call();
@@ -34935,6 +35045,32 @@ function makeCtx(props, extraHosts = [], maxSubrequests = DEFAULT_MAX_SUBREQUEST
       budget.take();
       return call();
     }
+  };
+  const hosts = new TrustedHosts(props.portal, extraHosts, props.trustedHosts ?? []);
+  let askedPortal = false;
+  const learnPortalHosts = async () => {
+    if (askedPortal) return;
+    askedPortal = true;
+    try {
+      const info2 = await request(`${sharingUrl(props.portal)}/info`);
+      hosts.add(info2?.authInfo?.owningSystemUrl);
+    } catch {
+    }
+    try {
+      const servers = await request(`${sharingUrl(props.portal)}/portals/self/servers`);
+      for (const server of servers?.servers ?? []) hosts.add(server?.serverUrl ?? server?.url ?? server?.name);
+    } catch {
+    }
+    props.trustedHosts = hosts.list();
+  };
+  const trust = (url2) => {
+    if (hosts.add(url2)) props.trustedHosts = hosts.list();
+  };
+  const ensureAllowed = async (url2) => {
+    if (hosts.allows(url2)) return;
+    await learnPortalHosts();
+    if (hosts.allows(url2)) return;
+    throw refuseHost(url2, hosts.list(), props.portal);
   };
   const request = async (url2, params = {}) => {
     const plain = url2.replace(/\/+$/, "");
@@ -34956,6 +35092,9 @@ function makeCtx(props, extraHosts = [], maxSubrequests = DEFAULT_MAX_SUBREQUEST
     budget,
     wait: options.wait,
     progress: options.progress,
+    hosts,
+    trust,
+    ensureAllowed,
     request,
     get: (url2, params = {}) => send(true, () => arcgisGet(url2, params, props.accessToken)),
     upload: (url2, params, file2) => (memo3.clear(), send(false, () => arcgisUpload(url2, params, file2, props.accessToken))),
@@ -34978,13 +35117,11 @@ var SERVICE_URL_RE = /\/(FeatureServer|MapServer)\/?$/i;
 var ROOT_NAMES = /* @__PURE__ */ new Set(["", "/", "root", "root folder", "home"]);
 var base = (ctx) => sharingUrl(ctx.props.portal);
 var userPath = (ctx, owner) => `${base(ctx)}/content/users/${encodeURIComponent(owner ?? ctx.props.username)}`;
-function requireAllowed(ctx, url2) {
-  if (!hostAllowed(url2, ctx.props.portal, ctx.extraHosts)) {
-    throw new ArcGISError(
-      `Refusing to send your token to ${new URL(url2).hostname}: it is not your portal or one of its services.`,
-      "host_not_allowed"
-    );
-  }
+async function requireAllowed(ctx, url2) {
+  await ctx.ensureAllowed(url2);
+}
+function trustItemHost(ctx, item2) {
+  if (item2 && typeof item2.url === "string") ctx.trust(item2.url);
 }
 function requireId(id) {
   const clean = String(id ?? "").trim();
@@ -34997,10 +35134,12 @@ function requireId(id) {
   return clean;
 }
 async function getItem(ctx, id) {
-  return ctx.request(`${base(ctx)}/content/items/${requireId(id)}`);
+  const item2 = await ctx.request(`${base(ctx)}/content/items/${requireId(id)}`);
+  trustItemHost(ctx, item2);
+  return item2;
 }
 async function serviceLayers(ctx, serviceUrl) {
-  requireAllowed(ctx, serviceUrl);
+  await requireAllowed(ctx, serviceUrl);
   const svc = await ctx.request(serviceUrl.replace(/\/+$/, ""));
   const root = serviceUrl.replace(/\/+$/, "");
   const layers = (svc.layers ?? []).map((l) => ({
@@ -35022,7 +35161,7 @@ async function serviceLayers(ctx, serviceUrl) {
 async function resolveLayerUrl(ctx, target2, layer2 = 0) {
   const t = String(target2 ?? "").trim();
   if (LAYER_URL_RE.test(t)) {
-    requireAllowed(ctx, t);
+    await requireAllowed(ctx, t);
     return t.replace(/\/+$/, "");
   }
   let serviceUrl;
@@ -35031,6 +35170,7 @@ async function resolveLayerUrl(ctx, target2, layer2 = 0) {
   } else if (ID_RE.test(t)) {
     const it = await ctx.request(`${base(ctx)}/content/items/${t}`);
     if (!it.url) throw new ArcGISError(`Item ${t} (${it.type}) has no service URL.`, "bad_argument");
+    trustItemHost(ctx, it);
     serviceUrl = it.url;
   } else {
     throw new ArcGISError("target must be an item id or a .../FeatureServer[/N] URL.", "bad_argument");
@@ -35128,6 +35268,7 @@ async function orRemove(ctx, ids, steps) {
 async function requireItemOfType(ctx, id, types, what) {
   if (!id) throw new ArcGISError(`${what} is required.`, "bad_argument");
   const it = await ctx.request(`${base(ctx)}/content/items/${requireId(id)}`);
+  trustItemHost(ctx, it);
   if (!types.includes(it.type)) throw new ArcGISError(`${what} must be a ${types.join(" or ")}; ${it.id} is a ${it.type}.`, "bad_argument");
   return it;
 }
@@ -39451,7 +39592,8 @@ async function tiledLayers(ctx, data) {
       url2 = url2.replace(/\/+$/, "");
       let lods = l.resourceInfo?.tileInfo?.lods;
       if (!lods?.length) {
-        const info2 = hostAllowed(url2, ctx.props.portal, ctx.extraHosts) ? await ctx.request(url2) : await ctx.publicGet(url2);
+        const own2 = ctx.hosts.allows(url2) || await ctx.ensureAllowed(url2).then(() => true, () => false);
+        const info2 = own2 ? await ctx.request(url2) : await ctx.publicGet(url2);
         lods = info2.tileInfo?.lods;
       }
       if (lods?.length) out.push({ url: url2, lods });
@@ -39482,7 +39624,7 @@ async function createMapAreas(ctx, map2, data, self, specs, existing) {
   }
   const packaging = String(self.helperServices?.packaging?.url ?? "").replace(/\/+$/, "");
   if (!packaging) throw new ArcGISError("Your portal has no packaging service (helperServices.packaging), which makes offline areas.", "not_found");
-  requireAllowed(ctx, packaging);
+  await requireAllowed(ctx, packaging);
   const areas = specs.map((s, i) => {
     const name = String(s.name ?? "").trim();
     if (!name) throw bad2(`options.areas[${i}]: name is required.`);
@@ -39497,8 +39639,8 @@ async function createMapAreas(ctx, map2, data, self, specs, existing) {
   const out = [];
   const setups = [];
   for (const a of areas) {
-    const where = ctx.props.isPortal ? a.areaType === "BOOKMARK" ? { bookmark: a.area.name } : { extent: a.area } : { areaType: a.areaType, area: a.area };
-    const started = await ctx.request(`${packaging}/CreateMapArea/submitJob`, { mapItemId: map2.id, ...where, outputName: { title: a.name } });
+    const where2 = ctx.props.isPortal ? a.areaType === "BOOKMARK" ? { bookmark: a.area.name } : { extent: a.area } : { areaType: a.areaType, area: a.area };
+    const started = await ctx.request(`${packaging}/CreateMapArea/submitJob`, { mapItemId: map2.id, ...where2, outputName: { title: a.name } });
     if (!started.jobId) throw new ArcGISError(`The map area '${a.name}' did not start: ${JSON.stringify(started).slice(0, 200)}`, "area_failed");
     const createUrl = `${packaging}/CreateMapArea/jobs/${started.jobId}`;
     let job = null;
@@ -39954,7 +40096,8 @@ async function resolve(ctx, sections, what) {
       if (!ID_RE.test(String(c.target ?? ""))) throw bad3(`${what}: a stat card needs target (a feature layer item id).`);
       const item2 = await getItem(ctx, String(c.target));
       if (!item2.url) throw bad3(`${what}: ${item2.id} (${item2.type}) is not a feature layer.`);
-      requireAllowed(ctx, item2.url);
+      ctx.trust(item2.url);
+      await requireAllowed(ctx, item2.url);
       const { candidates } = await serviceLayers(ctx, item2.url);
       const ref2 = c.layer ?? 0;
       const hit = typeof ref2 === "number" || /^\d+$/.test(String(ref2)) ? candidates[Number(ref2)] : candidates.find((x) => String(x.name).toLowerCase() === String(ref2).toLowerCase());
@@ -40261,9 +40404,9 @@ function settingsOf(data) {
   const out = [];
   const walk = (nodes, section2) => {
     for (const n of nodes ?? []) {
-      const where = n.type === "section" ? n.id : section2;
-      if (n.type === "setting" && n.id) out.push({ id: n.id, default: n.defaultValue ?? null, section: where });
-      if (Array.isArray(n.content)) walk(n.content, where);
+      const where2 = n.type === "section" ? n.id : section2;
+      if (n.type === "setting" && n.id) out.push({ id: n.id, default: n.defaultValue ?? null, section: where2 });
+      if (Array.isArray(n.content)) walk(n.content, where2);
     }
   };
   walk(Array.isArray(data?.config) ? data.config : [], "");
@@ -40607,7 +40750,7 @@ async function createQuickCapture(ctx, args) {
     ["Feature Service"],
     "target (the feature layer the buttons add to)"
   );
-  requireAllowed(ctx, service.url);
+  await requireAllowed(ctx, service.url);
   const o = args.options ?? {};
   const { candidates } = await serviceLayers(ctx, service.url);
   if (!candidates.length) throw bad4("The service has no layers.");
@@ -41446,7 +41589,8 @@ async function contentAudit(ctx, args) {
     const items = await mapLimit(results, SERVICES_AT_ONCE, async (it) => {
       const card3 = { ...itemCard(it, ctx.props.portal), views: it.numViews ?? null };
       if (it.type !== "Feature Service" || !it.url) return card3;
-      if (!hostAllowed(it.url, ctx.props.portal, ctx.extraHosts)) return { ...card3, editable_by_anyone: null, capabilities: "not checked: outside your portal" };
+      const own2 = ctx.hosts.allows(it.url) || await ctx.ensureAllowed(it.url).then(() => true, () => false);
+      if (!own2) return { ...card3, editable_by_anyone: null, capabilities: "not checked: outside your portal" };
       if ((ctx.budget?.left() ?? Infinity) < 1) return { ...card3, editable_by_anyone: null, capabilities: "not checked: request limit" };
       try {
         const capabilities = String((await ctx.request(it.url)).capabilities ?? "");
@@ -41661,7 +41805,7 @@ async function geocoderUrl(ctx) {
   const url2 = String(self.helperServices?.geocode?.[0]?.url ?? (self.isPortal ? "" : WORLD_GEOCODER)).replace(/\/+$/, "");
   if (!url2) throw new ArcGISError("Your portal has no geocoder (helperServices.geocode).", "not_found");
   try {
-    requireAllowed(ctx, url2);
+    await requireAllowed(ctx, url2);
   } catch {
     throw new ArcGISError(
       `Your geocoder is on ${new URL(url2).hostname}; add that host to ARCGIS_EXTRA_HOSTS to use it here.`,
@@ -41959,7 +42103,7 @@ async function layerQuery(ctx, args) {
   const action = args.action ?? "query";
   const sp = spatialFilter(args);
   const url2 = await resolveLayerUrl(ctx, args.target, args.layer ?? 0);
-  const where = args.where?.trim() || "1=1";
+  const where2 = args.where?.trim() || "1=1";
   const maxChars = maxCharsOf(args);
   if (action === "describe") {
     const [p, count] = await Promise.all([ctx.request(url2), ctx.request(`${url2}/query`, { where: "1=1", returnCountOnly: true })]);
@@ -41993,15 +42137,15 @@ async function layerQuery(ctx, args) {
   if (action === "attachments") return attachments(ctx, url2, args);
   if (action === "related") return related(ctx, url2, args);
   if (action === "count") {
-    const res2 = await ctx.request(`${url2}/query`, { where, ...sp, returnCountOnly: true });
-    return { where, ...spatialNote(sp, args), count: res2.count ?? null };
+    const res2 = await ctx.request(`${url2}/query`, { where: where2, ...sp, returnCountOnly: true });
+    return { where: where2, ...spatialNote(sp, args), count: res2.count ?? null };
   }
   if (action === "stats") {
     if (!args.stats?.length) {
       throw new ArcGISError('stats is required, e.g. ["sum:POP", "avg:INCOME", "count:OBJECTID"].', "bad_argument");
     }
     const res2 = await ctx.request(`${url2}/query`, {
-      where,
+      where: where2,
       ...sp,
       outStatistics: parseStats(args.stats),
       groupByFieldsForStatistics: args.group_by,
@@ -42011,7 +42155,7 @@ async function layerQuery(ctx, args) {
     const all2 = rowsFrom((res2.features ?? []).slice(0, MAX_ROWS), [], false);
     const rows2 = capRows(all2, maxChars);
     return {
-      where,
+      where: where2,
       ...spatialNote(sp, args),
       group_by: args.group_by ?? null,
       rows: rows2,
@@ -42023,7 +42167,7 @@ async function layerQuery(ctx, args) {
       throw new ArcGISError('fields is required: the field(s) whose distinct values you want, e.g. ["STATUS"].', "bad_argument");
     }
     const res2 = await ctx.request(`${url2}/query`, {
-      where,
+      where: where2,
       ...sp,
       outFields: args.fields.join(","),
       returnDistinctValues: true,
@@ -42035,7 +42179,7 @@ async function layerQuery(ctx, args) {
     const rows2 = capRows(all2.slice(0, limit2), maxChars);
     const one = args.fields.length === 1 ? args.fields[0] : null;
     return {
-      where,
+      where: where2,
       ...spatialNote(sp, args),
       fields: args.fields,
       count: rows2.length,
@@ -42045,7 +42189,7 @@ async function layerQuery(ctx, args) {
   }
   if (action === "extent") {
     const res2 = await ctx.request(`${url2}/query`, {
-      where,
+      where: where2,
       ...sp,
       returnExtentOnly: true,
       returnCountOnly: true,
@@ -42055,7 +42199,7 @@ async function layerQuery(ctx, args) {
     const box = e ? [e.xmin, e.ymin, e.xmax, e.ymax].map(Number) : [];
     const found = box.length === 4 && box.every(Number.isFinite);
     return {
-      where,
+      where: where2,
       ...spatialNote(sp, args),
       count: res2.count ?? null,
       extent: found ? box : null,
@@ -42071,7 +42215,7 @@ async function layerQuery(ctx, args) {
   const paging = "continue with offset=next_offset, ask for fewer fields, or raise max_chars";
   if ((args.format ?? "rows") === "geojson") {
     const res2 = await ctx.request(`${url2}/query`, {
-      where,
+      where: where2,
       ...sp,
       outFields: args.fields?.length ? args.fields.join(",") : "*",
       returnGeometry: true,
@@ -42085,7 +42229,7 @@ async function layerQuery(ctx, args) {
     const features = capRows(all2, maxChars);
     const more2 = features.length < all2.length || all2.length >= limit || Boolean(res2.properties?.exceededTransferLimit ?? res2.exceededTransferLimit);
     return {
-      where,
+      where: where2,
       ...spatialNote(sp, args),
       format: "geojson",
       count: features.length,
@@ -42097,7 +42241,7 @@ async function layerQuery(ctx, args) {
     };
   }
   const res = await ctx.request(`${url2}/query`, {
-    where,
+    where: where2,
     ...sp,
     outFields: args.fields?.length ? args.fields.join(",") : "*",
     returnGeometry: Boolean(args.return_geometry),
@@ -42111,7 +42255,7 @@ async function layerQuery(ctx, args) {
   const more = rows.length < all.length || all.length >= limit || Boolean(res.exceededTransferLimit);
   const hasDates = (res.fields ?? []).some((f) => f.type === "esriFieldTypeDate");
   return {
-    where,
+    where: where2,
     ...spatialNote(sp, args),
     count: rows.length,
     offset,
@@ -42140,7 +42284,6 @@ async function geometryService(ctx) {
   const self = await portalSelf(ctx);
   const url2 = String(self.helperServices?.geometry?.url ?? (self.isPortal ? "" : GEOMETRY_SERVICE)).replace(/\/+$/, "");
   if (!url2) throw new ArcGISError("Your portal has no geometry service (helperServices.geometry).", "not_found");
-  if (hostAllowed(url2, ctx.props.portal, ctx.extraHosts)) return { url: url2, call: ctx.request };
   let parsed = null;
   try {
     parsed = new URL(url2);
@@ -42149,6 +42292,8 @@ async function geometryService(ctx) {
   if (parsed?.protocol === "https:" && ESRI_PUBLIC_HOSTS.has(parsed.hostname.toLowerCase()) && ctx.publicPost) {
     return { url: url2, call: ctx.publicPost };
   }
+  if (ctx.hosts.allows(url2)) return { url: url2, call: ctx.request };
+  if (await ctx.ensureAllowed(url2).then(() => true, () => false)) return { url: url2, call: ctx.request };
   throw new ArcGISError(
     `Your geometry service is on ${parsed?.hostname ?? url2}; add that host to ARCGIS_EXTRA_HOSTS to use it here.`,
     "host_not_allowed"
@@ -42977,7 +43122,7 @@ async function jobStatus(ctx, args) {
   };
 }
 async function layerFacts(ctx, url2) {
-  requireAllowed(ctx, url2);
+  await requireAllowed(ctx, url2);
   const [p, count] = await Promise.all([
     ctx.request(url2),
     ctx.request(`${url2}/query`, { where: "1=1", returnCountOnly: true }).then((r) => r.count ?? null, () => null)
@@ -43444,7 +43589,7 @@ async function appendFrom(ctx, url2, props, args) {
   let status = statusUrl ? "processing" : started.success === false ? "failed" : "completed";
   if (status === "failed") throw new ArcGISError(`The append did not start: ${JSON.stringify(started).slice(0, 200)}`, "append_failed");
   if (statusUrl && args.wait !== false) {
-    requireAllowed(ctx, statusUrl);
+    await requireAllowed(ctx, statusUrl);
     status = await pollJob(ctx, {
       what: "The append",
       reserve: 2,
@@ -44085,9 +44230,7 @@ async function basemapFor(ctx, name) {
 async function layersFrom(ctx, ref2, popups) {
   const r = String(ref2).trim();
   if (!ID_RE2.test(r)) {
-    if (!hostAllowed(r, ctx.props.portal, ctx.extraHosts)) {
-      throw new ArcGISError(`Refusing ${new URL(r).hostname}: not your portal or one of its services.`, "host_not_allowed");
-    }
+    await ctx.ensureAllowed(r);
     const p = await ctx.request(r);
     const layer3 = {
       id: `lyr_${Math.abs([...r].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7))}`,
@@ -44102,12 +44245,9 @@ async function layersFrom(ctx, ref2, popups) {
   }
   const it = await ctx.request(`${base(ctx)}/content/items/${requireId(r)}`);
   if (it.type === "Feature Service") {
-    if (!it.url || !hostAllowed(it.url, ctx.props.portal, ctx.extraHosts)) {
-      throw new ArcGISError(
-        `Item ${it.id} points at a service outside your portal; add it by URL only if you trust it.`,
-        "host_not_allowed"
-      );
-    }
+    if (!it.url) throw new ArcGISError(`Item ${it.id} has no service URL.`, "bad_argument");
+    ctx.trust(it.url);
+    await ctx.ensureAllowed(it.url);
     const svc = await ctx.request(it.url);
     const subs = [...svc.layers ?? [], ...svc.tables ?? []];
     const layers = await Promise.all(subs.map(async (s, i) => {
@@ -44431,7 +44571,8 @@ async function publish(ctx, args) {
   });
   const published = await getItem(ctx, svc.serviceItemId);
   let layers = [];
-  if (status === "completed" && published.url && hostAllowed(published.url, ctx.props.portal, ctx.extraHosts)) {
+  if (published.url) ctx.trust(published.url);
+  if (status === "completed" && published.url && ctx.hosts.allows(published.url)) {
     const s = await ctx.request(published.url);
     layers = [...s.layers ?? [], ...s.tables ?? []].map((l, index) => ({
       index,
@@ -44460,9 +44601,7 @@ async function setCapabilities(ctx, args) {
   if (!/^https:\/\//.test(url2) && !sameHost) {
     throw new ArcGISError("layer_url must be an https layer URL.", "bad_argument");
   }
-  if (!sameHost && !hostAllowed(url2, ctx.props.portal, ctx.extraHosts)) {
-    throw new ArcGISError("That layer is not on this portal or an allowed host.", "host_not_allowed");
-  }
+  if (!sameHost) await ctx.ensureAllowed(url2);
   const allowed = /* @__PURE__ */ new Set(["Query", "Create", "Update", "Delete", "Uploads", "Editing"]);
   const wanted = args.capabilities.split(",").map((c) => c.trim()).filter(Boolean);
   const bad5 = wanted.filter((c) => !allowed.has(c));
@@ -44543,9 +44682,7 @@ async function rest(ctx, args) {
   if (method !== "GET" && method !== "POST") throw new ArcGISError("method must be GET or POST.", "bad_argument");
   if (!args.path) throw new ArcGISError("path is required (e.g. portals/self, or a .../FeatureServer/0 URL).", "bad_argument");
   const url2 = restUrl(ctx.props.portal, args.path);
-  if (!hostAllowed(url2, ctx.props.portal, ctx.extraHosts)) {
-    throw new ArcGISError(`Host ${new URL(url2).hostname} is not your portal or one of its services.`, "host_not_allowed");
-  }
+  await ctx.ensureAllowed(url2);
   const op = operationOf(url2);
   const params = { ...args.params ?? {} };
   const limit = Math.max(500, Math.min(Math.trunc(args.max_chars ?? 2e4), 1e5));
@@ -45692,16 +45829,24 @@ var tool24 = defineTool({
 // src/tools/portal_whoami/handler.ts
 async function whoami(ctx) {
   const me = await ctx.request(`${base(ctx)}/community/self`);
-  const privileges = me.privileges ?? [];
+  const org = await ctx.request(`${base(ctx)}/portals/self`).catch(() => null);
+  const privileges = me.privileges ?? org?.user?.privileges ?? [];
+  const roleId = me.roleId ?? org?.user?.roleId ?? null;
+  const orgId = me.orgId ?? org?.id ?? ctx.props.orgId ?? null;
+  const orgName = org?.name ?? ctx.props.orgName ?? null;
+  const isPortal = typeof org?.isPortal === "boolean" ? org.isPortal : ctx.props.isPortal;
+  ctx.props.orgId = orgId;
+  ctx.props.orgName = orgName;
+  ctx.props.isPortal = isPortal;
   return {
     username: me.username,
     fullName: me.fullName ?? null,
-    role: me.role ?? null,
-    roleId: me.roleId ?? null,
+    role: me.role ?? org?.user?.role ?? null,
+    roleId,
     user_type: me.userLicenseTypeId ?? null,
-    org: ctx.props.orgName,
-    org_id: me.orgId ?? ctx.props.orgId,
-    platform: ctx.props.isPortal ? "ArcGIS Enterprise" : "ArcGIS Online",
+    org: orgName,
+    org_id: orgId,
+    platform: isPortal ? "ArcGIS Enterprise" : "ArcGIS Online",
     portal: ctx.props.portal,
     can: {
       create_items: privileges.includes("portal:user:createItem"),
@@ -45767,7 +45912,12 @@ function registerTools(server, props, extraHosts = [], maxSubrequests = DEFAULT_
       t.name,
       { title: t.title, description: t.description, inputSchema: t.schema, annotations: t.annotations },
       async (args, extra) => {
-        const ctx = makeCtx(props, extraHosts, maxSubrequests, { progress: progressTo(extra) });
+        const ctx = makeCtx(
+          props,
+          extraHosts,
+          maxSubrequests,
+          { progress: progressTo(extra), auth: options.auth }
+        );
         const started = Date.now();
         const result = await envelope(ctx.props, () => t.handle(ctx, args));
         logCall(props, {
@@ -45844,17 +45994,25 @@ function writeCachedTokens(tokens2) {
   }
 }
 var RENEW_MARGIN_MS = 5 * 60 * 1e3;
+function tokenServiceFrom(info2) {
+  const url2 = info2?.authInfo?.tokenServicesUrl;
+  if (typeof url2 !== "string" || !/^https?:\/\//i.test(url2)) return null;
+  return url2.replace(/\/+$/, "");
+}
 var TokenManager = class {
-  constructor(cfg, note2 = () => void 0) {
+  constructor(cfg, note2 = () => void 0, fetchImpl = directFetch) {
     this.cfg = cfg;
+    this.fetchImpl = fetchImpl;
     this.note = note2;
   }
   cfg;
+  fetchImpl;
   accessToken = "";
   expiresAt = 0;
   /** The ArcGIS OAuth refresh token, when the mode has one. */
   refreshToken = null;
   pending = null;
+  tokenService = null;
   note;
   get token() {
     return this.accessToken;
@@ -45913,17 +46071,44 @@ var TokenManager = class {
         "missing_credentials"
       );
     }
-    const data = await arcgisRequest(`${sharingUrl(this.cfg.portal)}/generateToken`, {
+    const data = await arcgisRequest(await this.tokenServiceUrl(), {
       username: this.cfg.username,
       password: this.cfg.password,
       client: "referer",
       referer: this.cfg.referer,
       expiration: this.cfg.expiration
-    }, null, directFetch);
+    }, null, this.fetchImpl);
     if (!data?.token) throw new ArcGISError("The portal returned no token for these credentials.", "no_token");
     this.accessToken = data.token;
     this.expiresAt = Number(data.expires) > 0 ? Number(data.expires) : Date.now() + this.cfg.expiration * 6e4;
     this.note(`signed in as ${this.cfg.username} (token valid for ${Math.round((this.expiresAt - Date.now()) / 6e4)} min)`);
+  }
+  /**
+   * Where generateToken lives. The portal names it in /sharing/rest/info, and that answer wins: building
+   * "<portal>/sharing/rest/generateToken" is only right when the portal does not answer, because a federated portal's
+   * token service can sit on the owning system's host rather than on the portal URL the user configured.
+   */
+  async tokenServiceUrl() {
+    if (this.tokenService) return this.tokenService;
+    const fallback = `${sharingUrl(this.cfg.portal)}/generateToken`;
+    try {
+      const info2 = await arcgisRequest(`${sharingUrl(this.cfg.portal)}/info`, {}, null, this.fetchImpl);
+      const named = tokenServiceFrom(info2);
+      if (named) {
+        this.tokenService = named;
+        const namedHost = new URL(named).hostname;
+        const portalHost2 = new URL(this.cfg.portal).hostname;
+        if (namedHost !== portalHost2) {
+          this.note(`the portal's token service is on ${namedHost}, not ${portalHost2}: the credentials go there, which is what the portal itself directs`);
+        }
+        return named;
+      }
+      this.note(`${sharingUrl(this.cfg.portal)}/info names no tokenServicesUrl; using the portal's own generateToken`);
+    } catch (error62) {
+      this.note(`could not read ${sharingUrl(this.cfg.portal)}/info (${error62 instanceof Error ? error62.message : String(error62)}); using the portal's own generateToken`);
+    }
+    this.tokenService = fallback;
+    return fallback;
   }
   async signInWithOAuth() {
     if (!this.cfg.clientId) {
@@ -45969,7 +46154,7 @@ var TokenManager = class {
       grant_type: "authorization_code",
       redirect_uri: redirectUri,
       code_verifier: verifier
-    }, null, directFetch);
+    }, null, this.fetchImpl);
     this.applyOAuthTokens(data);
     this.note(`signed in with ArcGIS OAuth as ${data.username ?? "your account"}`);
   }
@@ -45980,7 +46165,7 @@ var TokenManager = class {
       client_secret: this.cfg.clientSecret,
       grant_type: "refresh_token",
       refresh_token: this.refreshToken
-    }, null, directFetch);
+    }, null, this.fetchImpl);
     this.applyOAuthTokens(data);
     this.note("renewed the ArcGIS OAuth token");
   }
@@ -46074,6 +46259,11 @@ async function buildProps(cfg, manager) {
     expiresAt: manager.expiry
   };
 }
+async function currentToken(manager, props) {
+  await manager.ensureFresh();
+  props.accessToken = manager.token;
+  props.expiresAt = manager.expiry;
+}
 function emptyProps(cfg) {
   return {
     username: cfg.username ?? "not signed in yet",
@@ -46108,8 +46298,9 @@ async function withFreshToken(manager, props, note2, original, input2, init) {
     props.expiresAt = manager.expiry;
     const request = new Request(input2, init);
     const contentType = request.headers.get("content-type") ?? "";
-    const replayable = request.method !== "GET" && !contentType.startsWith("multipart/");
-    const body = replayable ? await request.clone().text() : null;
+    const headerAuth = request.headers.has("X-Esri-Authorization");
+    const replayable = !contentType.startsWith("multipart/") && (request.method !== "GET" || headerAuth);
+    const body = replayable && request.method !== "GET" ? await request.clone().text() : null;
     const response = await original(request);
     if (!replayable || !await isExpiredToken(response)) return response;
     note2("the portal refused the token (498), signing in again and retrying");
@@ -46120,7 +46311,6 @@ async function withFreshToken(manager, props, note2, original, input2, init) {
   }
 }
 async function isExpiredToken(response) {
-  if (response.status !== 200 && response.status !== 401 && response.status !== 498) return false;
   const text2 = await response.clone().text();
   try {
     const payload = JSON.parse(text2);
@@ -46171,6 +46361,15 @@ function loadEnvFiles() {
   return loaded;
 }
 
+// src/local/runtime.ts
+var MIN_NODE_MAJOR = 22;
+function nodeVersionProblem(version2, min = MIN_NODE_MAJOR) {
+  const major = Number(String(version2).split(".")[0]);
+  if (!Number.isFinite(major)) return null;
+  if (major >= min) return null;
+  return `Node.js ${version2} is too old: this server needs Node ${min} or newer. Check with \`node -v\`; upgrade Node, or point the MCP client at a newer one (for example "command": "node22"). The same line is in README.md and README.ar.md under Requirements.`;
+}
+
 // src/local.ts
 function note(message) {
   for (const line of message.split("\n")) process.stderr.write(`[arcgis-web-mcp] ${line}
@@ -46182,6 +46381,11 @@ function describe3(cfg) {
   return `AUTH_MODE=oauth with client ${cfg.clientId ?? "(no ARCGIS_CLIENT_ID)"}`;
 }
 async function main() {
+  const tooOld = nodeVersionProblem(process.versions.node);
+  if (tooOld) {
+    note(tooOld);
+    process.exit(1);
+  }
   const files = loadEnvFiles();
   note(`config from ${files.length ? files.join(", ") : "the environment only"}`);
   const cfg = configFromEnv();
@@ -46203,7 +46407,8 @@ async function main() {
       props,
       cfg.extraHosts,
       cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
-      { structured: cfg.structured }
+      // every tool call signs in (or renews) first, so a failed start-up is not sticky: see currentToken
+      { structured: cfg.structured, auth: () => currentToken(manager, props) }
     );
     registerPrompts(server);
     return server;
