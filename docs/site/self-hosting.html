@@ -107,6 +107,30 @@ run it with an env file. The image needs no registry and no internet at run time
 through, and the two tools that can reach a write without being one. A hidden tool that can still be called is not
 hidden.</p>
 
+
+<h2>Testing against a real portal</h2>
+<p>The unit tests need no portal: they run on fixtures, which is why they are fast and why they can run anywhere. What
+fixtures cannot prove is that a real portal answers in the shape the tools assume. <code>npm run smoke:live</code> is the
+run that checks exactly that, by hand, against an organization you own:</p>
+<pre><code>SMOKE_PORTAL=https://www.arcgis.com SMOKE_ALLOW_WRITES=1 \
+ARCGIS_USERNAME=... ARCGIS_PASSWORD=... npm run smoke:live</code></pre>
+<p>One cycle: it publishes a small CSV as a hosted layer, creates a web map that draws it, runs <code>portal_impact</code>,
+<code>portal_health</code> and <code>portal_recipe</code> against them, and prints a line per assumption - the dependency
+record, the resources list, the capabilities string, the member list - saying whether the portal's answer matched or
+differed. Then it deletes what it created.</p>
+<ul>
+  <li><strong>It refuses to choose a portal.</strong> Without <code>SMOKE_PORTAL</code> (https) and
+  <code>SMOKE_ALLOW_WRITES=1</code> it exits with an error that says what is missing, so it cannot wander onto a
+  production organization by accident.</li>
+  <li><strong>It deletes only what it created.</strong> Every item id goes into a ledger as it is created, and the cleanup
+  walks that ledger newest first; an id that is not in it is never handed to the delete call. If a delete fails, the
+  report says so and names the item to remove by hand.</li>
+  <li><strong>It is never part of <code>npm test</code></strong>: a test suite that needs credentials and a portal is a
+  test suite nobody runs.</li>
+</ul>
+<p>A free ArcGIS Location Platform account is enough for this: it creates a single-user organization with a real portal
+and hosted feature layers. Multi-user, group and administrator behaviour needs a full ArcGIS Online organization.</p>
+
 <h2>What to back up</h2>
 <p>Nothing in the server is stateful: no database, no sessions, no cache. What is worth keeping is the audit file, and
 the environment that says which portal and which account it runs as.</p>
