@@ -14,6 +14,7 @@
  *   MCP_TOOLS=a,b,c     expose only these tools
  *   MCP_AUDIT_FILE      append one JSON line per call and per write to this file (rotated)
  *   MCP_AUDIT_MAX_BYTES / MCP_AUDIT_MAX_FILES   rotation size (default 10 MiB) and how many files to keep (5)
+ *   MCP_HTTP_TOKEN      serve Streamable HTTP on MCP_HTTP_HOST:MCP_HTTP_PORT (default 127.0.0.1:8787), /mcp + /health
  *
  * stdout carries the MCP protocol; every log line goes to stderr.
  */
@@ -28,6 +29,7 @@ import { loadEnvFiles } from "./local/env";
 import { VERSION } from "./pages/identity";
 import { nodeVersionProblem } from "./local/runtime";
 import { fileAuditSink } from "./local/audit";
+import { createHttpServer, httpConfigFromEnv } from "./local/http";
 import { setAuditSink } from "./tools/shared/safety";
 
 function note(message: string): void {
@@ -79,6 +81,28 @@ async function main(): Promise<void> {
 		note(`ready: ${props.username}${props.orgName ? ` (${props.orgName})` : ""}${props.role ? ` · ${props.role}` : ""}`);
 	} catch (error) {
 		note(`sign-in deferred: ${error instanceof Error ? error.message : String(error)}`);
+	}
+
+	// MCP_HTTP_TOKEN (or a host/port) asks for the HTTP mode: the same tools, served on a port instead of stdio
+	if (process.env.MCP_HTTP_TOKEN || process.env.MCP_HTTP_PORT || process.env.MCP_HTTP_HOST) {
+		const http = httpConfigFromEnv(process.env);
+		const server = createHttpServer({
+			token: http.token,
+			policy: cfg.policy,
+			extraHosts: cfg.extraHosts,
+			maxSubrequests: cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
+			structured: cfg.structured,
+			// every request signs in (or renews) first, so a server that started before the portal was reachable recovers
+			props: () => ({ props, ensureFresh: () => currentToken(manager, props) }),
+			allowedHosts: [http.host, `127.0.0.1:${http.port}`, `localhost:${http.port}`,
+				...[`${http.host}:${http.port}`]],
+		});
+		await new Promise<void>((resolve, reject) => {
+			server.once("error", reject);
+			server.listen(http.port, http.host, () => resolve());
+		});
+		note(`MCP ready on http://${http.host}:${http.port}/mcp (health: /health, bearer token required)`);
+		return;
 	}
 
 	serveStdio(() => {
