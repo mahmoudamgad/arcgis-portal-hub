@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data handling - ArcGIS Web MCP</title><meta name="description" content="Where the ArcGIS token is kept in each mode, who holds the key, how long data is retained, and what reaches the model.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a>
+<a href="self-hosting.html">Self-hosting</a>
+<a href="data-handling.html" class="on">Data handling</a></nav><main>
+<h1>Data handling</h1>
+<p class="lead">What the server keeps, where it keeps it, who can read it, how long it lives, and what leaves the machine.
+This page describes the software as shipped. It is not a privacy policy for a hosted service: whoever runs the server is
+the one who decides what happens to the data, and the <a href="privacy.html">privacy notice</a> of that deployment names
+them.</p>
+
+<h2>The ArcGIS token: where it is kept, per mode</h2>
+<table>
+  <tr><th>How it runs</th><th>Where the token lives</th><th>Who holds the key</th><th>How long</th></tr>
+  <tr>
+    <td>Local server, <code>AUTH_MODE=password</code></td>
+    <td>In the process's memory only. The password comes from the environment (<code>.env</code> / <code>.dev.vars</code>),
+    is exchanged at the portal's <code>generateToken</code>, and is not written to disk by the server.</td>
+    <td>You: the environment file is yours, and it is worth keeping out of version control (the repo's
+    <code>.gitignore</code> already ignores <code>.env</code> and <code>.dev.vars</code>).</td>
+    <td>Until the process exits or the token expires.</td>
+  </tr>
+  <tr>
+    <td>Local server, <code>AUTH_MODE=oauth</code></td>
+    <td>The access and refresh tokens are cached in <code>~/.arcgis-web-mcp/</code>, one file per portal, mode
+    <code>0600</code> (readable by your user only).</td>
+    <td>Your operating system account. Nothing encrypts the file: its protection is the file mode and the account.</td>
+    <td>Until the refresh token stops working, or you delete the file. Deleting it signs the server out.</td>
+  </tr>
+  <tr>
+    <td>Local server, <code>AUTH_MODE=token</code></td>
+    <td>In memory, from <code>ARCGIS_TOKEN</code> in the environment.</td>
+    <td>You, through the environment.</td>
+    <td>Until the process exits or the token expires.</td>
+  </tr>
+  <tr>
+    <td>Cloudflare Worker, OAuth sign-in</td>
+    <td>In the OAuth grant's props, stored by <code>@cloudflare/workers-oauth-provider</code> and encrypted with a key
+    derived from the Worker's <code>COOKIE_ENCRYPTION_KEY</code>.</td>
+    <td>Whoever can read that Worker's secrets: the Cloudflare account that deployed it.</td>
+    <td>As long as the grant lives; a client that stops using it, or a grant revoked at the portal, ends it.</td>
+  </tr>
+  <tr>
+    <td>Cloudflare Worker, <code>AUTH_MODE=password</code></td>
+    <td>In <code>OAUTH_KV</code>, encrypted with AES-GCM under a key derived from <code>COOKIE_ENCRYPTION_KEY</code>
+    (HKDF-SHA256). Without that secret the Worker refuses to store a token at all rather than keep it in the clear.</td>
+    <td>The Cloudflare account that deployed the Worker, which can read the secret and the KV namespace.</td>
+    <td>The token's own lifetime (renewed from the account's credentials while the grant is used).</td>
+  </tr>
+  <tr>
+    <td>HTTP mode (<code>MCP_HTTP_TOKEN</code>)</td>
+    <td>The bearer token is compared in memory and never stored. It is a token for the HTTP edge, not for ArcGIS: the
+    portal session behind it is one of the modes above.</td>
+    <td>You: it comes from the environment.</td>
+    <td>Until you change it.</td>
+  </tr>
+</table>
+<p>The ArcGIS token is never written into a tool result, an error message or a log line: results and errors are scrubbed
+of the access and refresh token before they leave the server.</p>
+
+<h2>What reaches the model</h2>
+<ul>
+  <li><strong>Tool arguments and tool results.</strong> Whatever the client sends as arguments, and whatever the tool
+  returns from the portal (item metadata, features, service descriptions, and so on), goes to the model that is driving
+  the client. That is how the client works; the server is the pipe. Do not ask a tool for data you would not put in
+  front of that model.</li>
+  <li><strong>The tool list.</strong> Names, descriptions and input schemas, which is what the model needs to choose a
+  tool. In read-only mode the list says which actions run.</li>
+  <li><strong>Not the credentials.</strong> The password, the ArcGIS token and the HTTP bearer token are never part of
+  what the model sees.</li>
+  <li><strong>Not the arguments in the logs.</strong> The audit and call lines record which tool, which action, which
+  target, whether it worked, how long it took and how many requests it made. They deliberately leave the arguments out,
+  because arguments carry the user's data.</li>
+</ul>
+
+<h2>What the server itself keeps</h2>
+<table>
+  <tr><th>Item</th><th>Where</th><th>Retention</th></tr>
+  <tr><td>The audit trail, when <code>MCP_AUDIT_FILE</code> is set</td>
+  <td>A file the operator chooses, mode <code>0600</code>, rotated at <code>MCP_AUDIT_MAX_BYTES</code> keeping
+  <code>MCP_AUDIT_MAX_FILES</code> files.</td>
+  <td>Until the rotation drops it or the operator deletes it. The server never deletes the live file on its own.</td></tr>
+  <tr><td>The audit and call lines without a file</td><td>The process's stderr / the Worker's logs</td>
+  <td>According to whatever collects those logs; the server keeps nothing.</td></tr>
+  <tr><td>OAuth token cache (local, OAuth mode)</td><td><code>~/.arcgis-web-mcp/</code>, mode <code>0600</code></td>
+  <td>Until deleted.</td></tr>
+  <tr><td>Everything else</td><td>Nowhere. There is no database, no cache of portal data, and no session between HTTP
+  requests.</td><td>Not applicable.</td></tr>
+</table>
+
+<h2>How to delete what is kept</h2>
+<ol>
+  <li><strong>The token cache:</strong> delete <code>~/.arcgis-web-mcp/</code>. The next call signs in again (or asks you
+  to).</li>
+  <li><strong>The audit file:</strong> delete it, and its <code>.1</code> .. <code>.N</code> siblings. Nothing else refers
+  to them.</li>
+  <li><strong>A Worker deployment:</strong> deleting the Worker removes its KV namespace with it; revoke the app's access
+  at the portal as well, so a copy of a token somewhere cannot be renewed.</li>
+  <li><strong>Ending a session at the portal:</strong> sign out of the ArcGIS session, or revoke the app's tokens in the
+  portal's security settings. That is what actually invalidates the credential; deleting a local file only removes one
+  copy of it.</li>
+</ol>
+
+<h2>Who is responsible</h2>
+<p>The software is run by whoever deploys it. They choose the portal, the account, the machine, whether an audit file
+exists, and who can reach the HTTP port. The deployment's <a href="privacy.html">privacy notice</a> and
+<a href="terms.html">terms</a> are the place where that responsibility is named, and where a security contact is
+published: see <a href="https://github.com/mahmoudamgad/arcgis-portal-hub/blob/main/SECURITY.md">SECURITY.md</a> in the repository for how a vulnerability is reported.</p>
+</main></body></html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy notice (template) - ArcGIS Web MCP</title><meta name="description" content="A privacy notice template for a deployment of this server. Fill in the operator before publishing.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a>
+<a href="self-hosting.html">Self-hosting</a>
+<a href="data-handling.html">Data handling</a>
+<a href="privacy.html" class="on">Privacy</a>
+<a href="terms.html">Terms</a></nav><main>
+<h1>Privacy notice</h1>
+<p class="lead">Template. Fill in every bracketed field and have it reviewed by whoever is legally responsible before this
+page is published anywhere. It describes a deployment of this software; the software itself is not a service and holds no
+data of its own.</p>
+
+<p class="ver">Last updated: [EFFECTIVE DATE] &middot; Operator: [OPERATOR LEGAL ENTITY], [REGISTERED ADDRESS] &middot;
+Contact: [PRIVACY CONTACT EMAIL] &middot; Security: [SECURITY CONTACT EMAIL]</p>
+
+<h2>Who is responsible</h2>
+<p>This deployment of ArcGIS Web MCP is operated by <strong>[OPERATOR LEGAL ENTITY]</strong> ("we"). We decide which ArcGIS
+portal it connects to, which accounts may use it, where it runs, and who can reach it. [OPERATOR LEGAL ENTITY] is the data
+controller for that processing; [DATA PROTECTION OFFICER OR ROLE, IF ANY] can be reached at [PRIVACY CONTACT EMAIL].</p>
+
+<h2>What we process, and why</h2>
+<ul>
+  <li><strong>Your ArcGIS account and token.</strong> Needed to act in the portal as you. Kept as described in
+  <a href="data-handling.html">Data handling</a>, never shown to the AI model.</li>
+  <li><strong>The content of the tool calls.</strong> The arguments you or your client send, and the portal's answers,
+  pass through the server to the model that drives your client. That is how the tool works; it is also the main thing to
+  think about before pointing it at sensitive layers.</li>
+  <li><strong>Audit lines.</strong> Which tool ran, on which target, when, by which account, and whether it worked. Not the
+  arguments. Kept for [AUDIT RETENTION PERIOD, e.g. 90 days] when an audit file is configured.</li>
+  <li><strong>Technical logs.</strong> Errors and start-up notes, kept by whoever collects the process's logs for
+  [LOG RETENTION PERIOD].</li>
+</ul>
+
+<h2>Legal basis</h2>
+<p>[LEGAL BASIS, e.g. performance of a contract, legitimate interest in operating the GIS platform, or your consent -
+choose with your legal advisor, and say which applies to each purpose above.]</p>
+
+<h2>Who can see it</h2>
+<ul>
+  <li>The operator's administrators, who run the machine and can read its files and logs.</li>
+  <li>The AI provider behind the MCP client you use, for whatever reaches the model (see above). Its own terms apply to
+  that.</li>
+  <li>Esri, as the operator of the ArcGIS portal you sign in to.</li>
+  <li>[SUB-PROCESSORS: hosting provider, log platform, backup provider - name them, or say there are none.]</li>
+</ul>
+<p>We do not sell personal data.</p>
+
+<h2>Where it is stored and for how long</h2>
+<p>[HOSTING LOCATION AND REGION]. Retention per category is above and in <a href="data-handling.html">Data handling</a>.
+Nothing is kept beyond what those lines say: the server has no database and no cache of portal content.</p>
+
+<h2>Your rights</h2>
+<p>Under [APPLICABLE LAW, e.g. GDPR / Egypt's Personal Data Protection Law No. 151 of 2020], you may ask for access,
+correction, deletion, restriction, or a copy of your data, and you may object to processing. Write to
+[PRIVACY CONTACT EMAIL]; we answer within [RESPONSE PERIOD]. You may also complain to your supervisory authority
+([SUPERVISORY AUTHORITY]).</p>
+
+<h2>Security</h2>
+<p>Report a vulnerability or a suspected incident to <strong>[SECURITY CONTACT EMAIL]</strong>; see
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub/blob/main/SECURITY.md">SECURITY.md</a>. [STATE AN INCIDENT RESPONSE COMMITMENT AND TIME FRAME.]</p>
+
+<h2>Changes</h2>
+<p>We will post any change on this page and update the date above. [STATE HOW USERS ARE NOTIFIED OF A MATERIAL CHANGE.]</p>
+</main></body></html>
