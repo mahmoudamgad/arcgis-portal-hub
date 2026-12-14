@@ -4,7 +4,7 @@
  * geometry service (portals/self helperServices.geometry) and spends no credits. Request and response shapes were
  * measured on Esri's public geometry service (utility.arcgisonline.com, 2026-11).
  */
-import { ArcGISError, hostAllowed } from "../../arcgis";
+import { ArcGISError } from "../../arcgis";
 import type { Call, Ctx } from "../shared/context";
 import { portalSelf } from "../shared/items";
 import { capRows, esriGeometry } from "../portal_layer_query/handler";
@@ -40,14 +40,17 @@ export async function geometryService(ctx: Ctx): Promise<{ url: string; call: Ca
 	const self = await portalSelf(ctx);
 	const url = String(self.helperServices?.geometry?.url ?? (self.isPortal ? "" : GEOMETRY_SERVICE)).replace(/\/+$/, "");
 	if (!url) throw new ArcGISError("Your portal has no geometry service (helperServices.geometry).", "not_found");
-	if (hostAllowed(url, ctx.props.portal, ctx.extraHosts)) return { url, call: ctx.request };
 	let parsed: URL | null = null;
 	try {
 		parsed = new URL(url);
 	} catch { /* refused below */ }
+	// Esri's utility host is public: it gets no token
 	if (parsed?.protocol === "https:" && ESRI_PUBLIC_HOSTS.has(parsed.hostname.toLowerCase()) && ctx.publicPost) {
 		return { url, call: ctx.publicPost };
 	}
+	// a geometry service on the portal's own hosting server (what a federated portal names here) is called with the token
+	if (ctx.hosts.allows(url)) return { url, call: ctx.request };
+	if (await ctx.ensureAllowed(url).then(() => true, () => false)) return { url, call: ctx.request };
 	throw new ArcGISError(`Your geometry service is on ${parsed?.hostname ?? url}; add that host to ARCGIS_EXTRA_HOSTS to use it here.`,
 		"host_not_allowed");
 }

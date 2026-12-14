@@ -2,7 +2,7 @@
  * Lookups several tools share: item ids, the URLs content lives at, layers of a service, folders and groups.
  * Ids are preferred over titles everywhere, because titles are not unique.
  */
-import { ArcGISError, hostAllowed, sharingUrl } from "../../arcgis";
+import { ArcGISError, sharingUrl } from "../../arcgis";
 import type { Ctx } from "./context";
 
 export const ID_RE = /^[0-9a-f]{32}$/i;
@@ -15,13 +15,21 @@ export const base = (ctx: Ctx) => sharingUrl(ctx.props.portal);
 /** <portal>/sharing/rest/content/users/<owner, default the signed-in user> */
 export const userPath = (ctx: Ctx, owner?: string) => `${base(ctx)}/content/users/${encodeURIComponent(owner ?? ctx.props.username)}`;
 
-export function requireAllowed(ctx: Ctx, url: string): void {
-	if (!hostAllowed(url, ctx.props.portal, ctx.extraHosts)) {
-		throw new ArcGISError(
-			`Refusing to send your token to ${new URL(url).hostname}: it is not your portal or one of its services.`,
-			"host_not_allowed",
-		);
-	}
+/**
+ * Refuses a URL that may not receive the token. What the portal reports about itself (its owning system and its
+ * federated servers) is learned on the first refusal, so a federated portal's hosting server is trusted while a
+ * stranger is still refused - with a message naming the host and the trusted ones.
+ */
+export async function requireAllowed(ctx: Ctx, url: string): Promise<void> {
+	await ctx.ensureAllowed(url);
+}
+
+/**
+ * An item read from this portal may point at a service on another host (the portal's hosting server). The item came
+ * from the portal itself, at the user's request, so that host is trusted for this session.
+ */
+export function trustItemHost(ctx: Ctx, item: any): void {
+	if (item && typeof item.url === "string") ctx.trust(item.url);
 }
 
 export function requireId(id: string): string {
@@ -34,13 +42,15 @@ export function requireId(id: string): string {
 }
 
 export async function getItem(ctx: Ctx, id: string) {
-	return ctx.request(`${base(ctx)}/content/items/${requireId(id)}`);
+	const item = await ctx.request(`${base(ctx)}/content/items/${requireId(id)}`);
+	trustItemHost(ctx, item);
+	return item;
 }
 
 // --- services and layers -----------------------------------------------------------------------------
 
 export async function serviceLayers(ctx: Ctx, serviceUrl: string) {
-	requireAllowed(ctx, serviceUrl);
+	await requireAllowed(ctx, serviceUrl);
 	const svc = await ctx.request(serviceUrl.replace(/\/+$/, ""));
 	const root = serviceUrl.replace(/\/+$/, "");
 	const layers = (svc.layers ?? []).map((l: any) => ({ kind: "layer", id: l.id, name: l.name,
@@ -54,7 +64,7 @@ export async function serviceLayers(ctx: Ctx, serviceUrl: string) {
 export async function resolveLayerUrl(ctx: Ctx, target: string, layer: number | string = 0): Promise<string> {
 	const t = String(target ?? "").trim();
 	if (LAYER_URL_RE.test(t)) {
-		requireAllowed(ctx, t);
+		await requireAllowed(ctx, t);
 		return t.replace(/\/+$/, "");
 	}
 	let serviceUrl: string;
@@ -63,6 +73,7 @@ export async function resolveLayerUrl(ctx: Ctx, target: string, layer: number | 
 	} else if (ID_RE.test(t)) {
 		const it = await ctx.request(`${base(ctx)}/content/items/${t}`);
 		if (!it.url) throw new ArcGISError(`Item ${t} (${it.type}) has no service URL.`, "bad_argument");
+		trustItemHost(ctx, it);
 		serviceUrl = it.url;
 	} else {
 		throw new ArcGISError("target must be an item id or a .../FeatureServer[/N] URL.", "bad_argument");

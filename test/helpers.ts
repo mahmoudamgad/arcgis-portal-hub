@@ -2,6 +2,7 @@
 import { vi } from "vitest";
 import type { ArcGISProps } from "../src/arcgis";
 import type { Ctx } from "../src/tools/shared/context";
+import { refuseHost, TrustedHosts } from "../src/tools/shared/hosts";
 
 export const ID = "a".repeat(32);
 export const ID2 = "b".repeat(32);
@@ -27,8 +28,15 @@ export function fakeCtx(routes: Record<string, Route>, p: ArcGISProps = props) {
 		if (!key) throw new Error(`unexpected ${via} ${url}`);
 		return routes[key](params);
 	};
+	// the allowlist a real call builds from the portal and what the portal reports about itself
+	const hosts = new TrustedHosts(p.portal, [], p.trustedHosts ?? []);
 	const ctx: Ctx = {
 		props: p,
+		hosts,
+		trust: (url) => { hosts.add(url); },
+		ensureAllowed: async (url) => {
+			if (!hosts.allows(url)) throw refuseHost(url, hosts.list(), p.portal);
+		},
 		request: async (url, params) => answer("request", url, params),
 		get: async (url, params) => answer("get", url, params),
 		upload: async (url, params, file) => answer("upload", url, params, file),

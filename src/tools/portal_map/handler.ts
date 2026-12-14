@@ -3,7 +3,7 @@
  * from the ArcGIS Pro Salah MCP (portal/maps.py). Basemaps come from the user's own org: its default basemap, or a
  * title from its basemap gallery group.
  */
-import { ArcGISError, hostAllowed } from "../../arcgis";
+import { ArcGISError } from "../../arcgis";
 import { VERSION } from "../../pages/identity";
 import type { Ctx } from "../shared/context";
 import { itemCard } from "../shared/format";
@@ -94,9 +94,7 @@ async function basemapFor(ctx: Ctx, name?: string) {
 async function layersFrom(ctx: Ctx, ref: string, popups: boolean): Promise<{ layers: any[]; extent: number[][] | null }> {
 	const r = String(ref).trim();
 	if (!ID_RE.test(r)) {
-		if (!hostAllowed(r, ctx.props.portal, ctx.extraHosts)) {
-			throw new ArcGISError(`Refusing ${new URL(r).hostname}: not your portal or one of its services.`, "host_not_allowed");
-		}
+		await ctx.ensureAllowed(r); // refuses a stranger, learns the portal's own hosting servers
 		const p = await ctx.request(r);
 		const layer: any = { id: `lyr_${Math.abs([...r].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))}`,
 			title: p.name, url: r, layerType: "ArcGISFeatureLayer", visibility: true, opacity: 1 };
@@ -105,10 +103,9 @@ async function layersFrom(ctx: Ctx, ref: string, popups: boolean): Promise<{ lay
 	}
 	const it = await ctx.request(`${base(ctx)}/content/items/${requireId(r)}`);
 	if (it.type === "Feature Service") {
-		if (!it.url || !hostAllowed(it.url, ctx.props.portal, ctx.extraHosts)) {
-			throw new ArcGISError(`Item ${it.id} points at a service outside your portal; add it by URL only if you trust it.`,
-				"host_not_allowed");
-		}
+		if (!it.url) throw new ArcGISError(`Item ${it.id} has no service URL.`, "bad_argument");
+		ctx.trust(it.url); // read from this portal, so its service host is part of the portal
+		await ctx.ensureAllowed(it.url);
 		const svc = await ctx.request(it.url);
 		const subs = [...(svc.layers ?? []), ...(svc.tables ?? [])];
 		// every sublayer's definition (for its popup) is read at the same time, in the service's order

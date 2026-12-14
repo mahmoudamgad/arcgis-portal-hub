@@ -19,7 +19,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type ArcGISProps, ArcGISError, arcgisRequest, challengeFor, randomVerifier, sharingUrl } from "../arcgis";
+import { type ArcGISProps, ArcGISError, arcgisRequest, challengeFor, type Fetch, randomVerifier, sharingUrl } from "../arcgis";
 
 /**
  * The platform fetch, captured before installTokenRefresh replaces globalThis.fetch: sign-in requests must not go
@@ -107,6 +107,16 @@ function writeCachedTokens(tokens: CachedTokens): void {
 
 const RENEW_MARGIN_MS = 5 * 60 * 1000;
 
+/**
+ * The token service the portal names in /sharing/rest/info (`authInfo.tokenServicesUrl`), or null when it names none.
+ * A federated portal can point at its owning system's host, which is not the portal URL the user configured.
+ */
+export function tokenServiceFrom(info: any): string | null {
+	const url = info?.authInfo?.tokenServicesUrl;
+	if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return null;
+	return url.replace(/\/+$/, "");
+}
+
 /** Holds the ArcGIS token for the life of the process and renews it when it is close to expiring. */
 export class TokenManager {
 	private accessToken = "";
@@ -114,11 +124,14 @@ export class TokenManager {
 	/** The ArcGIS OAuth refresh token, when the mode has one. */
 	refreshToken: string | null = null;
 	private pending: Promise<void> | null = null;
+	private tokenService: string | null = null;
 	readonly note: (message: string) => void;
 
 	constructor(
 		private readonly cfg: LocalConfig,
 		note: (message: string) => void = () => undefined,
+		/** The platform fetch, unless a test hands in its own: sign-in must not go through the refreshing wrapper. */
+		private readonly fetchImpl: Fetch = directFetch,
 	) {
 		this.note = note;
 	}
@@ -189,17 +202,47 @@ export class TokenManager {
 				"missing_credentials",
 			);
 		}
-		const data = await arcgisRequest(`${sharingUrl(this.cfg.portal)}/generateToken`, {
+		const data = await arcgisRequest(await this.tokenServiceUrl(), {
 			username: this.cfg.username,
 			password: this.cfg.password,
 			client: "referer",
 			referer: this.cfg.referer,
 			expiration: this.cfg.expiration,
-		}, null, directFetch);
+		}, null, this.fetchImpl);
 		if (!data?.token) throw new ArcGISError("The portal returned no token for these credentials.", "no_token");
 		this.accessToken = data.token;
 		this.expiresAt = Number(data.expires) > 0 ? Number(data.expires) : Date.now() + this.cfg.expiration * 60_000;
 		this.note(`signed in as ${this.cfg.username} (token valid for ${Math.round((this.expiresAt - Date.now()) / 60_000)} min)`);
+	}
+
+	/**
+	 * Where generateToken lives. The portal names it in /sharing/rest/info, and that answer wins: building
+	 * "<portal>/sharing/rest/generateToken" is only right when the portal does not answer, because a federated portal's
+	 * token service can sit on the owning system's host rather than on the portal URL the user configured.
+	 */
+	private async tokenServiceUrl(): Promise<string> {
+		if (this.tokenService) return this.tokenService;
+		const fallback = `${sharingUrl(this.cfg.portal)}/generateToken`;
+		try {
+			const info = await arcgisRequest(`${sharingUrl(this.cfg.portal)}/info`, {}, null, this.fetchImpl);
+			const named = tokenServiceFrom(info);
+			if (named) {
+				this.tokenService = named;
+				const namedHost = new URL(named).hostname;
+				const portalHost = new URL(this.cfg.portal).hostname;
+				if (namedHost !== portalHost) {
+					this.note(`the portal's token service is on ${namedHost}, not ${portalHost}: the credentials go there, `
+						+ "which is what the portal itself directs");
+				}
+				return named;
+			}
+			this.note(`${sharingUrl(this.cfg.portal)}/info names no tokenServicesUrl; using the portal's own generateToken`);
+		} catch (error) {
+			this.note(`could not read ${sharingUrl(this.cfg.portal)}/info (${error instanceof Error ? error.message : String(error)}); `
+				+ "using the portal's own generateToken");
+		}
+		this.tokenService = fallback;
+		return fallback;
 	}
 
 	private async signInWithOAuth(): Promise<void> {
@@ -249,7 +292,7 @@ export class TokenManager {
 			grant_type: "authorization_code",
 			redirect_uri: redirectUri,
 			code_verifier: verifier,
-		}, null, directFetch);
+		}, null, this.fetchImpl);
 		this.applyOAuthTokens(data);
 		this.note(`signed in with ArcGIS OAuth as ${data.username ?? "your account"}`);
 	}
@@ -261,7 +304,7 @@ export class TokenManager {
 			client_secret: this.cfg.clientSecret,
 			grant_type: "refresh_token",
 			refresh_token: this.refreshToken,
-		}, null, directFetch);
+		}, null, this.fetchImpl);
 		this.applyOAuthTokens(data);
 		this.note("renewed the ArcGIS OAuth token");
 	}
@@ -366,6 +409,17 @@ export async function buildProps(cfg: LocalConfig, manager: TokenManager): Promi
 	};
 }
 
+/**
+ * Before every ArcGIS request: sign in if there is no token yet, renew when it is close to expiry, and copy the token
+ * into the shared props so the request that follows carries it. A start-up sign-in that failed (the portal was down)
+ * is retried here, on the next call, instead of leaving the session stuck as "not signed in".
+ */
+export async function currentToken(manager: TokenManager, props: ArcGISProps): Promise<void> {
+	await manager.ensureFresh();
+	props.accessToken = manager.token;
+	props.expiresAt = manager.expiry;
+}
+
 /** Placeholder props before the first sign-in, so the MCP handshake never waits for the portal. */
 export function emptyProps(cfg: LocalConfig): ArcGISProps {
 	return {
@@ -385,7 +439,7 @@ export function emptyProps(cfg: LocalConfig): ArcGISProps {
 /**
  * Signs in lazily and keeps `props` current: before every ArcGIS request the token is renewed when it is close to
  * expiring, and a response carrying code 498 (expired token) is retried once with a fresh token.
- * Only form-encoded and header-authenticated requests are replayed; multipart uploads are not.
+ * Form-encoded, header-authenticated and plain GET requests are replayed; multipart uploads are not.
  */
 export function installTokenRefresh(manager: TokenManager, props: ArcGISProps, note: (message: string) => void): void {
 	const original = globalThis.fetch.bind(globalThis);
@@ -416,8 +470,10 @@ async function withFreshToken(
 
 		const request = new Request(input as RequestInfo, init);
 		const contentType = request.headers.get("content-type") ?? "";
-		const replayable = request.method !== "GET" && !contentType.startsWith("multipart/");
-		const body = replayable ? await request.clone().text() : null;
+		const headerAuth = request.headers.has("X-Esri-Authorization");
+		// a multipart body cannot be rebuilt; a GET is safe to repeat when its token rides in the header
+		const replayable = !contentType.startsWith("multipart/") && (request.method !== "GET" || headerAuth);
+		const body = replayable && request.method !== "GET" ? await request.clone().text() : null;
 
 		const response = await original(request);
 		if (!replayable || !(await isExpiredToken(response))) return response;
@@ -431,7 +487,7 @@ async function withFreshToken(
 }
 
 async function isExpiredToken(response: Response): Promise<boolean> {
-	if (response.status !== 200 && response.status !== 401 && response.status !== 498) return false;
+	// the status is not the signal: ArcGIS answers 200 (or 401, or 403 behind a proxy) with error.code 498/499 in the body
 	const text = await response.clone().text();
 	try {
 		const payload = JSON.parse(text);

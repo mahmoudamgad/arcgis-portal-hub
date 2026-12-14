@@ -4,7 +4,7 @@
  */
 import { ArcGISError } from "../../arcgis";
 import { cleanup, type Ctx } from "./context";
-import { base, requireId, resolveFolder, userPath } from "./lookup";
+import { base, requireId, resolveFolder, trustItemHost, userPath } from "./lookup";
 
 export async function portalSelf(ctx: Ctx): Promise<any> {
 	return ctx.request(`${base(ctx)}/portals/self`);
@@ -70,6 +70,7 @@ export async function orRemove<T>(ctx: Ctx, ids: string[], steps: () => Promise<
 export async function requireItemOfType(ctx: Ctx, id: string | undefined, types: string[], what: string) {
 	if (!id) throw new ArcGISError(`${what} is required.`, "bad_argument");
 	const it = await ctx.request(`${base(ctx)}/content/items/${requireId(id)}`);
+	trustItemHost(ctx, it);
 	if (!types.includes(it.type)) throw new ArcGISError(`${what} must be a ${types.join(" or ")}; ${it.id} is a ${it.type}.`, "bad_argument");
 	return it;
 }

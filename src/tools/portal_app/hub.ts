@@ -132,7 +132,8 @@ async function resolve(ctx: Ctx, sections: SectionSpec[], what: string): Promise
 			if (!ID_RE.test(String(c.target ?? ""))) throw bad(`${what}: a stat card needs target (a feature layer item id).`);
 			const item = await getItem(ctx, String(c.target));
 			if (!item.url) throw bad(`${what}: ${item.id} (${item.type}) is not a feature layer.`);
-			requireAllowed(ctx, item.url);
+			ctx.trust(item.url); // the item was read from this portal: its service host is part of the portal
+			await requireAllowed(ctx, item.url);
 			const { candidates } = await serviceLayers(ctx, item.url);
 			const ref = c.layer ?? 0;
 			const hit = typeof ref === "number" || /^\d+$/.test(String(ref)) ? candidates[Number(ref)] : candidates.find((x: any) => String(x.name).toLowerCase() === String(ref).toLowerCase());

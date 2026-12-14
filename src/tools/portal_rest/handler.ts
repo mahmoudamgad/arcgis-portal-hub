@@ -6,7 +6,7 @@
  * resource sent as `text` like HTML, a file it keeps as is. A GET of something that is not JSON (a resource file)
  * returns its text.
  */
-import { ArcGISError, hostAllowed, sharingUrl } from "../../arcgis";
+import { ArcGISError, sharingUrl } from "../../arcgis";
 import type { Ctx } from "../shared/context";
 import { truncate } from "../shared/format";
 import { audit, requireConfirm } from "../shared/safety";
@@ -31,9 +31,8 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 	if (method !== "GET" && method !== "POST") throw new ArcGISError("method must be GET or POST.", "bad_argument");
 	if (!args.path) throw new ArcGISError("path is required (e.g. portals/self, or a .../FeatureServer/0 URL).", "bad_argument");
 	const url = restUrl(ctx.props.portal, args.path);
-	if (!hostAllowed(url, ctx.props.portal, ctx.extraHosts)) {
-		throw new ArcGISError(`Host ${new URL(url).hostname} is not your portal or one of its services.`, "host_not_allowed");
-	}
+	// the portal, its owning system, its federated servers, and any host the portal named as one of its services
+	await ctx.ensureAllowed(url);
 	const op = operationOf(url);
 	const params = { ...(args.params ?? {}) };
 	const limit = Math.max(500, Math.min(Math.trunc(args.max_chars ?? 20000), 100000));

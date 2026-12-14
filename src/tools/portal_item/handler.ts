@@ -185,7 +185,7 @@ export async function jobStatus(ctx: Ctx, args: { item_id: string; job_id?: stri
 // --- metadata -------------------------------------------------------------------------------------------
 
 async function layerFacts(ctx: Ctx, url: string) {
-	requireAllowed(ctx, url);
+	await requireAllowed(ctx, url);
 	const [p, count] = await Promise.all([ctx.request(url),
 		ctx.request(`${url}/query`, { where: "1=1", returnCountOnly: true }).then((r: any) => r.count ?? null, () => null)]);
 	return { name: p.name as string, geometry: p.geometryType as string | undefined,

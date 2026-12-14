@@ -3,7 +3,7 @@
  * Verified on ArcGIS Online: a CSV added as `text` cannot be analyzed or published, so it is uploaded as a
  * multipart file; publishing returns a job that is polled until it completes.
  */
-import { ArcGISError, hostAllowed, REQUEST_TIMEOUT_MS, withTimeout } from "../../arcgis";
+import { ArcGISError, REQUEST_TIMEOUT_MS, withTimeout } from "../../arcgis";
 import { cleanup, type Ctx } from "../shared/context";
 import { itemCard } from "../shared/format";
 import { pollJob, stillRunning } from "../shared/jobs";
@@ -188,7 +188,8 @@ export async function publish(ctx: Ctx, args: PublishArgs) {
 	});
 	const published = await getItem(ctx, svc.serviceItemId);
 	let layers: unknown[] = [];
-	if (status === "completed" && published.url && hostAllowed(published.url, ctx.props.portal, ctx.extraHosts)) {
+	if (published.url) ctx.trust(published.url); // just published here, so its service is the portal's
+	if (status === "completed" && published.url && ctx.hosts.allows(published.url)) {
 		const s = await ctx.request(published.url);
 		layers = [...(s.layers ?? []), ...(s.tables ?? [])].map((l: any, index: number) => ({ index, id: l.id, name: l.name,
 			url: `${published.url}/${l.id}` }));
@@ -211,9 +212,7 @@ export async function setCapabilities(ctx: Ctx, args: { layer_url: string; capab
 	if (!/^https:\/\//.test(url) && !sameHost) {
 		throw new ArcGISError("layer_url must be an https layer URL.", "bad_argument");
 	}
-	if (!sameHost && !hostAllowed(url, ctx.props.portal, ctx.extraHosts)) {
-		throw new ArcGISError("That layer is not on this portal or an allowed host.", "host_not_allowed");
-	}
+	if (!sameHost) await ctx.ensureAllowed(url);
 	const allowed = new Set(["Query", "Create", "Update", "Delete", "Uploads", "Editing"]);
 	const wanted = args.capabilities.split(",").map((c) => c.trim()).filter(Boolean);
 	const bad = wanted.filter((c) => !allowed.has(c));

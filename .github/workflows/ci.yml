@@ -20,3 +20,6 @@ jobs:
       - run: npm ci
       - run: npm run type-check
       - run: npm test
+      # dist/local.mjs is committed so npx can run it without a build; this fails the build when it stops matching src/
+      - name: The committed bundle matches the source
+        run: npm run build:local && git diff --exit-code -- dist/local.mjs

@@ -363,7 +363,7 @@ export async function createQuickCapture(ctx: Ctx, args: AppArgs) {
     ["Feature Service"],
     "target (the feature layer the buttons add to)",
   );
-  requireAllowed(ctx, service.url);
+  await requireAllowed(ctx, service.url);
   const o = (args.options ?? {}) as Record<string, any>;
   const { candidates } = await serviceLayers(ctx, service.url);
   if (!candidates.length) throw bad("The service has no layers.");

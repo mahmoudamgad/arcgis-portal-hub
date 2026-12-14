@@ -21,6 +21,8 @@ export type ArcGISProps = {
 	accessToken: string;
 	refreshToken: string | null;
 	expiresAt: number; // epoch ms
+	/** Hosts learned to belong to this portal (owning system, federated servers, an item's own service). */
+	trustedHosts?: string[];
 };
 
 export type TokenResponse = {
@@ -31,12 +33,16 @@ export type TokenResponse = {
 	username?: string;
 };
 
+/** Why a request was refused before it could do anything: a sign-in problem, not a request problem. */
+export type AuthKind = "sso" | "mfa" | "token_disabled";
+
 export class ArcGISError extends Error {
 	constructor(
 		message: string,
 		readonly code: string,
 		readonly status?: number,
 		readonly body?: string, // the response itself when it was not JSON (a file, a page)
+		readonly auth?: AuthKind, // set when the failure is about signing in, not about the request
 	) {
 		super(message);
 		this.name = "ArcGISError";
@@ -132,7 +138,7 @@ async function tokenCall(portal: string, form: Record<string, string>, fetchImpl
 		const err = typeof body?.error === "object" ? body.error : body ?? {};
 		const message = err.error_description || err.message || err.error || `HTTP ${res.status}`;
 		const invalid = /invalid|expired|revoked/i.test(String(message)) || err.error === "invalid_grant";
-		throw new ArcGISError(`ArcGIS token request failed: ${message}`, invalid ? "invalid_grant" : "token_error",
+		throw new ArcGISError(`ArcGIS token request failed: ${scrub(String(message))}`, invalid ? "invalid_grant" : "token_error",
 			Number(err.code) || res.status);
 	}
 	return body as TokenResponse;
@@ -194,24 +200,89 @@ export async function arcgisRequest(
 		headers: { "Content-Type": "application/x-www-form-urlencoded" },
 		body: form.toString(),
 		signal,
-	})));
+	}), url, token));
 }
 
-async function parseArcGIS(res: Response): Promise<any> {
+/** How much of a body an error carries: enough to recognise a login page or a proxy error, not the whole file. */
+export const ERROR_BODY_CHARS = 500;
+
+/** The URL an error names: origin and path, never the query (it can carry ids, filters and tokens). */
+export function displayUrl(url: string): string {
+	try {
+		const u = new URL(url);
+		return `${u.origin}${u.pathname}`;
+	} catch {
+		return url;
+	}
+}
+
+function excerpt(text: string, limit = ERROR_BODY_CHARS): string {
+	const clean = text.replace(/\s+/g, " ").trim();
+	if (!clean) return "(empty)";
+	return clean.length > limit ? `${clean.slice(0, limit)}... (+${clean.length - limit} more chars)` : clean;
+}
+
+function hostOf(url: string): string {
+	try {
+		return new URL(url).hostname.toLowerCase();
+	} catch {
+		return "";
+	}
+}
+
+/** "GET https://host/path -> HTTP 404, text/html": what an error names before it says what happened. */
+function where(res: Response, url: string): string {
+	const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+	return `${displayUrl(url)} -> HTTP ${res.status}${contentType ? `, ${contentType}` : ""}`;
+}
+
+/**
+ * An HTML answer to a REST call is a sign-in problem, not a data problem: the portal (or its proxy) answered with a
+ * page, usually an identity provider's login form. `redirected` also covers a 3xx that fetch did not follow.
+ */
+function ssoAnswer(res: Response, url: string, contentType: string, text: string): boolean {
+	const redirected = res.status >= 300 && res.status < 400;
+	const html = contentType === "text/html" || /^\s*(?:<!doctype html|<html)/i.test(text);
+	if (!html) return redirected;
+	const elsewhere = Boolean(res.redirected) || (res.url ? hostOf(res.url) !== hostOf(url) : false);
+	if (redirected || elsewhere) return true;
+	// a login form served in place, the way a reverse proxy in front of the portal does it
+	return /(?:sign ?in|log ?in|single sign-on|saml|username|password)/i.test(text.slice(0, 4000));
+}
+
+/** Sign-in wording the portal uses, mapped to the code a client can act on. */
+function authKind(message: string): AuthKind | null {
+	if (/multi-?factor|\bmfa\b|verification code|two-step|one-time (?:pass)?code|\botp\b/i.test(message)) return "mfa";
+	if (/(token generation|generate ?token)[^.]{0,60}(disabled|not allowed|forbidden|not permitted)/i.test(message)
+		|| /(disabled|not allowed|not permitted)[^.]{0,60}(token generation|generate ?token)/i.test(message)) return "token_disabled";
+	return null;
+}
+
+async function parseArcGIS(res: Response, url: string, token?: string | null): Promise<any> {
 	const text = await res.text();
+	const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
 	let body: any;
 	try {
 		body = JSON.parse(text);
 	} catch {
-		throw new ArcGISError(`Not a JSON response (HTTP ${res.status}).`,
+		const facts = `${where(res, url)}. The body starts: ${excerpt(scrub(text, token))}`;
+		if (ssoAnswer(res, url, contentType, text)) {
+			throw new ArcGISError(
+				`The portal answered with a sign-in page instead of JSON (${facts}) - this is what an identity provider (SSO) `
+				+ "does to a REST call that is not signed in. Password sign-in cannot pass an SSO page: use AUTH_MODE=token with a "
+				+ "token from the portal, or AUTH_MODE=oauth, or run the server where the portal's REST API answers directly.",
+				"not_json", res.status, text, "sso");
+		}
+		throw new ArcGISError(`Not a JSON response (${facts}).`,
 			res.ok ? "not_json" : res.status === 429 ? "rate_limited" : "http_error", res.status, text);
 	}
 	if (body && typeof body === "object" && body.error) {
 		const code = Number(body.error.code) || res.status;
 		const details = Array.isArray(body.error.details) ? body.error.details.filter(Boolean).join("; ") : "";
-		const message = [body.error.message, details].filter(Boolean).join(" - ") || `Error ${code}`;
+		const message = scrub([body.error.message, details].filter(Boolean).join(" - ") || `Error ${code}`, token);
 		const hint = code === 498 || code === 499 ? " Sign in again (reconnect the MCP server)." : "";
-		throw new ArcGISError(`${message}${hint}`, errorCode(code), code);
+		const auth = authKind(message) ?? undefined;
+		throw new ArcGISError(`${message}${hint} (${where(res, url)})`, auth ?? errorCode(code), code, undefined, auth);
 	}
 	return body;
 }
@@ -230,7 +301,7 @@ export async function arcgisGet(url: string, params: Record<string, unknown>, to
 	}
 	const headers: Record<string, string> = {};
 	if (token) headers["X-Esri-Authorization"] = `Bearer ${token}`;
-	return withTimeout(url, REQUEST_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(u.href, { method: "GET", headers, signal })));
+	return withTimeout(url, REQUEST_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(u.href, { method: "GET", headers, signal }), url, token));
 }
 
 /** A multipart file; `field` is the form field ArcGIS expects ("file" for addItem, "attachment" for attachments). */
@@ -247,7 +318,7 @@ export async function arcgisUpload(url: string, params: Record<string, unknown>,
 	}
 	if (token) form.set("token", token);
 	form.set(file.field ?? "file", new Blob([file.content], { type: file.type }), file.name);
-	return withTimeout(url, UPLOAD_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(url, { method: "POST", body: form, signal })));
+	return withTimeout(url, UPLOAD_TIMEOUT_MS, async (signal) => parseArcGIS(await fetchImpl(url, { method: "POST", body: form, signal }), url, token));
 }
 
 /**
@@ -308,9 +379,27 @@ export function grantUserId(portal: string, username: string): string {
 	return `${username}@${new URL(portal).hostname}`.replace(/:/g, "_");
 }
 
-/** Remove any token value from text before it reaches a client (errors can echo request details). */
+/**
+ * Field names whose value is a secret, wherever one shows up: a query string, a form body, a JSON object, an error
+ * detail. An error can quote the request back, and a portal can echo a rejected credential - none of that belongs in
+ * a message a client keeps in its transcript.
+ */
+const SECRET_KEY = String.raw`(?:password|passwd|pwd|client[_-]?secret|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|token|authorization|private[_-]?key|session[_-]?id|assertion)`;
+
+/**
+ * Remove secret values from text before it reaches a client (errors can echo request details): the token this call
+ * used, any `name=value` or `"name": "value"` whose name is a secret, bearer credentials, and JWTs.
+ */
 export function scrub(text: string, ...secrets: (string | null | undefined)[]): string {
 	let out = text;
 	for (const s of secrets) if (s && s.length >= 8) out = out.split(s).join("***");
-	return out.replace(/(token=)[^&\s"]+/gi, "$1***");
+	return out
+		// password=... / client_secret=... in a query string or a form body
+		.replace(new RegExp(`(${SECRET_KEY}=)[^&\\s"',}]+`, "gi"), "$1***")
+		// "password": "..." in JSON (an error body, a quoted request)
+		.replace(new RegExp(`("${SECRET_KEY}"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, "gi"), '$1"***"')
+		// Authorization: Bearer <credential>, Basic <credential>
+		.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 ***")
+		// a JWT anywhere (ArcGIS tokens are JWTs)
+		.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{5,}/g, "***");
 }
