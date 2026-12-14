@@ -170,3 +170,7 @@ dist
 
 .dev.vars
 .wrangler/
+
+# The shipped bundle and its checksum are committed: npx runs the bundle, and an air-gapped install verifies it.
+!dist/local.mjs
+!dist/local.mjs.sha256

@@ -1,0 +1,12 @@
+# The image builds the bundle from src/, so nothing else needs to enter the build context.
+node_modules
+dist
+docs
+test
+public
+.github
+.git
+*.md
+!README.md
+.env
+.dev.vars
