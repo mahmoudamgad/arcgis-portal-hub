@@ -6,6 +6,8 @@
 
 مبني على [Ahmed-salah-muhammed/ArcGIS_Web_MCP](https://github.com/Ahmed-salah-muhammed/ArcGIS_Web_MCP) (v0.4.0).
 
+مقارنة تفصيلية بأدوات الريبو الأصلي مقابل [Asem-D/arcgis-portal-mcp](https://github.com/Asem-D/arcgis-portal-mcp) (81 أداة)، ومعاها القايمة الموحّدة المقترحة: [docs/arcgis-tools-comparison.md](docs/arcgis-tools-comparison.md).
+
 ---
 
 ## 1) إيه اللي اتضاف/اتغيّر
