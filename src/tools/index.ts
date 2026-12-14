@@ -18,7 +18,7 @@ import { tool as portalItemClone } from "./portal_item_clone";
 import { tool as portalItemCreate } from "./portal_item_create";
 import { tool as portalItemDataUpdate } from "./portal_item_data_update";
 import { tool as portalItemResources } from "./portal_item_resources";
-import { tool as portalLayer } from "./portal_layer";
+import { readTool as portalLayerRead, writeTool as portalLayer } from "./portal_layer";
 import { tool as portalMap } from "./portal_map";
 import { tool as portalProfileTool } from "./portal_profile";
 import { tool as portalPublish } from "./portal_publish";
@@ -38,7 +38,7 @@ import { logCall } from "./shared/safety";
 /** Everything portal_batch may call, in the order clients list them. */
 const BATCHABLE = [portalWhoami, portalSearch, portalGeocode, portalGeometry, portalAudit, portalItem,
 	portalItemCreate, portalItemDataUpdate, portalItemResources, portalItemClone, portalFolders, portalShare,
-	portalPublish, portalProfileTool, portalLayer, portalMap, portalApp, portalSolutions, portalSurvey123, portalGroups,
+	portalPublish, portalProfileTool, portalLayerRead, portalLayer, portalMap, portalApp, portalSolutions, portalSurvey123, portalGroups,
 	portalRest, portalUsers, portalRoles, portalServer, portalGeoprocessing] as ToolSpec[];
 
 export const TOOLS: ToolSpec[] = [...BATCHABLE, batchTool(new Map(BATCHABLE.map((t) => [t.name, t]))) as ToolSpec];

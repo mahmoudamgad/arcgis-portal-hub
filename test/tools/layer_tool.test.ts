@@ -1,11 +1,19 @@
 /** portal_layer: one tool over the four handlers - the dispatcher must reach every action, and refuse the mismatches. */
 import { describe, expect, it } from "vitest";
-import { tool as layerTool } from "../../src/tools/portal_layer";
-import { LAYER_ACTIONS, normalizeFields } from "../../src/tools/portal_layer/handler";
+import { readTool, writeTool } from "../../src/tools/portal_layer";
+import { LAYER_ACTIONS, normalizeFields, READ_ACTIONS, WRITE_ACTIONS } from "../../src/tools/portal_layer/handler";
 import { fakeCtx, props, silence, SVC } from "../helpers";
 
 const P = { ...props, trustedHosts: ["services1.arcgis.com"] };
-const call = (ctx: any, args: Record<string, unknown>) => (layerTool.handle as any)(ctx, args, {});
+const call = (ctx: any, args: Record<string, unknown>) => (writeTool.handle as any)(ctx, args, {});
+const read = (ctx: any, args: Record<string, unknown>) => (readTool.handle as any)(ctx, args, {});
+
+/** The action enum of a tool, through the zod wrapper. */
+const actionsOf = (tool: any): string[] => {
+	let action: any = (tool.schema.shape as Record<string, any>).action;
+	while (action && !action.options && action.unwrap) action = action.unwrap();
+	return [...action.options];
+};
 const LAYER = `${SVC}/0`;
 
 /** The routes every read in these tests needs. */
@@ -19,20 +27,25 @@ const routes = () => ({
 });
 
 describe("portal_layer dispatch", () => {
-	it("every action in the tool's schema is one the dispatcher knows", () => {
-		const shape = layerTool.schema.shape as Record<string, any>;
-		let action: any = shape.action;
-		while (action && !action.options && action.unwrap) action = action.unwrap();
-		expect([...action.options].sort()).toEqual([...LAYER_ACTIONS].sort());
-		expect(LAYER_ACTIONS).toHaveLength(26);
+	it("splits the family in two: reads in a read-only tool, everything else in the destructive one", () => {
+		expect(actionsOf(readTool).sort()).toEqual([...READ_ACTIONS].sort());
+		expect(actionsOf(writeTool).sort()).toEqual([...WRITE_ACTIONS].sort());
+		expect([...READ_ACTIONS, ...WRITE_ACTIONS].sort()).toEqual([...LAYER_ACTIONS].sort());
+		expect(LAYER_ACTIONS).toHaveLength(26); // nothing lost in the split
+		// the annotation is the whole point of the split
+		expect(readTool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+		expect(writeTool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+		// and the read tool does not even carry a confirm argument: it cannot write
+		expect((readTool.schema.shape as Record<string, any>).confirm).toBeUndefined();
+		expect((writeTool.schema.shape as Record<string, any>).confirm).toBeDefined();
 	});
 
 	it("reaches the read family: query and count answer from the layer", async () => {
 		silence();
 		const { ctx, calls } = fakeCtx(routes(), P);
-		const counted: any = await call(ctx, { action: "count", target: LAYER });
+		const counted: any = await read(ctx, { action: "count", target: LAYER });
 		expect(counted.count).toBe(3);
-		const queried: any = await call(ctx, { action: "query", target: LAYER, where: "POP > 10" });
+		const queried: any = await read(ctx, { action: "query", target: LAYER, where: "POP > 10" });
 		expect(queried).toHaveProperty("rows");
 		expect(calls.some((c) => c.url.endsWith("/query"))).toBe(true);
 	});
@@ -66,7 +79,7 @@ describe("portal_layer dispatch", () => {
 	it("needs target for the layer families, and does not for Arcade", async () => {
 		silence();
 		const { ctx, calls } = fakeCtx({ ...routes() }, P);
-		await expect(call(ctx, { action: "query" })).rejects.toThrow(/needs target/);
+		await expect(read(ctx, { action: "query" })).rejects.toThrow(/needs target/);
 		await expect(call(ctx, { action: "add_field", fields: [{ name: "X" }] })).rejects.toThrow(/needs target/);
 		expect(calls).toHaveLength(0);
 	});

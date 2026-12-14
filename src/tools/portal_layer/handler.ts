@@ -21,6 +21,11 @@ export type LayerAction = "describe" | "query" | "count" | "stats" | "distinct" 
 	| "edit" | "calculate" | "truncate" | "append" | "add_attachment" | "delete_attachments"
 	| "arcade_templates" | "arcade_check" | "arcade_popup" | "arcade_label" | "arcade_form";
 
+export const READ_ACTIONS: LayerAction[] = ["describe", "query", "count", "stats", "distinct", "extent", "attachments", "related"];
+export const WRITE_ACTIONS: LayerAction[] = ["add_field", "delete_field", "capabilities", "renderer", "labels", "create_view",
+	"enable_attachments", "edit", "calculate", "truncate", "append", "add_attachment", "delete_attachments",
+	"arcade_templates", "arcade_check", "arcade_popup", "arcade_label", "arcade_form"];
+
 export const LAYER_ACTIONS: LayerAction[] = ["describe", "query", "count", "stats", "distinct", "extent", "attachments",
 	"related", "add_field", "delete_field", "capabilities", "renderer", "labels", "create_view", "enable_attachments",
 	"edit", "calculate", "truncate", "append", "add_attachment", "delete_attachments", "arcade_templates", "arcade_check",

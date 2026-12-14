@@ -26,7 +26,7 @@ export const PROMPTS: PromptSpec[] = [
 			+ "1. portal_whoami: check that I can publish.\n"
 			+ "2. portal_publish: one source only (csv_text, geojson_text, url or item_id). For a CSV with coordinates pass "
 			+ "latitude_field and longitude_field; geocoding by address spends credits, so ask me first.\n"
-			+ "3. portal_layer action=describe on the new layer: tell me its fields and how many features it has.\n"
+			+ "3. portal_layer_read action=describe on the new layer: tell me its fields and how many features it has.\n"
 			+ "4. portal_map action=create with the layer; pick a renderer that suits the fields (unique values for a category, "
 			+ "class breaks for a number).\n"
 			+ `5. Give me the links to the layer and the map. ${RULES}`,
@@ -41,7 +41,7 @@ export const PROMPTS: PromptSpec[] = [
 		}),
 		text: (a) => `Build an ArcGIS Dashboard for: ${a.target}${a.audience ? `\nAudience: ${a.audience}` : ""}\n\n`
 			+ "1. If that is not an item id, portal_search for it and ask me which item when several match.\n"
-			+ "2. portal_layer action=describe, then action=distinct or stats on the fields that look useful, so the "
+			+ "2. portal_layer_read action=describe, then action=distinct or stats on the fields that look useful, so the "
 			+ "widgets are chosen from the real data.\n"
 			+ "3. portal_app action=templates kind=dashboard: read the guide before choosing widgets.\n"
 			+ "4. Propose the layout (indicators, charts, a list or table, selectors) in a few lines and wait for my go-ahead.\n"
@@ -54,7 +54,7 @@ export const PROMPTS: PromptSpec[] = [
 		args: z.object({ target: z.string().describe("The layer: an item id, a FeatureServer URL, or words to search for") }),
 		text: (a) => `Profile this layer for me: ${a.target}\n\n`
 			+ "1. If that is not an item id or URL, portal_search for it and ask me which item when several match.\n"
-			+ "2. portal_layer action=describe: fields, types, domains, count, relationships, attachments.\n"
+			+ "2. portal_layer_read action=describe: fields, types, domains, count, relationships, attachments.\n"
 			+ "3. action=extent for where the data is; action=distinct on the category fields (few values); action=stats "
 			+ "(min, max, avg, count) on the numeric ones. portal_batch can run these together with parallel=true.\n"
 			+ "4. action=query with a small limit to show a sample.\n"

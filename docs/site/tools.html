@@ -15,7 +15,7 @@
 <a href="server-admin.html">Server administration</a>
 <a href="geoprocessing.html">Geoprocessing</a></nav><main>
 <h1>Tools</h1>
-<p>26 tools. Each one runs as the signed-in ArcGIS user, with that user's permissions. The table lists the tool and what it does; the tool's own description lists its actions.</p>
+<p>27 tools. Each one runs as the signed-in ArcGIS user, with that user's permissions. The table lists the tool and what it does; the tool's own description lists its actions.</p>
 <table><tr><th>Tool</th><th>What it does</th></tr>
 <tr><td><code>portal_profile</code></td><td>What the portal is, read from the portal itself: Enterprise release, Dashboards build, the chart schema its charts accept, Experience Builder version, and which values were read and which estimated (with the reason).</td></tr>
 <tr><td><code>portal_whoami</code></td><td>Who is signed in: username, role, user type, organization, ArcGIS Online or Enterprise, and what the account can do.</td></tr>
@@ -38,12 +38,13 @@
 <tr><td><code>portal_solutions</code></td><td>ArcGIS Solutions, read only: find a ready-made solution in Esri&#x27;s catalogue, see what deploying it would create, and see what is deployed in your organization.</td></tr>
 <tr><td><code>portal_survey123</code></td><td>Survey123 surveys both ways: in the browser with the web designer, or as an XLSForm Excel file for Survey123 Connect; plus every link to open and manage a survey.</td></tr>
 <tr><td><code>portal_publish</code></td><td>Turn data into a hosted feature layer: CSV text with coordinates or addresses, GeoJSON, a public file URL, an uploaded item; overwrite an existing service; or change a layer&#x27;s read/write capabilities.</td></tr>
-<tr><td><code>portal_layer</code></td><td>A feature layer or table in one tool: read it (schema, rows, GeoJSON, counts, statistics, distinct values, extent, attachments, related records), shape it (fields, capabilities, styles, labels, attachments, views), edit its data (features, calculate, empty, append, attachments) and write Arcade into the apps that show it.</td></tr>
+<tr><td><code>portal_layer_read</code></td><td>Read a feature layer or table, and change nothing: its schema, its rows (or GeoJSON), counts, statistics, distinct values, extent, attachments and related records.</td></tr>
+<tr><td><code>portal_layer</code></td><td>Change a layer: fields, capabilities, styles, labels, attachments, views; add, update, delete and calculate features, empty a layer, append a file; and write Arcade into popups, labels and Field Maps forms.</td></tr>
 <tr><td><code>portal_rest</code></td><td>Any ArcGIS REST request with your sign-in, for what the other tools do not cover.</td></tr>
 <tr><td><code>portal_server</code></td><td>An ArcGIS Server&#x27;s services, and the calls that change them: list, describe, status, start, stop, delete.</td></tr>
 <tr><td><code>portal_geoprocessing</code></td><td>Geoprocessing: the GP services on a server, their tasks, and running one as a job you can poll.</td></tr>
 <tr><td><code>portal_batch</code></td><td>Up to 10 tool calls in one request, each reusing earlier results: a whole workflow in a single round trip.</td></tr>
 </table>
-<!-- 26 tools as of 0.10.0: the four layer tools are one (portal_layer). -->
+<!-- 27 tools as of 0.10.0: the four layer tools are two (portal_layer_read, portal_layer). -->
 <footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
 <a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

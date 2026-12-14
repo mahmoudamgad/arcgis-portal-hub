@@ -229,9 +229,9 @@ export const TOOL_DOCS: ToolDoc[] = [
 			"The call waits up to a minute for the publish job; wait=false returns at once with a job to check with portal_item job_status."],
 	},
 	{
-		name: "portal_layer", category: "data",
-		summary: "A feature layer or table in one tool: read it, shape its schema, edit its data, and write Arcade into the "
-			+ "apps that show it.",
+		name: "portal_layer_read", category: "data",
+		summary: "Read a feature layer or table, and change nothing: its schema, its rows (or GeoJSON), counts, statistics, "
+			+ "distinct values, extent, attachments and related records.",
 		actions: [
 			{ name: "describe", does: "Fields, domains, capabilities, count, view filter, relationships" },
 			{ name: "query", does: "Rows, up to 1,000 per call, dates in ISO UTC; format=geojson returns a GeoJSON FeatureCollection" },
@@ -241,6 +241,18 @@ export const TOOL_DOCS: ToolDoc[] = [
 			{ name: "extent", does: "How many features match and the box that holds them" },
 			{ name: "attachments", does: "Each feature's files: names, types, sizes, links" },
 			{ name: "related", does: "Records related through a relationship" },
+		],
+		examples: ["What fields does the Parcels layer have?", "Total population by district.",
+			"How many schools are within 2 km of 31.24, 30.04?"],
+		notes: ["Read-only: it cannot change a layer.",
+			"A numeric layer is a layer id first, and a position only when no id matches - and the result says which.",
+			"query, count, stats, distinct and extent also filter by place: a point, a box or any geometry, optionally within a distance of it.",
+			"Answers are capped by size as well as by rows (max_chars): a truncated answer says so, and next_offset continues it."],
+	},
+	{
+		name: "portal_layer", category: "data",
+		summary: "Change a feature layer: shape its schema, edit its data, and write Arcade into the apps that show it.",
+		actions: [
 			{ name: "add_field", does: "New fields (text, integers, doubles, dates, GUIDs)" },
 			{ name: "delete_field", does: "Remove fields and their data", confirm: "always" },
 			{ name: "capabilities", does: "Query, editing, sync, export settings", confirm: "with a before/after diff" },
@@ -260,12 +272,10 @@ export const TOOL_DOCS: ToolDoc[] = [
 			{ name: "arcade_label", does: "Labels from an expression on a map layer" },
 			{ name: "arcade_form", does: "A Field Maps form field: calculated, visible, required or editable when the expression is true" },
 		],
-		examples: ["What fields does the Parcels layer have?", "Total population by district.",
-			"How many schools are within 2 km of 31.24, 30.04?", "Color the parcels by land use.",
-			"Set STATUS to Done where POP is over 40."],
-		notes: ["A numeric layer is a layer id first, and a position only when no id matches - and the result says which.",
-			"query, count, stats, distinct and extent also filter by place: a point, a box or any geometry, optionally within a distance of it.",
-			"Answers are capped by size as well as by rows (max_chars): a truncated answer says so, and next_offset continues it."],
+		examples: ["Color the parcels by land use.", "Set STATUS to Done where POP is over 40.",
+			"Attach this PDF to feature 12."],
+		notes: ["Every write confirms with a before/after preview and is audited.",
+			"Reading is portal_layer_read, which cannot change anything."],
 	},
 	{
 		name: "portal_map", category: "apps",
