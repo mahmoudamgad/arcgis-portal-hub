@@ -42920,6 +42920,61 @@ async function dependents(ctx, itemId) {
   const list2 = res?.list ?? [];
   return list2.map((d) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null, owner: d.owner ?? null }));
 }
+var REFERENCING_TYPES = [
+  "Web Map",
+  "Web Mapping Application",
+  "Dashboard",
+  "Form",
+  "StoryMap",
+  "Insights",
+  "Experience Builder",
+  "Feature Collection",
+  "Application"
+];
+async function scanDocuments(ctx, needles, skip, maxItems, maxDepth) {
+  const query = `(${REFERENCING_TYPES.map((t) => `type:"${t}"`).join(" OR ")}) AND (owner:${ctx.props.username} OR access:org OR access:private)`;
+  const references = [];
+  let scanned = 0;
+  let truncated = false;
+  const seen = new Set(skip);
+  let start = 1;
+  while (scanned < maxItems) {
+    const page = await ctx.request(`${base(ctx)}/search`, {
+      q: query,
+      num: Math.min(100, maxItems - scanned),
+      start,
+      sortField: "modified",
+      sortOrder: "desc",
+      f: "json"
+    }).catch(() => null);
+    const results = page?.results ?? [];
+    if (!results.length) break;
+    for (const item2 of results) {
+      if (scanned >= maxItems) {
+        truncated = true;
+        break;
+      }
+      if (!item2?.id || seen.has(item2.id)) continue;
+      seen.add(item2.id);
+      const data = await dataOf(ctx, item2.id);
+      if (!data) continue;
+      scanned++;
+      for (const hit of findReferences(data, needles, maxDepth)) {
+        references.push({
+          item_id: item2.id,
+          title: item2.title ?? null,
+          type: item2.type ?? null,
+          owner: item2.owner ?? null,
+          path: hit.path,
+          ...judge(hit.path, hit.key, hit.kind)
+        });
+      }
+    }
+    if (results.length < 100) break;
+    start += results.length;
+  }
+  return { references, scanned, truncated };
+}
 async function dataOf(ctx, id) {
   try {
     return await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" });
@@ -43014,12 +43069,21 @@ async function impact(ctx, args) {
       }
     }
   }
+  if (itemId) {
+    const skip = /* @__PURE__ */ new Set([itemId, ...references.map((r) => r.item_id ?? "").filter(Boolean)]);
+    const found = await scanDocuments(ctx, needles, skip, maxItems, args.max_depth ?? 30);
+    scanned += found.scanned;
+    truncated = truncated || found.truncated;
+    for (const ref2 of found.references) {
+      if (!references.some((r) => r.item_id === ref2.item_id && r.path === ref2.path)) references.push(ref2);
+    }
+  }
   const counts = { will_break: 0, will_degrade: 0, informational: 0 };
   for (const ref2 of references) counts[ref2.severity]++;
   const items = new Set(references.map((r) => r.item_id).filter(Boolean)).size;
   const worst = references.filter((r) => r.severity === "will_break");
   const names = worst.slice(0, 3).map((r) => r.title ?? r.item_id).join(", ");
-  const summary2 = references.length === 0 ? `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked. Changing it is safe as far as this report can see.` : `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, ${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.`;
+  const summary2 = references.length === 0 ? `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no dependency. Changing it is safe as far as this report can see.` : `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, ${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.`;
   return {
     target: { kind, item_id: itemId, service_url: serviceUrl, layer_id: layerId, field: args.field?.trim() ?? null, title },
     references,
@@ -47516,13 +47580,15 @@ function recipeName(name) {
   return clean.replace(/\s+/g, "-").toLowerCase();
 }
 async function recipeStore(ctx) {
-  const found = await ctx.request(`${base(ctx)}/search`, {
-    q: `owner:${ctx.props.username} title:"${RECIPES_TITLE}" typekeywords:"${RECIPES_KEYWORD}"`,
-    num: 5,
-    f: "json"
-  }).catch(() => null);
-  const hit = (found?.results ?? [])[0];
-  if (hit?.id) return String(hit.id);
+  const listing = await ctx.request(`${userPath(ctx)}`, { f: "json" }).catch(() => null);
+  const folders2 = listing?.folders ?? [];
+  const candidates = [...listing?.items ?? []];
+  for (const folder of folders2.slice(0, 25)) {
+    const inside = await ctx.request(`${userPath(ctx)}/${folder.id}`, { f: "json" }).catch(() => null);
+    candidates.push(...inside?.items ?? []);
+  }
+  const mine = candidates.find((i) => String(i.title ?? "").trim() === RECIPES_TITLE || Array.isArray(i.typeKeywords) && i.typeKeywords.includes(RECIPES_KEYWORD));
+  if (mine?.id) return String(mine.id);
   const created = await ctx.request(`${base(ctx)}/content/users/${encodeURIComponent(ctx.props.username)}/addItem`, {
     title: RECIPES_TITLE,
     type: "Application",

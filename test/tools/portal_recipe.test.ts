@@ -23,9 +23,12 @@ const RECIPE = {
 
 function portal(over: Record<string, any> = {}) {
 	return fakeCtx({
-		"/search": (params: any) => String(params?.q ?? "").includes("MCP recipes")
-			? { results: [{ id: STORE }] }
-			: { results: [], total: 0 },
+		// the store is found in the user's own content list, not by search: a portal's index lags behind a save
+		"/content/users/jdoe_gis": () => ({ items: [{ id: STORE, title: "MCP recipes",
+			typeKeywords: ["arcgis-web-mcp-recipes"], type: "Application" }], folders: [] }),
+		"/content/users/jdoe_gis/addItem": () => ({ success: true, id: STORE }),
+		// the recipe's own step searches the portal, which is a different call from finding the store
+		"/search": () => ({ results: [], total: 0 }),
 		[`/items/${STORE}/addResources`]: () => ({ success: true, item: { id: STORE } }),
 		[`/content/items/${STORE}/resources`]: () => ({ resources: [{ resource: "daily.json" }] }),
 		[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(RECIPE),
@@ -51,6 +54,14 @@ describe("portal_recipe", () => {
 		// a recipe cannot call recipes: that is how a saved plan turns into a loop
 		await expect(recipe(ctx, { action: "save", name: "loop", steps: [{ tool: "portal_recipe" }] }, REGISTRY))
 			.rejects.toMatchObject({ code: "bad_argument" });
+	});
+
+	it("creates the store item when the user has none yet, and finds it in the content list afterwards", async () => {
+		silence();
+		const fresh = portal({ "/content/users/jdoe_gis": () => ({ items: [], folders: [] }) });
+		const saved: any = await recipe(fresh.ctx, { action: "save", name: "first", steps: [{ tool: "portal_whoami" }] }, REGISTRY);
+		expect(saved.store_item).toBe(STORE);
+		expect(fresh.calls.some((c) => c.url.endsWith("/addItem"))).toBe(true);
 	});
 
 	it("lists what is saved with its step count and placeholders, and shows one in full", async () => {
@@ -114,7 +125,7 @@ describe("portal_recipe", () => {
 		silence();
 		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_item", args: { item_id: ID, action: "delete" } }] };
 		const readOnly = fakeCtx({
-			"/search": () => ({ results: [{ id: STORE }] }),
+			"/content/users/jdoe_gis": () => ({ items: [{ id: STORE, title: "MCP recipes" }], folders: [] }),
 			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
 		}, undefined, { readOnly: true, allow: null });
 		const run: any = await recipe(readOnly.ctx, { action: "run", name: "daily", confirm_steps: [0] }, REGISTRY);
@@ -123,7 +134,7 @@ describe("portal_recipe", () => {
 		expect(readOnly.calls.some((c) => c.url.endsWith("/delete"))).toBe(false);
 		// a tool the deployment does not list is refused by name, before its handler is reached
 		const allowlisted = fakeCtx({
-			"/search": () => ({ results: [{ id: STORE }] }),
+			"/content/users/jdoe_gis": () => ({ items: [{ id: STORE, title: "MCP recipes" }], folders: [] }),
 			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
 		}, undefined, { readOnly: false, allow: ["portal_search"] });
 		const refused: any = await recipe(allowlisted.ctx, { action: "run", name: "daily" }, REGISTRY);

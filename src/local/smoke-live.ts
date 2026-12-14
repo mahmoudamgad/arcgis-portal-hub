@@ -39,12 +39,14 @@ async function main(): Promise<void> {
 	const props = emptyProps(cfg);
 	const signedIn = await buildProps(cfg, manager);
 	Object.assign(props, signedIn);
-	const ctx = makeCtx(props, cfg.extraHosts, cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS, { policy: OPEN_POLICY });
+	// a fresh context per call, exactly as the server gives each MCP request: one budget, one memo, one call
+	const newCtx = () => makeCtx(props, cfg.extraHosts, cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS, { policy: OPEN_POLICY });
+	const ctx = newCtx();
 	note(`signed in as ${props.username}`);
 
 	const items = new RunItems();
 	const checks: Check[] = [];
-	const run = (name: string, args: Record<string, unknown>) => tool(name).handle(ctx, args as never) as Promise<any>;
+	const run = (name: string, args: Record<string, unknown>) => tool(name).handle(newCtx(), args as never) as Promise<any>;
 	let failure: unknown = null;
 
 	try {
@@ -53,11 +55,15 @@ async function main(): Promise<void> {
 			action: "from_file", title: `smoke ${new Date().toISOString().slice(0, 19)}`,
 			csv_text: "name,kind\nAlpha,test\nBeta,test\n", tags: ["smoke"], wait: true,
 		});
-		items.add(published?.item_id ?? published?.item?.id, "layer");
-		const layerItemId = items.created[0]?.id;
-		const layerUrl = String(published?.url ?? published?.layer_url ?? "");
+		// portal_publish answers {source_item_id, published_item, layers}: the service item is what the map draws,
+		// and the CSV it was published from is ours too, so both go in the ledger
+		items.add(published?.source_item_id, "csv source");
+		const layerItemId = items.add(published?.published_item?.id, "layer");
+		const layerUrl = String(published?.layers?.[0]?.url ?? published?.published_item?.url ?? "");
 		note(`published layer ${layerItemId} ${layerUrl}`);
-		const serviceInfo: any = await ctx.request(`${layerUrl.replace(/\/\d+$/, "")}?f=json`).catch((e: unknown) => ({ error: String(e) }));
+		const serviceInfo: any = layerUrl
+			? await ctx.request(`${layerUrl.replace(/\/\d+$/, "")}?f=json`).catch((e: unknown) => ({ error: String(e) }))
+			: { error: "publish answered without a layer URL" };
 		checks.push(judge("capabilities", "a comma string containing Query", serviceInfo?.capabilities,
 			/Query/.test(String(serviceInfo?.capabilities ?? "")) ? "match" : "differs"));
 
@@ -72,12 +78,14 @@ async function main(): Promise<void> {
 			mapId ? "match" : "differs"));
 
 		// 3. the dependency record and the data walk: this is the shape portal_impact relies on
-		const dependents: any = await ctx.request(`${ctx.props.portal.replace(/\/+$/, "")}/sharing/rest/content/items/${layerItemId}/dependencies/listDependentsTo`)
-			.catch((e: unknown) => ({ error: String(e) }));
+		const dependents: any = layerItemId
+			? await ctx.request(`${ctx.props.portal.replace(/\/+$/, "")}/sharing/rest/content/items/${layerItemId}/dependencies/listDependentsTo`)
+				.catch((e: unknown) => ({ error: String(e) }))
+			: { error: "no layer item id to ask about" };
 		const list = Array.isArray(dependents?.list) ? dependents.list : null;
 		checks.push(judge("listDependentsTo", "{list: [{id, title, type, owner}]}", dependents,
 			list ? "match" : "differs"));
-		const impact: any = await run("portal_impact", { item_id: layerItemId });
+		const impact: any = await run("portal_impact", { item_id: layerItemId, max_items: 10 });
 		const sawMap = (impact?.references ?? []).some((r: any) => r.item_id === mapId);
 		checks.push(judge("portal_impact sees the web map", "the map appears as a will_break reference", String(sawMap),
 			sawMap ? "match" : "differs"));

@@ -79,6 +79,22 @@ describe("portal_impact", () => {
 		expect(report.summary).toContain("capped at 1");
 	});
 
+	it("finds a map the portal's dependency index does not know about yet, by reading its document", async () => {
+		silence();
+		// a real portal records no dependency for a map created a minute ago, and search matches metadata, not map
+		// content: the only way to see it is to read the documents of the item types that can draw a layer
+		const { ctx } = portal({
+			[`/content/items/${ID}/dependencies/listDependentsTo`]: () => ({ total: 0, list: [] }),
+			"/search": () => ({ results: [{ id: MAP, title: "Fresh map", type: "Web Map", owner: "jdoe_gis" }], total: 1 }),
+		});
+		const report = await impact(ctx, { item_id: ID });
+		expect(report.references).toContainEqual(expect.objectContaining({
+			item_id: MAP, title: "Fresh map", path: "operationalLayers[0].url", severity: "will_break" }));
+		expect(report.checked.scanned).toBeGreaterThan(0);
+		// and the same item found twice (dependency record and document) is kept once
+		expect(report.references.filter((r) => r.item_id === MAP)).toHaveLength(1);
+	});
+
 	it("says plainly when nothing references the target", async () => {
 		silence();
 		const { ctx } = portal({ [`/content/items/${ID}/dependencies/listDependentsTo`]: () => ({ list: [] }) });

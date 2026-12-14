@@ -123,6 +123,53 @@ async function dependents(ctx: Ctx, itemId: string): Promise<{ id: string; title
 	return list.map((d: any) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null, owner: d.owner ?? null }));
 }
 
+/** The item types whose documents name a layer: the ones a change to a layer breaks first. */
+export const REFERENCING_TYPES = ["Web Map", "Web Mapping Application", "Dashboard", "Form", "StoryMap", "Insights",
+	"Experience Builder", "Feature Collection", "Application"];
+
+/**
+ * The items whose DOCUMENT names the target, found by looking rather than by asking. A real portal's dependency index
+ * is not immediate - a web map created a minute ago is in neither direction of it - and search matches item metadata,
+ * never the content of a map, so neither can answer "what draws this layer" on its own. This walks the documents of the
+ * item types that can name a layer, up to the cap, and records the exact path it found.
+ */
+async function scanDocuments(ctx: Ctx, needles: { kind: "item" | "service" | "layer" | "field"; text: string }[],
+	skip: Set<string>, maxItems: number, maxDepth: number): Promise<{ references: Reference[]; scanned: number; truncated: boolean }> {
+	// Scoped to the organization and the user, newest first: an unqualified search reaches ArcGIS Online's public content
+	// (a live run answered 10,000 results, none of them the map created a minute earlier) and would scan the wrong items.
+	const query = `(${REFERENCING_TYPES.map((t) => `type:"${t}"`).join(" OR ")}) `
+		+ `AND (owner:${ctx.props.username} OR access:org OR access:private)`;
+	const references: Reference[] = [];
+	let scanned = 0;
+	let truncated = false;
+	const seen = new Set<string>(skip);
+	let start = 1;
+	while (scanned < maxItems) {
+		const page = await ctx.request(`${base(ctx)}/search`, { q: query, num: Math.min(100, maxItems - scanned), start,
+			sortField: "modified", sortOrder: "desc", f: "json" }).catch(() => null);
+		const results: any[] = page?.results ?? [];
+		if (!results.length) break;
+		for (const item of results) {
+			if (scanned >= maxItems) {
+				truncated = true;
+				break;
+			}
+			if (!item?.id || seen.has(item.id)) continue;
+			seen.add(item.id);
+			const data = await dataOf(ctx, item.id);
+			if (!data) continue;
+			scanned++;
+			for (const hit of findReferences(data, needles, maxDepth)) {
+				references.push({ item_id: item.id, title: item.title ?? null, type: item.type ?? null, owner: item.owner ?? null,
+					path: hit.path, ...judge(hit.path, hit.key, hit.kind) });
+			}
+		}
+		if (results.length < 100) break;
+		start += results.length;
+	}
+	return { references, scanned, truncated };
+}
+
 /** Reads an item's data without failing the whole report when the item has none (a service has no document). */
 async function dataOf(ctx: Ctx, id: string): Promise<unknown | null> {
 	try {
@@ -218,13 +265,26 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 		}
 	}
 
+	// the dependency records are the portal's own answer, but they are not immediate and they miss what a document
+	// says: the scan covers both, and a reference found twice is kept once
+	if (itemId) {
+		const skip = new Set<string>([itemId, ...references.map((r) => r.item_id ?? "").filter(Boolean)]);
+		const found = await scanDocuments(ctx, needles, skip, maxItems, args.max_depth ?? 30);
+		scanned += found.scanned;
+		truncated = truncated || found.truncated;
+		for (const ref of found.references) {
+			if (!references.some((r) => r.item_id === ref.item_id && r.path === ref.path)) references.push(ref);
+		}
+	}
+
 	const counts: Record<Severity, number> = { will_break: 0, will_degrade: 0, informational: 0 };
 	for (const ref of references) counts[ref.severity]++;
 	const items = new Set(references.map((r) => r.item_id).filter(Boolean)).size;
 	const worst = references.filter((r) => r.severity === "will_break");
 	const names = worst.slice(0, 3).map((r) => r.title ?? r.item_id).join(", ");
 	const summary = references.length === 0
-		? `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked. Changing it is safe as far as this report can see.`
+		? `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no `
+			+ "dependency. Changing it is safe as far as this report can see."
 		: `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, `
 			+ `${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}`
 			+ `${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.`;

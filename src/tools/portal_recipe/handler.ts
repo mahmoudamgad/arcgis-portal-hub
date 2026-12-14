@@ -10,7 +10,7 @@ import { ArcGISError } from "../../arcgis";
 import type { Ctx } from "../shared/context";
 import type { ToolSpec } from "../shared/mcp";
 import { addResource } from "../shared/items";
-import { base, requireAllowed } from "../shared/lookup";
+import { base, requireAllowed, userPath } from "../shared/lookup";
 import { audit, requireConfirm } from "../shared/safety";
 import { assertExposed } from "../policy";
 
@@ -41,11 +41,18 @@ export function recipeName(name: string | undefined): string {
 
 /** The item that holds every recipe, created the first time one is saved. */
 export async function recipeStore(ctx: Ctx): Promise<string> {
-	const found = await ctx.request(`${base(ctx)}/search`, {
-		q: `owner:${ctx.props.username} title:"${RECIPES_TITLE}" typekeywords:"${RECIPES_KEYWORD}"`, num: 5, f: "json",
-	}).catch(() => null);
-	const hit = (found?.results ?? [])[0];
-	if (hit?.id) return String(hit.id);
+	// The user's own content list, not search: a portal's search index lags behind a save, so searching for the item we
+	// created a minute ago finds nothing and a second store would be made (that is exactly what a live run caught).
+	const listing = await ctx.request(`${userPath(ctx)}`, { f: "json" }).catch(() => null);
+	const folders: any[] = listing?.folders ?? [];
+	const candidates: any[] = [...(listing?.items ?? [])];
+	for (const folder of folders.slice(0, 25)) {
+		const inside = await ctx.request(`${userPath(ctx)}/${folder.id}`, { f: "json" }).catch(() => null);
+		candidates.push(...(inside?.items ?? []));
+	}
+	const mine = candidates.find((i: any) => String(i.title ?? "").trim() === RECIPES_TITLE
+		|| (Array.isArray(i.typeKeywords) && i.typeKeywords.includes(RECIPES_KEYWORD)));
+	if (mine?.id) return String(mine.id);
 	const created = await ctx.request(`${base(ctx)}/content/users/${encodeURIComponent(ctx.props.username)}/addItem`, {
 		title: RECIPES_TITLE, type: "Application", typeKeywords: RECIPES_KEYWORD, access: "private",
 		snippet: "Recipes saved by the ArcGIS Web MCP server: named sequences of tool calls.",
