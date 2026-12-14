@@ -91,4 +91,47 @@ export function registerTools(server: McpServer, props: ArcGISProps, extraHosts:
 				return toResult(result, options.structured);
 			});
 	}
+	auditLayerRejections(server, props);
+}
+
+/**
+ * A call the MCP layer itself refuses - a tool this deployment does not expose, or arguments that do not match its
+ * schema - never reaches a tool handler, so nothing in the tool wrapper can record it. Without this hook such an
+ * attempt leaves no trace at all, and the audit stops being the record of every attempt. The hook sits on the layer's
+ * tools/call handler: it records the attempt (tool, action, actor, time, why) and rethrows, so the client still gets
+ * the same error and tools/list is unchanged.
+ */
+export function auditLayerRejections(server: McpServer, props: ArcGISProps): void {
+	const low: any = (server as any).server ?? (server as any)._server;
+	const handlers: Map<string, any> | undefined = low?._requestHandlers;
+	const previous = handlers?.get("tools/call");
+	if (!handlers || typeof previous !== "function") return;
+	handlers.set("tools/call", async (request: any, extra: any) => {
+		const started = Date.now();
+		try {
+			const answer = await previous(request, extra);
+			// an argument that does not match the schema does not throw: the layer answers with an isError result
+			// whose text starts with "Input validation error", and the handler never ran
+			const text = answer?.isError ? String(answer?.content?.[0]?.text ?? "") : "";
+			if (text.startsWith("Input validation error")) {
+				const args = request?.params?.arguments;
+				logCall(props, {
+					tool: String(request?.params?.name ?? "unknown"),
+					action: typeof args?.action === "string" ? args.action : null,
+					ok: false, code: "invalid_arguments", duration_ms: Date.now() - started, requests: 0,
+					error: text.slice(0, 300),
+				});
+			}
+			return answer;
+		} catch (e: any) {
+			const args = request?.params?.arguments;
+			logCall(props, {
+				tool: String(request?.params?.name ?? "unknown"),
+				action: typeof args?.action === "string" ? args.action : null,
+				ok: false, code: "mcp_rejected", duration_ms: Date.now() - started, requests: 0,
+				error: String(e?.message ?? e).slice(0, 300),
+			});
+			throw e;
+		}
+	});
 }

@@ -22,7 +22,7 @@ import { fileAuditSink, type AuditSink } from "./audit";
 import { setAuditSink } from "../tools/shared/safety";
 import { buildProps, configFromEnv, emptyProps, TokenManager } from "./auth";
 import { cleanup, RunItems } from "./smoke";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -123,15 +123,28 @@ async function main(): Promise<void> {
 
 	// the audit file is the run's own: every call and every write lands here, and phase E reads it back
 	const dir = mkdtempSync(join(tmpdir(), "arcgis-e2e-"));
-	const auditPath = join(dir, "audit.log");
+	// a full run outlives one command, so E2E_STATE_FILE lets the phases run as separate processes: the ids, the rows
+	// and the stamp carry over, and the audit file is shared so phase E still counts every attempt
+	const auditPath = process.env.E2E_AUDIT_FILE ?? join(dir, "audit.log");
+	const stateFile = process.env.E2E_STATE_FILE ?? "";
 	const sink: AuditSink = fileAuditSink(auditPath, { maxBytes: 50 * 1024 * 1024, maxFiles: 2 });
 	setAuditSink(sink);
 
 	const closeClient = async (c: { close: () => Promise<void> }) => { await c.close(); };
 	const main = await connect(props, OPEN_POLICY);
-	const state: State = {};
+	type Saved = { state: State; items: { id: string; kind: string }[]; rows: Row[]; stamp: string };
+	const saved: Saved | null = stateFile && existsSync(stateFile)
+		? JSON.parse(readFileSync(stateFile, "utf8")) as Saved : null;
+	if (saved) for (const row of saved.rows) rows.push(row);
+	const state: State = saved?.state ?? {};
 	const items = new RunItems();
-	const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+	for (const it of saved?.items ?? []) items.created.push(it);
+	const stamp = saved?.stamp ?? new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+	const save = () => {
+		if (!stateFile) return;
+		const payload: Saved = { state, items: items.created, rows, stamp };
+		writeFileSync(stateFile, JSON.stringify(payload, null, 1));
+	};
 	const step = async (phase: string, tool: string, action: string, args: Record<string, unknown>,
 		expect: "ok" | "refused" = "ok", client = main) => {
 		const res = await client.call(tool, args);
@@ -173,6 +186,7 @@ async function main(): Promise<void> {
 			state.appId = app.data?.item_id ?? app.data?.id;
 			items.add(state.appId, "dashboard");
 		}
+		save();
 
 		// B. the read paths: every read tool and every read action, against that content
 		if (want("B")) {
@@ -235,6 +249,7 @@ async function main(): Promise<void> {
 			await step("B", "portal_recipe", "show", { action: "show", name: "e2e-parcel-count" });
 			await step("B", "portal_recipe", "run", { action: "run", name: "e2e-parcel-count", params: { layer: state.layerUrl } });
 		}
+		save();
 
 		// C. the write paths, for real: every one of them, then the state checked back
 		if (want("C")) {
@@ -277,7 +292,8 @@ async function main(): Promise<void> {
 				confirm: true });
 			// the object id field is whatever the layer says it is, not a guess: the describe above answered with it
 			const oidField = (await main.call("portal_layer", { action: "describe", target: state.layerUrl })).data?.objectIdField
-				?? "OBJECTID";
+				?? (await main.call("portal_layer", { action: "describe", target: state.layerUrl })).data?.layer?.objectIdField
+				?? "ObjectId";
 			await step("C", "portal_layer", "edit", { action: "edit", target: state.layerUrl, confirm: true,
 				updates: [{ attributes: { [oidField]: 1, STATUS: "Under review" } }] });
 			await step("C", "portal_layer", "calculate", { action: "calculate", target: state.layerUrl, confirm: true,
@@ -314,11 +330,11 @@ async function main(): Promise<void> {
 				questions: [{ type: "text", label: "Parcel id", required: true }, { type: "geopoint", label: "Location" }] });
 			state.surveyId = survey.data?.item_id ?? survey.data?.id ?? survey.data?.survey?.id;
 			items.add(state.surveyId, "survey");
-			await step("C", "portal_recipe", "save (write step)", { action: "save", name: "e2e-parcel-update",
+			await step("C", "portal_recipe", "save (write step)", { action: "save", name: `e2e-parcel-update-${stamp}-c`,
 				steps: [{ tool: "portal_layer", args: { action: "edit", target: "{{layer}}", confirm: true,
 					updates: [{ attributes: { [oidField]: 2, STATUS: "Active" } }] } }] });
 			const recipeRun = await step("C", "portal_recipe", "run (write step, approved)", { action: "run",
-				name: "e2e-parcel-update", params: { layer: state.layerUrl }, confirm_steps: [0] });
+				name: `e2e-parcel-update-${stamp}-c`, params: { layer: state.layerUrl }, confirm_steps: [0] });
 			record({ phase: "C", tool: "portal_recipe", action: "run wrote through its step", expected: "ok",
 				verdict: recipeRun.data?.completed ? "PASS" : "FAIL",
 				observed: `completed=${recipeRun.data?.completed} steps_ok=${recipeRun.data?.steps_ok}` });
@@ -351,6 +367,7 @@ async function main(): Promise<void> {
 					observed: `alias after undo: ${aliasBack} (before the change: ${state.fieldAliasBefore})` });
 			}
 		}
+		save();
 
 		// D. the refusals: read-only refuses every write at the action level, the allowlist refuses by name
 		if (want("D")) {
@@ -378,6 +395,7 @@ async function main(): Promise<void> {
 			await step("D", "portal_search", "search (listed)", { query: "Shibin" }, "ok", allowlisted);
 			await closeClient(allowlisted);
 		}
+		save();
 
 		// E. the audit: a call line for every attempt, and a write line with actor and time for every write
 		if (want("E")) {
@@ -415,6 +433,7 @@ async function main(): Promise<void> {
 				observed: `deleted ${removed.deleted.length}, failed ${removed.failed.length}`
 					+ (removed.failed.length ? `: ${removed.failed.map((f) => f.id).join(",")}` : "") });
 		}
+		save();
 		setAuditSink(null);
 		await main.close();
 		const report = render(rows, auditPath);

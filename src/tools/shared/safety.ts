@@ -55,7 +55,7 @@ export function audit(props: ArcGISProps, record: { tool: string; action: string
  * `wrangler tail`). Never the arguments: they can hold the user's data.
  */
 export function logCall(props: ArcGISProps, record: { tool: string; action: string | null; ok: boolean; code: string | null;
-	duration_ms: number; requests: number }): void {
+	duration_ms: number; requests: number; error?: string }): void {
 	emit({ call: { time: new Date().toISOString(), user: props.username, portal: props.portal, ...record } });
 }
 

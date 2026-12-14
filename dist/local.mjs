@@ -47516,7 +47516,10 @@ async function setCapabilities(ctx, args) {
     { layer_url: url2, before: before?.capabilities ?? null, after: wanted.join(",") },
     "Capabilities decide whether anyone can add, change or delete features in this layer."
   );
-  const res = await ctx.request(`${url2}/updateDefinition`, { capabilities: wanted.join(",") });
+  const res = await ctx.request(
+    `${adminUrl(serviceOf(url2))}/updateDefinition`,
+    { updateDefinition: { capabilities: wanted.join(",") } }
+  );
   const after = await ctx.request(url2);
   audit(ctx.props, {
     tool: "portal_publish",
@@ -49369,6 +49372,45 @@ function registerTools(server, props, extraHosts = [], maxSubrequests = DEFAULT_
       }
     );
   }
+  auditLayerRejections(server, props);
+}
+function auditLayerRejections(server, props) {
+  const low = server.server ?? server._server;
+  const handlers = low?._requestHandlers;
+  const previous = handlers?.get("tools/call");
+  if (!handlers || typeof previous !== "function") return;
+  handlers.set("tools/call", async (request, extra) => {
+    const started = Date.now();
+    try {
+      const answer = await previous(request, extra);
+      const text2 = answer?.isError ? String(answer?.content?.[0]?.text ?? "") : "";
+      if (text2.startsWith("Input validation error")) {
+        const args = request?.params?.arguments;
+        logCall(props, {
+          tool: String(request?.params?.name ?? "unknown"),
+          action: typeof args?.action === "string" ? args.action : null,
+          ok: false,
+          code: "invalid_arguments",
+          duration_ms: Date.now() - started,
+          requests: 0,
+          error: text2.slice(0, 300)
+        });
+      }
+      return answer;
+    } catch (e) {
+      const args = request?.params?.arguments;
+      logCall(props, {
+        tool: String(request?.params?.name ?? "unknown"),
+        action: typeof args?.action === "string" ? args.action : null,
+        ok: false,
+        code: "mcp_rejected",
+        duration_ms: Date.now() - started,
+        requests: 0,
+        error: String(e?.message ?? e).slice(0, 300)
+      });
+      throw e;
+    }
+  });
 }
 
 // src/local/auth.ts

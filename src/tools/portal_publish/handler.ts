@@ -8,6 +8,8 @@ import { cleanup, type Ctx } from "../shared/context";
 import { itemCard } from "../shared/format";
 import { pollJob, stillRunning } from "../shared/jobs";
 import { base, getItem, resolveFolder, userPath } from "../shared/lookup";
+import { adminUrl } from "../../arcgis";
+import { serviceOf } from "../shared/lookup";
 import { audit, GEOCODE_CREDITS_EACH, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_CHARS, requireConfirm } from "../shared/safety";
 
 export type PublishArgs = {
@@ -221,7 +223,10 @@ export async function setCapabilities(ctx: Ctx, args: { layer_url: string; capab
 	requireConfirm(args.confirm, `Change the capabilities of ${url}`,
 		{ layer_url: url, before: before?.capabilities ?? null, after: wanted.join(",") },
 		"Capabilities decide whether anyone can add, change or delete features in this layer.");
-	const res = await ctx.request(`${url}/updateDefinition`, { capabilities: wanted.join(",") });
+	// capabilities live on the service's admin endpoint as an updateDefinition document; the layer URL answers
+	// "Invalid query parameters" to a bare capabilities parameter
+	const res = await ctx.request(`${adminUrl(serviceOf(url))}/updateDefinition`,
+		{ updateDefinition: { capabilities: wanted.join(",") } });
 	const after = await ctx.request(url);
 	audit(ctx.props, { tool: "portal_publish", action: "set_capabilities", target: url, ok: Boolean(res?.success ?? true),
 		details: { before: before?.capabilities ?? null, after: after?.capabilities ?? null } });
