@@ -46,7 +46,7 @@ describe("the HTTP server", () => {
 		expect(response.status).toBe(200);
 		const body: any = await response.json();
 		expect(body).toMatchObject({ status: "ok", read_only: true });
-		expect(body.tools).toBe(21); // the read surface, same as the list over stdio
+		expect(body.tools).toBe(23); // the read surface, same as the list over stdio
 		expect(JSON.stringify(body)).not.toContain("ACCESS-TOKEN"); // nothing about the signed-in user
 	});
 

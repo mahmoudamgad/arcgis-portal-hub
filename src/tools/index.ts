@@ -7,6 +7,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import type { ArcGISProps } from "../arcgis";
 import { tool as portalApp } from "./portal_app";
 import { tool as portalAudit } from "./portal_audit";
+import { tool as portalChange } from "./portal_change";
+import { tool as portalImpact } from "./portal_impact";
 import { batchTool } from "./portal_batch";
 import { tool as portalFolders } from "./portal_folders";
 import { tool as portalGeocode } from "./portal_geocode";
@@ -38,7 +40,7 @@ import { logCall } from "./shared/safety";
 
 /** Everything portal_batch may call, in the order clients list them. */
 const BATCHABLE = [portalWhoami, portalSearch, portalGeocode, portalGeometry, portalAudit, portalItem,
-	portalItemCreate, portalItemDataUpdate, portalItemResources, portalItemClone, portalFolders, portalShare,
+	portalImpact, portalChange, portalItemCreate, portalItemDataUpdate, portalItemResources, portalItemClone, portalFolders, portalShare,
 	portalPublish, portalProfileTool, portalLayerRead, portalLayer, portalMap, portalApp, portalSolutions, portalSurvey123, portalGroups,
 	portalRest, portalUsers, portalRoles, portalServer, portalGeoprocessing] as ToolSpec[];
 

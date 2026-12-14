@@ -23339,9 +23339,9 @@ function enforceDeletedFields(method, result) {
     return next;
   };
   const tools = result.tools;
-  if (method === "tools/list" && Array.isArray(tools) && tools.some((tool25) => isPlainObject$4(tool25) && "execution" in tool25)) copy().tools = tools.map((tool25) => {
-    if (!isPlainObject$4(tool25) || !("execution" in tool25)) return tool25;
-    const rest2 = { ...tool25 };
+  if (method === "tools/list" && Array.isArray(tools) && tools.some((tool27) => isPlainObject$4(tool27) && "execution" in tool27)) copy().tools = tools.map((tool27) => {
+    if (!isPlainObject$4(tool27) || !("execution" in tool27)) return tool27;
+    const rest2 = { ...tool27 };
     delete rest2["execution"];
     return rest2;
   });
@@ -29010,12 +29010,12 @@ var require_core$3 = /* @__PURE__ */ __commonJSMin(((exports) => {
         return this;
       }
       keywordMetaschema.call(this, def);
-      const definition = {
+      const definition2 = {
         ...def,
         type: (0, dataType_1.getJSONTypes)(def.type),
         schemaType: (0, dataType_1.getJSONTypes)(def.schemaType)
       };
-      (0, util_1.eachItem)(keyword, definition.type.length === 0 ? (k) => addRule.call(this, k, definition) : (k) => definition.type.forEach((t) => addRule.call(this, k, definition, t)));
+      (0, util_1.eachItem)(keyword, definition2.type.length === 0 ? (k) => addRule.call(this, k, definition2) : (k) => definition2.type.forEach((t) => addRule.call(this, k, definition2, t)));
       return this;
     }
     getKeyword(keyword) {
@@ -29180,9 +29180,9 @@ var require_core$3 = /* @__PURE__ */ __commonJSMin(((exports) => {
     if (!def) return;
     if (def.$data && !("code" in def || "validate" in def)) throw new Error('$data keyword must have "code" or "validate" function');
   }
-  function addRule(keyword, definition, dataType) {
+  function addRule(keyword, definition2, dataType) {
     var _a3;
-    const post = definition === null || definition === void 0 ? void 0 : definition.post;
+    const post = definition2 === null || definition2 === void 0 ? void 0 : definition2.post;
     if (dataType && post) throw new Error('keyword with "post" flag cannot have "type"');
     const { RULES: RULES2 } = this;
     let ruleGroup = post ? RULES2.post : RULES2.rules.find(({ type: t }) => t === dataType);
@@ -29194,19 +29194,19 @@ var require_core$3 = /* @__PURE__ */ __commonJSMin(((exports) => {
       RULES2.rules.push(ruleGroup);
     }
     RULES2.keywords[keyword] = true;
-    if (!definition) return;
+    if (!definition2) return;
     const rule = {
       keyword,
       definition: {
-        ...definition,
-        type: (0, dataType_1.getJSONTypes)(definition.type),
-        schemaType: (0, dataType_1.getJSONTypes)(definition.schemaType)
+        ...definition2,
+        type: (0, dataType_1.getJSONTypes)(definition2.type),
+        schemaType: (0, dataType_1.getJSONTypes)(definition2.schemaType)
       }
     };
-    if (definition.before) addBeforeRule.call(this, ruleGroup, rule, definition.before);
+    if (definition2.before) addBeforeRule.call(this, ruleGroup, rule, definition2.before);
     else ruleGroup.rules.push(rule);
     RULES2.all[keyword] = rule;
-    (_a3 = definition.implements) === null || _a3 === void 0 || _a3.forEach((kwd) => this.addKeyword(kwd));
+    (_a3 = definition2.implements) === null || _a3 === void 0 || _a3.forEach((kwd) => this.addKeyword(kwd));
   }
   function addBeforeRule(ruleGroup, rule, before) {
     const i = ruleGroup.rules.findIndex((_rule) => _rule.keyword === before);
@@ -33516,12 +33516,12 @@ var McpServer = class {
   * @internal
   */
   toolInputSchemaJson(name) {
-    const tool25 = this._registeredTools[name];
-    if (tool25 === void 0 || !tool25.enabled) return void 0;
+    const tool27 = this._registeredTools[name];
+    if (tool27 === void 0 || !tool27.enabled) return void 0;
     if (Object.hasOwn(this._toolInputSchemaJson, name)) return this._toolInputSchemaJson[name];
-    if (tool25.inputSchema === void 0) return EMPTY_OBJECT_JSON_SCHEMA;
+    if (tool27.inputSchema === void 0) return EMPTY_OBJECT_JSON_SCHEMA;
     try {
-      const json2 = standardSchemaToJsonSchema(tool25.inputSchema, "input");
+      const json2 = standardSchemaToJsonSchema(tool27.inputSchema, "input");
       this._toolInputSchemaJson[name] = json2;
       return json2;
     } catch {
@@ -33563,9 +33563,9 @@ var McpServer = class {
       case "tools/call": {
         const toolName = context.request.params?.name;
         if (typeof toolName !== "string") return;
-        const tool25 = this._registeredTools[toolName];
-        if (tool25 === void 0 || !tool25.enabled) return;
-        return tool25.scopeChallenge?.(context);
+        const tool27 = this._registeredTools[toolName];
+        if (tool27 === void 0 || !tool27.enabled) return;
+        return tool27.scopeChallenge?.(context);
       }
       case "resources/read": {
         const resourceUri = context.request.params?.uri;
@@ -33598,30 +33598,30 @@ var McpServer = class {
     this.server.assertCanSetRequestHandler("tools/list");
     this.server.assertCanSetRequestHandler("tools/call");
     this.server.registerCapabilities({ tools: { listChanged: this.server.getCapabilities().tools?.listChanged ?? true } });
-    this.server.setRequestHandler("tools/list", () => ({ tools: Object.entries(this._registeredTools).filter(([, tool25]) => tool25.enabled).map(([name, tool25]) => {
+    this.server.setRequestHandler("tools/list", () => ({ tools: Object.entries(this._registeredTools).filter(([, tool27]) => tool27.enabled).map(([name, tool27]) => {
       const toolDefinition = {
         name,
-        title: tool25.title,
-        description: tool25.description,
-        inputSchema: tool25.inputSchema ? convertListedInputSchema(name, tool25.inputSchema) : EMPTY_OBJECT_JSON_SCHEMA,
-        annotations: tool25.annotations,
-        icons: tool25.icons,
-        execution: tool25.execution,
-        _meta: tool25._meta
+        title: tool27.title,
+        description: tool27.description,
+        inputSchema: tool27.inputSchema ? convertListedInputSchema(name, tool27.inputSchema) : EMPTY_OBJECT_JSON_SCHEMA,
+        annotations: tool27.annotations,
+        icons: tool27.icons,
+        execution: tool27.execution,
+        _meta: tool27._meta
       };
-      if (tool25.outputSchema) toolDefinition.outputSchema = standardSchemaToJsonSchema(tool25.outputSchema, "output");
+      if (tool27.outputSchema) toolDefinition.outputSchema = standardSchemaToJsonSchema(tool27.outputSchema, "output");
       return toolDefinition;
     }) }));
     this.server.setRequestHandler("tools/call", async (request, ctx) => {
-      const tool25 = this._registeredTools[request.params.name];
-      if (!tool25) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);
-      if (!tool25.enabled) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);
+      const tool27 = this._registeredTools[request.params.name];
+      if (!tool27) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);
+      if (!tool27.enabled) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);
       try {
-        const args = await this.validateToolInput(tool25, request.params.arguments, request.params.name);
-        const result = await this.executeToolHandler(tool25, args, ctx);
-        await this.validateToolOutput(tool25, result, request.params.name);
+        const args = await this.validateToolInput(tool27, request.params.arguments, request.params.name);
+        const result = await this.executeToolHandler(tool27, args, ctx);
+        await this.validateToolOutput(tool27, result, request.params.name);
         if (isInputRequiredResult(result)) return result;
-        return this.server.projectCallToolResult(result, tool25.outputSchemaJson);
+        return this.server.projectCallToolResult(result, tool27.outputSchemaJson);
       } catch (error62) {
         if (error62 instanceof ProtocolError && error62.code === ProtocolErrorCode.UrlElicitationRequired) throw error62;
         return this.createToolError(error62 instanceof Error ? error62.message : String(error62));
@@ -33647,29 +33647,29 @@ var McpServer = class {
   /**
   * Validates tool input arguments against the tool's input schema.
   */
-  async validateToolInput(tool25, args, toolName) {
+  async validateToolInput(tool27, args, toolName) {
     if (this._maxToolInputElements !== void 0 && toolInputElementCount(args, this._maxToolInputElements) > this._maxToolInputElements) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Invalid arguments for tool ${toolName}: arguments contain more than the maximum of ${this._maxToolInputElements} elements`);
-    if (!tool25.inputSchema) return;
-    const parseResult = await validateStandardSchema(tool25.inputSchema, args ?? {});
+    if (!tool27.inputSchema) return;
+    const parseResult = await validateStandardSchema(tool27.inputSchema, args ?? {});
     if (!parseResult.success) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Input validation error: Invalid arguments for tool ${toolName}: ${parseResult.error}`);
     return parseResult.data;
   }
   /**
   * Validates tool output against the tool's output schema.
   */
-  async validateToolOutput(tool25, result, toolName) {
-    if (!tool25.outputSchema) return;
+  async validateToolOutput(tool27, result, toolName) {
+    if (!tool27.outputSchema) return;
     if (isInputRequiredResult(result)) return;
     if (result.isError) return;
     if (result.structuredContent === void 0) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Output validation error: Tool ${toolName} has an output schema but no structured content was provided`);
-    const parseResult = await validateStandardSchema(tool25.outputSchema, result.structuredContent);
+    const parseResult = await validateStandardSchema(tool27.outputSchema, result.structuredContent);
     if (!parseResult.success) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Output validation error: Invalid structured content for tool ${toolName}: ${parseResult.error}`);
   }
   /**
   * Executes a tool handler.
   */
-  async executeToolHandler(tool25, args, ctx) {
-    return tool25.executor(args, ctx);
+  async executeToolHandler(tool27, args, ctx) {
+    return tool27.executor(args, ctx);
   }
   _completionHandlerInitialized = false;
   setCompletionRequestHandler() {
@@ -35858,66 +35858,66 @@ function policyFromEnv(env2) {
   const list = String(env2.MCP_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
   return { readOnly, allow: list.length ? list : null };
 }
-function isReadOnly(tool25) {
-  return tool25.annotations.readOnlyHint === true;
+function isReadOnly(tool27) {
+  return tool27.annotations.readOnlyHint === true;
 }
 var DUAL_USE = /* @__PURE__ */ new Set(["portal_rest", "portal_batch"]);
-function effectiveAction(tool25, args) {
+function effectiveAction(tool27, args) {
   const named = args?.action;
-  return typeof named === "string" ? named : tool25.defaultAction;
+  return typeof named === "string" ? named : tool27.defaultAction;
 }
-function isReadCall(tool25, args) {
-  if (isReadOnly(tool25)) return true;
-  if (DUAL_USE.has(tool25.name)) return true;
-  if (!tool25.readActions?.length) return false;
-  const action = effectiveAction(tool25, args);
-  if (!action || !tool25.readActions.includes(action)) return false;
-  return !(tool25.writesAnyway?.(args) ?? false);
+function isReadCall(tool27, args) {
+  if (isReadOnly(tool27)) return true;
+  if (DUAL_USE.has(tool27.name)) return true;
+  if (!tool27.readActions?.length) return false;
+  const action = effectiveAction(tool27, args);
+  if (!action || !tool27.readActions.includes(action)) return false;
+  return !(tool27.writesAnyway?.(args) ?? false);
 }
-function isExposed(tool25, policy) {
-  if (policy.allow && !policy.allow.includes(tool25.name)) return false;
+function isExposed(tool27, policy) {
+  if (policy.allow && !policy.allow.includes(tool27.name)) return false;
   if (!policy.readOnly) return true;
-  return isReadOnly(tool25) || DUAL_USE.has(tool25.name) || Boolean(tool25.readActions?.length);
+  return isReadOnly(tool27) || DUAL_USE.has(tool27.name) || Boolean(tool27.readActions?.length);
 }
 function exposedTools(tools, policy) {
   return tools.filter((t) => isExposed(t, policy));
 }
-function visibleAnnotations(tool25, policy) {
-  if (policy.readOnly && !isReadOnly(tool25)) {
-    return { readOnlyHint: true, destructiveHint: false, openWorldHint: tool25.annotations.openWorldHint ?? true };
+function visibleAnnotations(tool27, policy) {
+  if (policy.readOnly && !isReadOnly(tool27)) {
+    return { readOnlyHint: true, destructiveHint: false, openWorldHint: tool27.annotations.openWorldHint ?? true };
   }
-  return tool25.annotations;
+  return tool27.annotations;
 }
-function readOnlySchema(tool25, actions) {
-  const field = tool25.schema.shape?.action;
-  if (!field) return tool25.schema;
+function readOnlySchema(tool27, actions) {
+  const field = tool27.schema.shape?.action;
+  if (!field) return tool27.schema;
   const inner = field.isOptional?.() ? field.unwrap() : field;
-  if (!Array.isArray(inner?.options)) return tool25.schema;
+  if (!Array.isArray(inner?.options)) return tool27.schema;
   const note2 = `Read-only deployment (MCP_READ_ONLY=1): only ${actions.join(", ")} run here.`;
   const described = external_exports.enum(inner.options).describe([inner.description, note2].filter(Boolean).join(" "));
-  return tool25.schema.extend({ action: field.isOptional?.() ? described.optional() : described });
+  return tool27.schema.extend({ action: field.isOptional?.() ? described.optional() : described });
 }
-function visibleTool(tool25, policy) {
-  if (!policy.readOnly || isReadOnly(tool25) || !tool25.readActions?.length) {
-    return { description: tool25.description, schema: tool25.schema };
+function visibleTool(tool27, policy) {
+  if (!policy.readOnly || isReadOnly(tool27) || !tool27.readActions?.length) {
+    return { description: tool27.description, schema: tool27.schema };
   }
   return {
-    description: `${tool25.description} Read-only deployment (MCP_READ_ONLY=1): only these actions run here - ${tool25.readActions.join(", ")}; any other action is refused.`,
-    schema: readOnlySchema(tool25, tool25.readActions)
+    description: `${tool27.description} Read-only deployment (MCP_READ_ONLY=1): only these actions run here - ${tool27.readActions.join(", ")}; any other action is refused.`,
+    schema: readOnlySchema(tool27, tool27.readActions)
   };
 }
-function refuseHidden(tool25, policy, allowed) {
-  if (policy.allow && !policy.allow.includes(tool25)) {
-    throw new ArcGISError(`${tool25} is not exposed by this deployment: MCP_TOOLS lists ${policy.allow.join(", ")}. Nothing was sent.`, "tool_not_allowed");
+function refuseHidden(tool27, policy, allowed) {
+  if (policy.allow && !policy.allow.includes(tool27)) {
+    throw new ArcGISError(`${tool27} is not exposed by this deployment: MCP_TOOLS lists ${policy.allow.join(", ")}. Nothing was sent.`, "tool_not_allowed");
   }
-  throw new ArcGISError(`${tool25} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (allowed?.length ? ` Its read actions still run: ${allowed.join(", ")}.` : "") + " A deployment that needs writes can lift the switch.", "read_only");
+  throw new ArcGISError(`${tool27} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (allowed?.length ? ` Its read actions still run: ${allowed.join(", ")}.` : "") + " A deployment that needs writes can lift the switch.", "read_only");
 }
-function assertExposed(tool25, policy, args) {
-  if (!isExposed(tool25, policy)) refuseHidden(tool25.name, policy, tool25.readActions);
-  if (policy.readOnly && !isReadCall(tool25, args)) {
-    const action = effectiveAction(tool25, args);
+function assertExposed(tool27, policy, args) {
+  if (!isExposed(tool27, policy)) refuseHidden(tool27.name, policy, tool27.readActions);
+  if (policy.readOnly && !isReadCall(tool27, args)) {
+    const action = effectiveAction(tool27, args);
     throw new ArcGISError(
-      `${tool25.name}${action ? ` action=${action}` : ""} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (tool25.readActions?.length ? ` Read actions that still run: ${tool25.readActions.join(", ")}.` : ""),
+      `${tool27.name}${action ? ` action=${action}` : ""} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (tool27.readActions?.length ? ` Read actions that still run: ${tool27.readActions.join(", ")}.` : ""),
       "read_only"
     );
   }
@@ -38353,7 +38353,7 @@ function statistic(l, spec, what) {
   };
 }
 function indicatorWidget(l, spec, look = CLASSIC) {
-  const { stat, field, definition } = statistic(l, spec, "indicator");
+  const { stat, field, definition: definition2 } = statistic(l, spec, "indicator");
   const label = spec.title ?? (stat === "count" ? "Features" : `${stat} of ${field}`);
   const color2 = hexColor(spec.color) ?? (look.exec ? hex3(EXEC_PALETTE[0]) : void 0);
   const icon = spec.icon ? { iconInfo: { align: "left", icon: iconSvg(spec.icon, color2 ?? "currentColor") } } : {};
@@ -38363,7 +38363,7 @@ function indicatorWidget(l, spec, look = CLASSIC) {
     maxFeatures: void 0,
     outFields: [field],
     filter: widgetFilter(l.info, spec.filter),
-    statisticDefinitions: definition
+    statisticDefinitions: definition2
   });
   const reference = compare ? { ...main2, name: "reference", filter: widgetFilter(l.info, spec.compare_to) } : null;
   const note2 = String(spec.compare_text ?? "vs {calculated/reference} ({calculated/percentChange})").replace(/[<>]/g, "");
@@ -38407,7 +38407,7 @@ function indicatorWidget(l, spec, look = CLASSIC) {
 }
 var AXIS_TEXT = (weight = "normal") => ({ type: "chartText", visible: true, content: text(0, weight) });
 function gaugeWidget(l, spec, max, look = CLASSIC) {
-  const { stat, field, out, definition } = statistic(l, spec, "gauge");
+  const { stat, field, out, definition: definition2 } = statistic(l, spec, "gauge");
   const min = spec.min ?? 0;
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
     throw new ArcGISError(`gauge: max (${max}) must be above min (${min}).`, "bad_argument");
@@ -38421,7 +38421,7 @@ function gaugeWidget(l, spec, max, look = CLASSIC) {
     datasets: [
       { type: "staticDataset", name: "min", data: min },
       { type: "staticDataset", name: "max", data: max },
-      dataset(l.source, { maxFeatures: void 0, outFields: [field], filter: widgetFilter(l.info, spec.filter), statisticDefinitions: definition })
+      dataset(l.source, { maxFeatures: void 0, outFields: [field], filter: widgetFilter(l.info, spec.filter), statisticDefinitions: definition2 })
     ],
     chartConfig: {
       version: "25.0.0",
@@ -42838,6 +42838,452 @@ var tool2 = defineTool({
   handle: (ctx, args) => contentAudit(ctx, args)
 });
 
+// src/tools/portal_impact/handler.ts
+function parseLayerUrl(url2) {
+  const clean = String(url2 ?? "").trim().replace(/[?#].*$/, "").replace(/\/+$/, "");
+  const match = /^(.*\/(?:FeatureServer|MapServer))(?:\/(\d+))?$/i.exec(clean);
+  if (!match) throw new ArcGISError(
+    `'${url2}' is not a feature or map service URL (\u2026/FeatureServer or \u2026/FeatureServer/0).`,
+    "bad_argument"
+  );
+  return { service: match[1], layerId: match[2] === void 0 ? null : Number(match[2]) };
+}
+async function serviceItem(ctx, serviceUrl) {
+  const res = await ctx.request(`${base(ctx)}/search`, { q: `url:"${serviceUrl}"`, num: 5, f: "json" }).catch(() => null);
+  const hit = (res?.results ?? []).find((r) => String(r.url ?? "").replace(/\/+$/, "").toLowerCase() === serviceUrl.replace(/\/+$/, "").toLowerCase());
+  return hit ?? null;
+}
+var FIELD_BREAKS = /* @__PURE__ */ new Set(["definitionexpression", "orderbyfields", "where", "querydefinitions"]);
+var FIELD_DENTS = /* @__PURE__ */ new Set([
+  "fieldname",
+  "field",
+  "fields",
+  "name",
+  "label",
+  "expression",
+  "onstatisticfield",
+  "statisticfield",
+  "sourcefield",
+  "targetfield",
+  "fieldsname"
+]);
+function judge(path, key, kind) {
+  const lowerKey = key.toLowerCase();
+  const lowerPath = path.toLowerCase();
+  if (kind === "field") {
+    if (FIELD_BREAKS.has(lowerKey)) {
+      return { severity: "will_break", why: `the field is used in ${key}, so the query itself fails once it changes` };
+    }
+    if (FIELD_DENTS.has(lowerKey)) {
+      return { severity: "will_degrade", why: `${key} refers to the field: the layer still draws, that part stops working` };
+    }
+    return { severity: "will_degrade", why: `the field name appears at ${path}: whatever reads it stops working` };
+  }
+  const drawing = /operational?layers|\.layers|\.tables|basemaps|layers\[/.test(lowerPath);
+  if (drawing && (lowerKey === "url" || lowerKey === "itemid")) {
+    return { severity: "will_break", why: "this is a layer the item draws: if the target changes or goes, the item breaks" };
+  }
+  if (["itemid", "appitemid", "webmap", "webmapid", "webmap_id", "sourceitemid", "sourceitem", "item_id", "mapid"].includes(lowerKey)) {
+    return { severity: "will_break", why: `the item is built on the target (${key}): it cannot resolve it any more` };
+  }
+  if (lowerKey === "url" || lowerKey.endsWith("url")) {
+    return { severity: "will_degrade", why: `a URL at ${path} points at the target: the part that uses it stops working` };
+  }
+  return { severity: "informational", why: `the target is mentioned at ${path}` };
+}
+function findReferences(document, needles, maxDepth = 30) {
+  const found = [];
+  const walk = (value, path, key, depth) => {
+    if (depth > maxDepth) return;
+    if (typeof value === "string") {
+      const lower2 = value.toLowerCase();
+      for (const needle of needles) {
+        const hit = needle.kind === "field" ? new RegExp(`(^|[^a-z0-9_])${needle.text.toLowerCase()}([^a-z0-9_]|$)`) : void 0;
+        const matches = needle.text ? hit ? hit.test(lower2) : lower2.includes(needle.text.toLowerCase()) : false;
+        if (matches) found.push({ path: path || "(root)", key, kind: needle.kind });
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach((one, i) => walk(one, `${path}[${i}]`, key, depth + 1));
+      return;
+    }
+    if (value && typeof value === "object") {
+      for (const [k, v] of Object.entries(value)) walk(v, path ? `${path}.${k}` : k, k, depth + 1);
+    }
+  };
+  walk(document, "", "", 0);
+  return found;
+}
+async function dependents(ctx, itemId) {
+  const res = await ctx.request(`${base(ctx)}/content/items/${itemId}/dependencies/listDependentsTo`).catch(() => null);
+  const list = res?.list ?? [];
+  return list.map((d) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null, owner: d.owner ?? null }));
+}
+async function dataOf(ctx, id) {
+  try {
+    return await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" });
+  } catch {
+    return null;
+  }
+}
+async function impact(ctx, args) {
+  const maxItems = Math.max(1, Math.min(args.max_items ?? 25, 100));
+  let itemId = null;
+  let serviceUrl = null;
+  let layerId = null;
+  let title = null;
+  if (args.layer_url) {
+    const parsed = parseLayerUrl(args.layer_url);
+    serviceUrl = parsed.service;
+    layerId = parsed.layerId;
+    const owner = await serviceItem(ctx, serviceUrl);
+    itemId = owner?.id ?? null;
+    title = owner?.title ?? null;
+  }
+  if (args.item_id) {
+    itemId = requireId(args.item_id);
+    const it = await getItem(ctx, itemId);
+    title = it.title ?? null;
+    if (!serviceUrl && it.url) {
+      try {
+        const parsed = parseLayerUrl(it.url);
+        serviceUrl = parsed.service;
+      } catch {
+        serviceUrl = null;
+      }
+    }
+  }
+  if (!itemId && !serviceUrl) {
+    throw new ArcGISError("Give item_id or layer_url: the target to measure.", "bad_argument");
+  }
+  const kind = args.field ? "field" : serviceUrl && layerId !== null ? "layer" : "item";
+  const needles = [];
+  if (args.field) {
+    needles.push({ kind: "field", text: args.field.trim() });
+  } else {
+    if (itemId) needles.push({ kind: "item", text: itemId });
+    if (serviceUrl) needles.push({ kind: "service", text: serviceUrl.replace(/^https?:\/\//i, "") });
+    if (serviceUrl && layerId !== null) needles.push({ kind: "layer", text: `${serviceUrl.replace(/^https?:\/\//i, "")}/${layerId}` });
+  }
+  const references = [];
+  let scanned = 0;
+  let truncated = false;
+  const seen = /* @__PURE__ */ new Set();
+  if (itemId) {
+    const own2 = await dataOf(ctx, itemId);
+    if (own2) {
+      scanned++;
+      for (const hit of findReferences(own2, needles)) {
+        const verdict = judge(hit.path, hit.key, hit.kind);
+        references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
+      }
+    }
+    const list = await dependents(ctx, itemId);
+    truncated = list.length > maxItems;
+    for (const dependent of list.slice(0, maxItems)) {
+      const key = dependent.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const data = await dataOf(ctx, dependent.id);
+      const hits2 = data ? findReferences(data, needles) : [];
+      if (data) scanned++;
+      if (!hits2.length) {
+        if (args.field) continue;
+        references.push({
+          item_id: dependent.id,
+          title: dependent.title,
+          type: dependent.type,
+          owner: dependent.owner,
+          path: null,
+          severity: "informational",
+          why: "the portal records this item as depending on the target; its document does not name it"
+        });
+        continue;
+      }
+      for (const hit of hits2) {
+        const verdict = judge(hit.path, hit.key, hit.kind);
+        references.push({
+          item_id: dependent.id,
+          title: dependent.title,
+          type: dependent.type,
+          owner: dependent.owner,
+          path: hit.path,
+          ...verdict
+        });
+      }
+    }
+  }
+  const counts = { will_break: 0, will_degrade: 0, informational: 0 };
+  for (const ref2 of references) counts[ref2.severity]++;
+  const items = new Set(references.map((r) => r.item_id).filter(Boolean)).size;
+  const worst = references.filter((r) => r.severity === "will_break");
+  const names = worst.slice(0, 3).map((r) => r.title ?? r.item_id).join(", ");
+  const summary2 = references.length === 0 ? `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked. Changing it is safe as far as this report can see.` : `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, ${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.`;
+  return {
+    target: { kind, item_id: itemId, service_url: serviceUrl, layer_id: layerId, field: args.field?.trim() ?? null, title },
+    references,
+    counts,
+    summary: summary2,
+    checked: { dependents: seen.size, scanned, truncated }
+  };
+}
+
+// src/tools/portal_change/handler.ts
+var stamp = () => (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
+async function definition(ctx, layerUrl) {
+  await requireAllowed(ctx, layerUrl);
+  const info2 = await ctx.request(`${layerUrl}?f=json`);
+  if (!Array.isArray(info2?.fields)) {
+    throw new ArcGISError(`${layerUrl} answered without a field list: is it a layer URL (\u2026/FeatureServer/0)?`, "bad_layer");
+  }
+  return { url: layerUrl, fields: info2.fields, objectIdField: info2.objectIdField ?? null };
+}
+function fieldOf2(fields, name) {
+  const field = fields.find((f) => String(f.name).toLowerCase() === name.trim().toLowerCase());
+  if (!field) {
+    throw new ArcGISError(
+      `The layer has no field "${name}". Fields: ${fields.map((f) => f.name).join(", ")}.`,
+      "field_not_found"
+    );
+  }
+  return field;
+}
+function changedField(before, change2) {
+  const after = { ...before };
+  if (change2.alias !== void 0) after.alias = change2.alias;
+  if (change2.visible !== void 0) after.visible = change2.visible;
+  if (change2.editable !== void 0) after.editable = change2.editable;
+  return after;
+}
+async function backupHost(ctx, layerUrl) {
+  const { service } = parseLayerUrl(layerUrl);
+  const owner = await serviceItem(ctx, service);
+  if (!owner?.id) {
+    throw new ArcGISError(
+      `No portal item owns ${service}, so there is nowhere to keep the backup that makes this change undoable. Point the change at a hosted layer that has an item, or change it in its own admin tools.`,
+      "no_backup"
+    );
+  }
+  return owner;
+}
+function assertSomethingToChange(before, after, deleting) {
+  if (!deleting && JSON.stringify(after) === JSON.stringify(before)) {
+    throw new ArcGISError(
+      "Nothing to change: give change.alias, change.visible, change.editable or change.delete=true.",
+      "bad_argument"
+    );
+  }
+}
+async function gate(ctx, layerUrl, field, force, deleting) {
+  const report = await impact(ctx, { layer_url: layerUrl, field });
+  const blocking = report.references.filter((r) => r.severity === "will_break" || deleting && r.severity === "will_degrade");
+  if (blocking.length && !force) {
+    const names = blocking.slice(0, 5).map((r) => `${r.title ?? r.item_id} (${r.path})`).join("; ");
+    throw new ArcGISError(`${blocking.length} item(s) would break if "${field}" ${deleting ? "is deleted" : "changes"}: ${names}. Nothing was changed. Read the impact report (portal_impact), then repeat with force=true if that is what you want.`, "impact_blocks");
+  }
+  return report;
+}
+async function applyChange(ctx, args) {
+  const host = await backupHost(ctx, args.layer_url);
+  const before = await definition(ctx, args.layer_url);
+  const field = fieldOf2(before.fields, args.field);
+  const deleting = args.change?.delete === true;
+  const after = changedField(field, args.change ?? {});
+  assertSomethingToChange(field, after, deleting);
+  const report = await gate(ctx, args.layer_url, args.field, args.force, deleting);
+  requireConfirm(args.confirm, `${deleting ? "Delete" : "Change"} field "${field.name}" on ${args.layer_url}`, {
+    layer_url: args.layer_url,
+    field: field.name,
+    before: field,
+    after: deleting ? null : after,
+    impact: {
+      counts: report.counts,
+      summary: report.summary,
+      will_break: report.references.filter((r) => r.severity === "will_break").slice(0, 10)
+    },
+    backup_item: host.id
+  }, "The current definition is saved on the service item first, and portal_change action=undo puts it back.");
+  const backupName = `backup-layer-${before.url.split("/").pop() ?? "0"}-${stamp()}.json`;
+  await addResource(ctx, host.id, backupName, JSON.stringify({
+    layer_url: args.layer_url,
+    field: field.name,
+    before: field,
+    deleted: deleting,
+    at: (/* @__PURE__ */ new Date()).toISOString()
+  }), "private");
+  try {
+    if (deleting) {
+      await ctx.request(
+        `${adminUrl(args.layer_url)}/deleteFromDefinition`,
+        { deleteFromDefinition: { fields: [{ name: field.name }] } }
+      );
+    } else {
+      await ctx.request(`${adminUrl(args.layer_url)}/updateDefinition`, { updateDefinition: { fields: [after] } });
+    }
+  } catch (error62) {
+    const reason = error62 instanceof Error ? error62.message : String(error62);
+    throw new ArcGISError(`The change failed and nothing was altered: ${reason}. The backup is ${backupName} on item ${host.id}, in case the layer was touched before the failure.`, "change_failed");
+  }
+  const recordName = `change-${stamp()}.json`;
+  await addResource(ctx, host.id, recordName, JSON.stringify({
+    tool: "portal_change",
+    action: deleting ? "delete_field" : "update_field",
+    layer_url: args.layer_url,
+    field: field.name,
+    before: field,
+    after: deleting ? null : after,
+    backup: backupName,
+    impact: report.counts,
+    forced: Boolean(args.force),
+    at: (/* @__PURE__ */ new Date()).toISOString(),
+    user: ctx.props.username
+  }), "private");
+  audit(ctx.props, {
+    tool: "portal_change",
+    action: deleting ? "delete_field" : "update_field",
+    target: `${args.layer_url}#${field.name}`,
+    ok: true,
+    details: { backup: backupName, record: recordName, forced: Boolean(args.force) }
+  });
+  return {
+    layer_url: args.layer_url,
+    field: field.name,
+    applied: true,
+    deleted: deleting,
+    before: field,
+    after: deleting ? null : after,
+    backup: backupName,
+    change_record: recordName,
+    impact: report.counts,
+    undo: `portal_change action=undo layer_url=${args.layer_url} field=${field.name} backup=${backupName}`
+  };
+}
+async function undo(ctx, args) {
+  if (!args.backup) throw new ArcGISError("undo needs backup: the name the apply answered with (backup-layer-*.json).", "bad_argument");
+  const host = await backupHost(ctx, args.layer_url);
+  const stored = await ctx.request(`${base(ctx)}/content/items/${host.id}/resources/${encodeURIComponent(args.backup)}`);
+  const saved = typeof stored === "string" ? JSON.parse(stored) : stored;
+  if (!saved?.before || String(saved.field ?? "").toLowerCase() !== args.field.trim().toLowerCase()) {
+    throw new ArcGISError(`${args.backup} does not hold a saved definition of "${args.field}".`, "bad_argument");
+  }
+  requireConfirm(
+    args.confirm,
+    `Restore field "${saved.field}" on ${args.layer_url} from ${args.backup}`,
+    { layer_url: args.layer_url, field: saved.field, restore_to: saved.before, backup: args.backup },
+    "The layer's definition is replaced with the one saved before the change."
+  );
+  try {
+    if (saved.deleted) {
+      await ctx.request(`${adminUrl(args.layer_url)}/addToDefinition`, { addToDefinition: { fields: [saved.before] } });
+    } else {
+      await ctx.request(`${adminUrl(args.layer_url)}/updateDefinition`, { updateDefinition: { fields: [saved.before] } });
+    }
+  } catch (error62) {
+    const reason = error62 instanceof Error ? error62.message : String(error62);
+    throw new ArcGISError(`The undo failed: ${reason}. The backup ${args.backup} is unchanged, so it can be retried.`, "undo_failed");
+  }
+  const recordName = `change-${stamp()}.json`;
+  await addResource(ctx, host.id, recordName, JSON.stringify({
+    tool: "portal_change",
+    action: "undo",
+    layer_url: args.layer_url,
+    field: saved.field,
+    restored: saved.before,
+    backup: args.backup,
+    at: (/* @__PURE__ */ new Date()).toISOString(),
+    user: ctx.props.username
+  }), "private");
+  audit(ctx.props, {
+    tool: "portal_change",
+    action: "undo",
+    target: `${args.layer_url}#${saved.field}`,
+    ok: true,
+    details: { backup: args.backup, record: recordName }
+  });
+  return { layer_url: args.layer_url, field: saved.field, undone: true, restored: saved.before, change_record: recordName };
+}
+async function listChanges(ctx, args) {
+  const host = await backupHost(ctx, args.layer_url);
+  const res = await ctx.request(`${base(ctx)}/content/items/${host.id}/resources`, { f: "json" });
+  const names = (res?.resources ?? []).map((r) => String(r.resource)).filter((n) => n.startsWith("change-"));
+  names.sort().reverse();
+  const out = [];
+  for (const name of names.slice(0, 20)) {
+    const stored = await ctx.request(`${base(ctx)}/content/items/${host.id}/resources/${encodeURIComponent(name)}`).catch(() => null);
+    const record2 = typeof stored === "string" ? (() => {
+      try {
+        return JSON.parse(stored);
+      } catch {
+        return null;
+      }
+    })() : stored;
+    if (record2) out.push({ record: name, ...record2 });
+  }
+  return { item_id: host.id, layer_url: args.layer_url, count: out.length, changes: out };
+}
+async function change(ctx, args) {
+  const action = args.action ?? "preview";
+  if (action === "list") return listChanges(ctx, args);
+  if (action === "undo") return undo(ctx, args);
+  if (action === "apply") return applyChange(ctx, args);
+  const before = await definition(ctx, args.layer_url);
+  const field = fieldOf2(before.fields, args.field);
+  const deleting = args.change?.delete === true;
+  const after = changedField(field, args.change ?? {});
+  assertSomethingToChange(field, after, deleting);
+  const report = await gate(ctx, args.layer_url, args.field, args.force, deleting);
+  return {
+    layer_url: args.layer_url,
+    field: field.name,
+    before: field,
+    after: deleting ? null : after,
+    deleted: deleting,
+    impact: { counts: report.counts, summary: report.summary, references: report.references },
+    next: `portal_change action=apply layer_url=${args.layer_url} field=${field.name} confirm=true`
+  };
+}
+
+// src/tools/portal_change/index.ts
+var tool3 = defineTool({
+  name: "portal_change",
+  title: "Change a layer field safely",
+  description: "Change one field of a hosted layer (alias, visible, editable, or delete it) with the impact report first: anything that would break another item stops the call unless force=true. The current definition is saved on the service item before the change, the change is recorded, and action=undo puts the field back from that backup. action=preview shows what would change and what would break; action=list shows the recorded changes.",
+  schema: external_exports.object({
+    action: external_exports.enum(["preview", "apply", "undo", "list"]).optional().describe("Default preview"),
+    layer_url: external_exports.string().describe("The layer: \u2026/FeatureServer/0 (hosted, with an item)"),
+    field: external_exports.string().describe("The field name"),
+    change: external_exports.object({
+      alias: external_exports.string().optional(),
+      visible: external_exports.boolean().optional(),
+      editable: external_exports.boolean().optional(),
+      delete: external_exports.boolean().optional().describe("Remove the field (destructive; the backup keeps it)")
+    }).optional().describe("What to change; with action=apply, at least one key"),
+    force: external_exports.boolean().optional().describe("Apply even though other items would break"),
+    backup: external_exports.string().optional().describe("undo: the backup-layer-*.json name apply answered with"),
+    confirm: external_exports.boolean().optional().describe("After the user approved the preview")
+  }),
+  annotations: DESTRUCTIVE,
+  readActions: ["preview", "list"],
+  defaultAction: "preview",
+  handle: (ctx, args) => change(ctx, args)
+});
+
+// src/tools/portal_impact/index.ts
+var tool4 = defineTool({
+  name: "portal_impact",
+  title: "What breaks if this changes",
+  description: "Before you change or delete something: everything that references this item, layer or field, with the JSON path or dependency record that proves each link and a severity (will_break / will_degrade / informational), plus a summary a person can read. Give item_id, or layer_url (\u2026/FeatureServer/0) with an optional field name.",
+  schema: external_exports.object({
+    item_id: external_exports.string().optional().describe("The item to measure (32-character id)"),
+    layer_url: external_exports.string().optional().describe("A layer to measure: \u2026/FeatureServer or \u2026/FeatureServer/0"),
+    field: external_exports.string().optional().describe("A field name: report what reads it (popups, renderers, filters, expressions)"),
+    max_items: external_exports.number().int().min(1).max(100).optional().describe("Dependent items to scan; default 25")
+  }),
+  annotations: READ_ONLY,
+  handle: (ctx, args) => impact(ctx, args)
+});
+
 // src/tools/portal_batch/handler.ts
 var MAX_CALLS = 10;
 var PARALLEL_AT_ONCE = 3;
@@ -43017,7 +43463,7 @@ async function folders(ctx, args) {
 }
 
 // src/tools/portal_folders/index.ts
-var tool3 = defineTool({
+var tool5 = defineTool({
   name: "portal_folders",
   title: "Folders",
   description: "Your folders: list | create (no-op if it exists) | delete (confirm; items inside are deleted too).",
@@ -43097,7 +43543,7 @@ async function geocode(ctx, args) {
 
 // src/tools/portal_geocode/index.ts
 var lonLat3 = external_exports.array(external_exports.number()).length(2);
-var tool4 = defineTool({
+var tool6 = defineTool({
   name: "portal_geocode",
   title: "Find places",
   description: "Your org's geocoder: find (address -> places with [lon, lat] and a match score; country = ISO code, near = [lon, lat] to prefer places close to it) | reverse (location [lon, lat] -> its address). For looking up only: free, nothing saved. To geocode a whole table into a layer use portal_publish with address_fields (spends credits).",
@@ -43302,7 +43748,7 @@ async function geoprocessing(ctx, args, auth) {
 }
 
 // src/tools/portal_gp/index.ts
-var tool5 = defineTool({
+var tool7 = defineTool({
   name: "portal_geoprocessing",
   title: "ArcGIS Server: geoprocessing",
   description: "Geoprocessing: services | describe | task | submit (confirms first, answers with the job id) | status | result. Same server, mode and host rules as portal_server. See the Geoprocessing page.",
@@ -43978,7 +44424,7 @@ async function geometry(ctx, args) {
 
 // src/tools/portal_geometry/index.ts
 var keys = (o) => Object.keys(o);
-var tool6 = defineTool({
+var tool8 = defineTool({
   name: "portal_geometry",
   title: "Geometry: project, buffer, measure",
   description: "Geometry work that needs no layer, on your organization's geometry service (no credits): project (geometries from in_sr to out_sr) | buffer (distance + units around each geometry, geodesic; union merges them; the polygons work as geometry in portal_layer_query) | measure (polygons or boxes: area + perimeter; lines: length; geodesic) | distance (between exactly two geometries). A geometry is a [lon, lat] point, a [xmin, ymin, xmax, ymax] box or Esri geometry JSON (rings, paths, points); longitude/latitude unless in_sr says otherwise.",
@@ -44139,7 +44585,7 @@ async function members2(ctx, action, id, title, args) {
 }
 
 // src/tools/portal_groups/index.ts
-var tool7 = defineTool({
+var tool9 = defineTool({
   name: "portal_groups",
   title: "Groups",
   description: "Groups (group = id or exact title): search | get (members and items) | create (title, access private|org|public - public needs confirm) | update | delete (confirm; items stay) | add_users (users = usernames in your org, as_managers) | invite_users (they accept it) | remove_users (confirm).",
@@ -44583,7 +45029,7 @@ async function itemWrite(ctx, args) {
     return { item_id: id, protected: Boolean(fresh.protected) };
   }
   if (args.action === "delete") {
-    const dependents = await ctx.request(`${base(ctx)}/content/items/${id}/dependencies/listDependentsTo`).catch(() => ({ list: [] }));
+    const dependents2 = await ctx.request(`${base(ctx)}/content/items/${id}/dependencies/listDependentsTo`).catch(() => ({ list: [] }));
     const site = SITE_TYPES.includes(it.type) ? {
       addresses: await siteAddresses(ctx, id),
       pages: ((await ctx.request(`${base(ctx)}/content/items/${id}/data`).catch(() => null))?.values?.pages ?? []).map((p) => ({ id: p.id, title: p.title }))
@@ -44591,7 +45037,7 @@ async function itemWrite(ctx, args) {
     const preview = {
       item: itemCard(it, ctx.props.portal),
       protected: Boolean(it.protected),
-      items_that_use_it: (dependents.list ?? []).length,
+      items_that_use_it: (dependents2.list ?? []).length,
       permanent: Boolean(args.permanent),
       ...site ? { site } : {}
     };
@@ -44773,7 +45219,7 @@ async function suggestMetadata(ctx, args) {
 }
 
 // src/tools/portal_item/index.ts
-var tool8 = defineTool({
+var tool10 = defineTool({
   name: "portal_item",
   title: "Item: read and manage",
   description: "One item by id: get (card, sharing level, tags, is_hosted/is_view, every layer/table of a service) | data (its JSON) | update (properties: title, snippet, description, tags...; and/or data JSON) | move (folder name/id; omit for root) | protect | unprotect | delete (confirm; refuses protected items; delete views before their source layer) | dependencies (what it uses / what uses it) | export (a feature layer to csv|geojson|shapefile|fgdb|excel|geopackage|kml as a new item, with a download link; wait=false returns at once with a job) | job_status (job_id + job_type publish|export: where a publish or export job stands; item_id = the published service or exported file) | suggest_metadata (summary, description and tags inferred from its layers, fields and geometry; apply=true writes them).",
@@ -44823,7 +45269,7 @@ var tool8 = defineTool({
 });
 
 // src/tools/portal_item_clone/index.ts
-var tool9 = defineTool({
+var tool11 = defineTool({
   name: "portal_item_clone",
   title: "Item: clone as a template",
   description: "Copy an item into a new one: its JSON data, typeKeywords (so an Experience Builder app or a Dashboard opens in the right editor) and its text/JSON file resources (config/config.json for ExB), up to max_resources. Binary resources are skipped and reported. Use it to start a dashboard or an app from a template you built by hand, then point its layers at other data.",
@@ -44900,7 +45346,7 @@ var TYPE_KEYWORDS = {
   "Web Experience": "ExB Experience",
   "Feature Collection": "Feature Collection"
 };
-var tool10 = defineTool({
+var tool12 = defineTool({
   name: "portal_item_create",
   title: "Item: create",
   description: "Create an item of any type from JSON, with optional file resources written in the same call: type (e.g. 'Dashboard', 'Web Map', 'Web Mapping Application' for Experience Builder, 'Feature Collection'), title, text (the item's JSON), tags, snippet, description, type_keywords, folder, access, and resources [{name: 'config/config.json', text: <object or string>}]. Resources are uploaded as files (multipart addResources), which is what keeps an Experience Builder config intact. If a resource fails, the new item is deleted again.",
@@ -44956,7 +45402,7 @@ var tool10 = defineTool({
 });
 
 // src/tools/portal_item_data_update/index.ts
-var tool11 = defineTool({
+var tool13 = defineTool({
   name: "portal_item_data_update",
   title: "Item: write its JSON",
   description: "Replace an item's data document (the JSON a Dashboard, Web Map, Experience Builder app, Web Scene or Feature Collection is made of). ArcGIS has no separate updateData operation: the JSON goes through the update operation's `text` parameter. The whole document is replaced, so read it first (portal_item action=data), change what you need and send it back. For an Experience Builder app the config in resources config/config.json is separate: write that with portal_item_resources.",
@@ -44996,7 +45442,7 @@ var tool11 = defineTool({
 function read2(ctx, url2, params = {}) {
   return (ctx.get ?? ctx.request)(url2, params);
 }
-var tool12 = defineTool({
+var tool14 = defineTool({
   name: "portal_item_resources",
   title: "Item: file resources",
   description: "The files an item carries: list (names, sizes, dates) | get (one resource, parsed as JSON when it is JSON) | add (write or replace a resource: 'config/config.json' for an Experience Builder app, an app config, a template, an image path under /resources) | delete (one resource). Writes are uploaded as files (multipart addResources), because ArcGIS sanitizes a resource sent as plain text like HTML and can break the JSON, which left Experience Builder apps the builder could not open.",
@@ -46463,7 +46909,7 @@ async function webmap(ctx, args) {
 }
 
 // src/tools/portal_map/index.ts
-var tool13 = defineTool({
+var tool15 = defineTool({
   name: "portal_map",
   title: "Web maps",
   description: "Web maps: create (title + layers = item ids/layer URLs; basemap omitted = your org's default, or a gallery title/alias e.g. topo-vector, satellite, gray-vector; auto popups; renderer spec as in portal_layer_schema; definition_expression filter) | describe | add_layers | remove_layers | popup (layer, popup_fields, popup_title) | renderer | filter | basemap.",
@@ -46506,7 +46952,7 @@ async function profileOf(ctx) {
 }
 
 // src/tools/portal_profile/index.ts
-var tool14 = defineTool({
+var tool16 = defineTool({
   name: "portal_profile",
   title: "Portal profile",
   description: "What this portal is, read from the portal itself: the Enterprise release (rest/info), the Dashboards build and the chart schema its charts accept, the Experience Builder version, and which of those were read and which were estimated (with the reason). Read-only: nothing is created or changed.",
@@ -46750,7 +47196,7 @@ async function setCapabilities(ctx, args) {
 }
 
 // src/tools/portal_publish/index.ts
-var tool15 = defineTool({
+var tool17 = defineTool({
   name: "portal_publish",
   title: "Publish a hosted feature layer",
   description: "Publish data as a hosted feature layer. action=from_file: csv_text (latitude_field+longitude_field, or address_fields = geocoding credits, confirm) | geojson_text | item_id. action=from_url: a public https CSV/GeoJSON. action=overwrite: republish over the service named service_name. action=set_capabilities: change read/write rights (capabilities) of layer_url. Create from ONE source: csv_text (with latitude_field+longitude_field, or address_fields = geocoding credits, confirm), geojson_text, url (a public https CSV/GeoJSON), or item_id (an uploaded CSV / GeoJSON / Shapefile / File Geodatabase item). Up to 5 MB of text. Returns the published item and its layer URLs; wait=false returns at once with a job to check (portal_item action=job_status).",
@@ -46915,7 +47361,7 @@ function fileOf(f) {
 }
 
 // src/tools/portal_rest/index.ts
-var tool16 = defineTool({
+var tool18 = defineTool({
   name: "portal_rest",
   title: "Raw ArcGIS REST",
   description: 'Raw REST with your sign-in, for anything the other tools do not cover: path relative to <portal>/sharing/rest/ (e.g. "portals/self", "content/users/<me>") or an absolute URL on your portal / its services. GET is free and cannot change anything (a file that is not JSON comes back as text); POST needs confirm unless read-only (query, search, generateRenderer...). file sends a multipart file with a POST, e.g. an item resource (updateResources with params {resourcesPrefix, fileName}) or a picture as an Image item (content/users/<me>/addItem with params {title, type: "Image"}): ArcGIS sanitizes a resource sent as text, a file it keeps. Text goes in content, a picture or any binary file in base64.',
@@ -46938,7 +47384,7 @@ var tool16 = defineTool({
 });
 
 // src/tools/portal_roles/index.ts
-var tool17 = defineTool({
+var tool19 = defineTool({
   name: "portal_roles",
   title: "Roles and privileges",
   description: "Custom roles and the privileges they carry: list | get (one role with its privileges) | privileges (the catalogue of privilege names to choose from) | create (name, description, privileges[]) | update (privileges[] replaces the set, name/description optional) | delete. Privilege names are the ArcGIS ones, e.g. 'portal:user:createItem', 'portal:user:shareToGroup', 'features:user:edit'. Changing roles needs an administrator; a custom role is how you give a builder exactly the share and publish rights they need.",
@@ -47053,7 +47499,7 @@ var userCard = (u) => ({
   level: u?.level ?? null,
   groups: Array.isArray(u?.groups) ? u.groups.length : void 0
 });
-var tool18 = defineTool({
+var tool20 = defineTool({
   name: "portal_users",
   title: "Users: list, search, inspect, set role",
   description: "The organization's members: list (paged) | search (text, e.g. a name or an email) | get (one user: role, user type, level, groups) | update (role by name or id, full name, email, description, and disable=true/false) | roles (the roles a user can be given). Setting a role needs the administrator role or the organization:admin:updateUsers privilege; it is a write and is reported with the before/after role.",
@@ -47168,7 +47614,7 @@ async function search(ctx, args) {
 }
 
 // src/tools/portal_search/index.ts
-var tool19 = defineTool({
+var tool21 = defineTool({
   name: "portal_search",
   title: "Search items",
   description: 'Search portal items (newest first): query syntax title:"Parcels" AND tags:roads; item_type exact ("Feature Service", "Web Map", "CSV", "Dashboard", ...); owner ("me" ok). Org-only on ArcGIS Online unless outside_org. Page with start/next_start. Titles are not unique - continue with item ids.',
@@ -47263,7 +47709,7 @@ async function serverAdmin(ctx, args, auth) {
 }
 
 // src/tools/portal_server/index.ts
-var tool20 = defineTool({
+var tool22 = defineTool({
   name: "portal_server",
   title: "ArcGIS Server: services and administration",
   description: "An ArcGIS Server's services: services | describe | status | start | stop | delete. The three changes confirm with a before/after preview and are audited. mode=portal (default) uses your portal sign-in for a federated server; mode=standalone uses server_token. See the Server administration page.",
@@ -47363,7 +47809,7 @@ async function share(ctx, args) {
 }
 
 // src/tools/portal_share/index.ts
-var tool21 = defineTool({
+var tool23 = defineTool({
   name: "portal_share",
   title: "Share items",
   description: "Share items: level private | org | everyone (everyone = public, needs confirm), add_groups / remove_groups (ids or exact titles; ambiguous titles are refused). Returns before/after per item.",
@@ -47490,7 +47936,7 @@ async function solutions(ctx, args) {
 }
 
 // src/tools/portal_solutions/index.ts
-var tool22 = defineTool({
+var tool24 = defineTool({
   name: "portal_solutions",
   title: "ArcGIS Solutions",
   description: "ArcGIS Solutions, read only: search (Esri's catalogue of ready-made solutions, by text; most viewed first) | describe (item_id of a solution: every item it would create, by type, with how to deploy it; or of a deployment: the real items it is made of) | deployed (the solutions deployed in your organization). Deploying itself is done in the ArcGIS Solutions app.",
@@ -48152,7 +48598,7 @@ async function survey123(ctx, args) {
 }
 
 // src/tools/portal_survey123/index.ts
-var tool23 = defineTool({
+var tool25 = defineTool({
   name: "portal_survey123",
   title: "Survey123",
   description: "Survey123 surveys, in the browser or with Survey123 Connect. create (default): a draft that opens in the Survey123 web designer (Publish there adds the layer) | publish: a published survey ready to fill in, made from an XLSForm the way Survey123 Connect publishes (form + layer + form view) | xlsform: an XLSForm Excel file for Survey123 Connect, checked by Survey123's converter and saved in your content to download (never press ArcGIS's Publish on it: that makes a table) | info (survey_id): status, questions, layer and records, and the links: open in browser, open in the Survey123 app, manage in the Survey123 website, edit in the web designer, edit in Survey123 Connect. Questions for create/publish/xlsform: questions = [{type: text|textarea|number|integer|date|datetime|single|dropdown|multi|email|image|note|geopoint, label, choices, required, hint}], or target = a layer whose fields become the questions, or a default set. publish / xlsform also take (an XLSForm makes them): types time|barcode|signature|file|audio|geotrace (line layer)|geoshape (polygon layer)|rank|calculate|hidden; name (for ${name} in expressions), group (consecutive questions with one group are a group; pages=true puts each group on its own page), relevant, constraint + constraint_message, calculation, default, appearance, read_only, required_message, choice_filter (with choices [{value, label, filter}]).",
@@ -48223,7 +48669,7 @@ async function whoami(ctx) {
 }
 
 // src/tools/portal_whoami/index.ts
-var tool24 = defineTool({
+var tool26 = defineTool({
   name: "portal_whoami",
   title: "Who am I",
   description: "The signed-in ArcGIS user: username, role, user type, org, platform (ArcGIS Online / Enterprise) and what the account can do.",
@@ -48234,32 +48680,34 @@ var tool24 = defineTool({
 
 // src/tools/index.ts
 var BATCHABLE = [
-  tool24,
-  tool19,
-  tool4,
-  tool6,
-  tool2,
-  tool8,
-  tool10,
-  tool11,
-  tool12,
-  tool9,
-  tool3,
+  tool26,
   tool21,
-  tool15,
+  tool6,
+  tool8,
+  tool2,
+  tool10,
+  tool4,
+  tool3,
+  tool12,
+  tool13,
   tool14,
+  tool11,
+  tool5,
+  tool23,
+  tool17,
+  tool16,
   readTool,
   writeTool,
-  tool13,
+  tool15,
   tool,
-  tool22,
-  tool23,
-  tool7,
-  tool16,
+  tool24,
+  tool25,
+  tool9,
   tool18,
-  tool17,
   tool20,
-  tool5
+  tool19,
+  tool22,
+  tool7
 ];
 var TOOLS = [...BATCHABLE, batchTool(new Map(BATCHABLE.map((t) => [t.name, t])))];
 function progressTo(extra) {

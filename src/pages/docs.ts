@@ -23,9 +23,42 @@ export const CATEGORIES: Category[] = [
 	{ id: "data", name: "Data", summary: "Publish layers, query them, edit them, shape them.", icon: "layers", color: "green" },
 	{ id: "apps", name: "Apps & maps", summary: "Web maps, Arcade, and the apps built on them.", icon: "map", color: "blue" },
 	{ id: "power", name: "Power tools", summary: "Raw REST and several calls in one request.", icon: "bolt", color: "orange" },
+	{ id: "safe", name: "Safe change", summary: "Change a portal without breaking what depends on it.", icon: "search", color: "green" },
 ];
 
 export const TOOL_DOCS: ToolDoc[] = [
+	{
+		name: "portal_impact", category: "safe",
+		summary: "What breaks if this changes. Given an item, a layer URL or a field name, it returns everything that "
+			+ "references it - the web maps that draw it, the apps and dashboards built on it, the surveys and services "
+			+ "related to it - with the JSON path or the dependency record that proves each link, and a severity: "
+			+ "will_break, will_degrade or informational. The answer is structured, and it carries a summary a person can "
+			+ "read out loud in a change meeting.",
+		inputs: [
+			{ name: "item_id", does: "The item to measure" },
+			{ name: "layer_url", does: "A layer to measure: …/FeatureServer/0" },
+			{ name: "field", does: "A field name: what reads it (popups, renderers, filters, expressions)" },
+		],
+		examples: ["What breaks if I change the alias of the PARCEL_ID field on the parcels layer?",
+			"Which maps and apps use this item?"],
+		notes: ["Read-only: it changes nothing and asks for no confirmation."],
+	},
+	{
+		name: "portal_change", category: "safe",
+		summary: "Change one field of a hosted layer with the impact report in front of it: alias, visible, editable, or "
+			+ "delete. Anything that would break another item stops the call unless force=true. The current definition is "
+			+ "saved on the service item before the change, the change is recorded next to it, and undo puts the field back "
+			+ "from that backup.",
+		actions: [
+			{ name: "preview", does: "What would change, what would break, and where the undo would live" },
+			{ name: "apply", does: "Save the backup, change the field, record it", confirm: "always" },
+			{ name: "undo", does: "Restore the field from a backup", confirm: "always" },
+			{ name: "list", does: "The changes recorded on the service item, newest first" },
+		],
+		examples: ["Change the alias of PARCEL_ID to Parcel number", "Undo the last change to that layer"],
+		notes: ["The backup is written before the change: if it cannot be written, nothing is changed.",
+			"A change that would break a map or an app needs force=true, and the preview shows which one."],
+	},
 	{
 		name: "portal_users", category: "content",
 		summary: "The organization's members: list, search, inspect one, and set a role (or full name, email, description, "
