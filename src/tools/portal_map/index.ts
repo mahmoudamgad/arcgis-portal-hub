@@ -23,5 +23,8 @@ export const tool = defineTool({
 		definition_expression: z.string().optional(),
 	}),
 	annotations: WRITES,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["describe"],
+	defaultAction: "describe",
 	handle: (ctx, args) => webmap(ctx, args),
 });

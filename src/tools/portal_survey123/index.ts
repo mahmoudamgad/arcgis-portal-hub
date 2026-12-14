@@ -49,5 +49,8 @@ export const tool = defineTool({
 		tags: z.array(z.string()).optional(),
 	}),
 	annotations: WRITES,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["info"],
+	defaultAction: "create",
 	handle: (ctx, args) => survey123(ctx, args as any),
 });

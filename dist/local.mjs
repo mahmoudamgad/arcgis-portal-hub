@@ -35033,27 +35033,66 @@ function policyFromEnv(env2) {
 function isReadOnly(tool25) {
   return tool25.annotations.readOnlyHint === true;
 }
-var DUAL_USE = "portal_rest";
+var DUAL_USE = /* @__PURE__ */ new Set(["portal_rest", "portal_batch"]);
+function effectiveAction(tool25, args) {
+  const named = args?.action;
+  return typeof named === "string" ? named : tool25.defaultAction;
+}
+function isReadCall(tool25, args) {
+  if (isReadOnly(tool25)) return true;
+  if (DUAL_USE.has(tool25.name)) return true;
+  if (!tool25.readActions?.length) return false;
+  const action = effectiveAction(tool25, args);
+  if (!action || !tool25.readActions.includes(action)) return false;
+  return !(tool25.writesAnyway?.(args) ?? false);
+}
 function isExposed(tool25, policy) {
   if (policy.allow && !policy.allow.includes(tool25.name)) return false;
   if (!policy.readOnly) return true;
-  return isReadOnly(tool25) || tool25.name === DUAL_USE;
+  return isReadOnly(tool25) || DUAL_USE.has(tool25.name) || Boolean(tool25.readActions?.length);
 }
 function exposedTools(tools, policy) {
   return tools.filter((t) => isExposed(t, policy));
 }
 function visibleAnnotations(tool25, policy) {
-  if (policy.readOnly && tool25.name === DUAL_USE) return { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
+  if (policy.readOnly && !isReadOnly(tool25)) {
+    return { readOnlyHint: true, destructiveHint: false, openWorldHint: tool25.annotations.openWorldHint ?? true };
+  }
   return tool25.annotations;
 }
-function refuseHidden(tool25, policy) {
+function readOnlySchema(tool25, actions) {
+  const field = tool25.schema.shape?.action;
+  if (!field) return tool25.schema;
+  const inner = field.isOptional?.() ? field.unwrap() : field;
+  if (!Array.isArray(inner?.options)) return tool25.schema;
+  const note2 = `Read-only deployment (MCP_READ_ONLY=1): only ${actions.join(", ")} run here.`;
+  const described = external_exports.enum(inner.options).describe([inner.description, note2].filter(Boolean).join(" "));
+  return tool25.schema.extend({ action: field.isOptional?.() ? described.optional() : described });
+}
+function visibleTool(tool25, policy) {
+  if (!policy.readOnly || isReadOnly(tool25) || !tool25.readActions?.length) {
+    return { description: tool25.description, schema: tool25.schema };
+  }
+  return {
+    description: `${tool25.description} Read-only deployment (MCP_READ_ONLY=1): only these actions run here - ${tool25.readActions.join(", ")}; any other action is refused.`,
+    schema: readOnlySchema(tool25, tool25.readActions)
+  };
+}
+function refuseHidden(tool25, policy, allowed) {
   if (policy.allow && !policy.allow.includes(tool25)) {
     throw new ArcGISError(`${tool25} is not exposed by this deployment: MCP_TOOLS lists ${policy.allow.join(", ")}. Nothing was sent.`, "tool_not_allowed");
   }
-  throw new ArcGISError(`${tool25} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent. Use a read tool, or ask the operator to lift the switch.`, "read_only");
+  throw new ArcGISError(`${tool25} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (allowed?.length ? ` Its read actions still run: ${allowed.join(", ")}.` : "") + " A deployment that needs writes can lift the switch.", "read_only");
 }
-function assertExposed(tool25, policy) {
-  if (!isExposed(tool25, policy)) refuseHidden(tool25.name, policy);
+function assertExposed(tool25, policy, args) {
+  if (!isExposed(tool25, policy)) refuseHidden(tool25.name, policy, tool25.readActions);
+  if (policy.readOnly && !isReadCall(tool25, args)) {
+    const action = effectiveAction(tool25, args);
+    throw new ArcGISError(
+      `${tool25.name}${action ? ` action=${action}` : ""} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (tool25.readActions?.length ? ` Read actions that still run: ${tool25.readActions.join(", ")}.` : ""),
+      "read_only"
+    );
+  }
 }
 
 // src/tools/shared/context.ts
@@ -41853,6 +41892,9 @@ var tool = defineTool({
   annotations: WRITES,
   // options is the free-form bag a caller may put arguments in: it is merged in, and anything unknown comes back in
   // the result as ignored_options instead of being dropped without a word
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["templates"],
+  defaultAction: "create",
   handle: (ctx, args) => app(ctx, args, new Set(Object.keys(APP_SCHEMA.shape)))
 });
 
@@ -42018,12 +42060,9 @@ async function batch(ctx, args, tools) {
   if (calls.length > MAX_CALLS) {
     throw new ArcGISError(`At most ${MAX_CALLS} calls per batch (Cloudflare limits the requests one call may make).`, "too_many");
   }
-  const withheld = calls.filter((c) => {
+  for (const c of calls) {
     const t = tools.get(c.tool);
-    return t && !isExposed(t, ctx.policy);
-  }).map((c) => c.tool);
-  if (withheld.length) {
-    refuseHidden([...new Set(withheld)][0], ctx.policy);
+    if (t) assertExposed(t, ctx.policy, c.args);
   }
   const unknown2 = calls.filter((c) => !tools.has(c.tool)).map((c) => c.tool);
   if (unknown2.length) {
@@ -42160,6 +42199,9 @@ var tool3 = defineTool({
     confirm
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["list"],
+  defaultAction: "list",
   handle: (ctx, args) => folders(ctx, args)
 });
 
@@ -42449,6 +42491,9 @@ var tool5 = defineTool({
     confirm: external_exports.boolean().optional().describe("After the user approved the preview")
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["services", "describe", "task", "status", "result"],
+  defaultAction: "services",
   handle: async (ctx, args) => geoprocessing(ctx, args, serverAuth(args.mode, args.server_token))
 });
 
@@ -43285,6 +43330,9 @@ var tool7 = defineTool({
     confirm
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["search", "get"],
+  defaultAction: "search",
   handle: (ctx, args) => groups(ctx, args)
 });
 
@@ -43931,6 +43979,11 @@ var tool8 = defineTool({
     confirm
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["get", "data", "dependencies", "job_status", "suggest_metadata"],
+  defaultAction: "get",
+  // a read action that still writes when a flag is set
+  writesAnyway: (args) => args?.action === "suggest_metadata" && args?.apply === true,
   handle: (ctx, args) => {
     const action = args.action ?? "get";
     if (action === "get" || action === "data") return item(ctx, { ...args, action });
@@ -44130,6 +44183,8 @@ var tool12 = defineTool({
     confirm
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["list", "get"],
   handle: async (ctx, args) => {
     const id = requireId(args.item_id);
     if (args.action === "list") {
@@ -45320,6 +45375,8 @@ var writeTool = defineTool({
     confirm: external_exports.boolean().optional().describe("After the user approved the preview")
   }),
   annotations: DESTRUCTIVE,
+  // every action here writes: a read-only deployment does not list this tool at all
+  readActions: [],
   handle: async (ctx, args) => layer2(ctx, args)
 });
 
@@ -45599,6 +45656,9 @@ var tool13 = defineTool({
     definition_expression: external_exports.string().optional()
   }),
   annotations: WRITES,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["describe"],
+  defaultAction: "describe",
   handle: (ctx, args) => webmap(ctx, args)
 });
 
@@ -45886,6 +45946,8 @@ var tool15 = defineTool({
     confirm
   }),
   annotations: WRITES,
+  // every action here writes: a read-only deployment does not list this tool at all
+  readActions: [],
   handle: (ctx, args) => {
     const action = args.action ?? "from_file";
     if (action === "set_capabilities") {
@@ -46061,6 +46123,9 @@ var tool17 = defineTool({
     confirm
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["list", "get", "privileges"],
+  defaultAction: "list",
   handle: async (ctx, args) => {
     const action = args.action ?? "list";
     const root = `${base(ctx)}/portals/self`;
@@ -46178,6 +46243,9 @@ var tool18 = defineTool({
     confirm
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["list", "search", "get", "roles"],
+  defaultAction: "list",
   handle: async (ctx, args) => {
     const action = args.action ?? "list";
     if (action === "list" || action === "search") {
@@ -46381,6 +46449,9 @@ var tool20 = defineTool({
     confirm: external_exports.boolean().optional().describe("After the user approved the preview")
   }),
   annotations: DESTRUCTIVE,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["services", "describe", "status"],
+  defaultAction: "services",
   handle: async (ctx, args) => serverAdmin(ctx, args, serverAuth(args.mode, args.server_token))
 });
 
@@ -47287,6 +47358,9 @@ var tool23 = defineTool({
     tags: external_exports.array(external_exports.string()).optional()
   }),
   annotations: WRITES,
+  // the actions that only read: a read-only deployment lists these and refuses the rest
+  readActions: ["info"],
+  defaultAction: "create",
   handle: (ctx, args) => survey123(ctx, args)
 });
 
@@ -47374,12 +47448,13 @@ function progressTo(extra) {
 function registerTools(server, props, extraHosts = [], maxSubrequests = DEFAULT_MAX_SUBREQUESTS, options = {}) {
   const policy = options.policy ?? OPEN_POLICY;
   for (const t of exposedTools(TOOLS, policy)) {
+    const seen = visibleTool(t, policy);
     server.registerTool(
       t.name,
       {
         title: t.title,
-        description: t.description,
-        inputSchema: t.schema,
+        description: seen.description,
+        inputSchema: seen.schema,
         annotations: visibleAnnotations(t, policy)
       },
       async (args, extra) => {
@@ -47390,7 +47465,7 @@ function registerTools(server, props, extraHosts = [], maxSubrequests = DEFAULT_
           { progress: progressTo(extra), auth: options.auth, policy }
         );
         const started = Date.now();
-        const result = await envelope(ctx.props, () => (assertExposed(t, policy), t.handle(ctx, args)));
+        const result = await envelope(ctx.props, () => (assertExposed(t, policy, args), t.handle(ctx, args)));
         logCall(props, {
           tool: t.name,
           action: typeof args?.action === "string" ? args.action : null,

@@ -102,6 +102,8 @@ export const writeTool = defineTool({
 		confirm: z.boolean().optional().describe("After the user approved the preview"),
 	}),
 	annotations: DESTRUCTIVE,
+	// every action here writes: a read-only deployment does not list this tool at all
+	readActions: [],
 	handle: async (ctx, args) => dispatch(ctx, args as any),
 });
 

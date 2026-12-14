@@ -20,6 +20,9 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["list", "get", "privileges"],
+	defaultAction: "list",
 	handle: async (ctx, args) => {
 		const action = args.action ?? "list";
 		const root = `${base(ctx)}/portals/self`;

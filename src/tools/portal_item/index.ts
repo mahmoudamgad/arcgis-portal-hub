@@ -25,6 +25,11 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["get", "data", "dependencies", "job_status", "suggest_metadata"],
+	defaultAction: "get",
+	// a read action that still writes when a flag is set
+	writesAnyway: (args: any) => args?.action === "suggest_metadata" && args?.apply === true,
 	handle: (ctx, args) => {
 		const action = args.action ?? "get";
 		if (action === "get" || action === "data") return item(ctx, { ...args, action });

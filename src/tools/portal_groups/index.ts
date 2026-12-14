@@ -22,5 +22,8 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["search", "get"],
+	defaultAction: "search",
 	handle: (ctx, args) => groups(ctx, args),
 });

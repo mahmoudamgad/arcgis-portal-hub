@@ -31,6 +31,8 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["list", "get"],
 	handle: async (ctx, args) => {
 		const id = requireId(args.item_id);
 		if (args.action === "list") {

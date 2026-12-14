@@ -5,7 +5,7 @@
  * `{{prev.path}}` reuse earlier results (paths start at the envelope: {{call0.data.items.0.id}}).
  */
 import { ArcGISError } from "../../arcgis";
-import { isExposed, refuseHidden } from "../policy";
+import { assertExposed } from "../policy";
 import type { Ctx } from "../shared/context";
 import { type Envelope, envelope, type ToolSpec } from "../shared/mcp";
 
@@ -74,9 +74,11 @@ export async function batch(ctx: Ctx, args: BatchArgs, tools: Map<string, ToolSp
 	}
 	// a call to a tool this deployment does not expose is refused here, before anything runs: the registry the batch
 	// was built with may hold every tool, and the policy decides which of them this deployment may reach
-	const withheld = calls.filter((c) => { const t = tools.get(c.tool); return t && !isExposed(t, ctx.policy); }).map((c) => c.tool);
-	if (withheld.length) {
-		refuseHidden([...new Set(withheld)][0], ctx.policy);
+	// a call this deployment does not run stops the batch before anything runs: a withheld tool, or a write action of
+	// a tool whose read actions are allowed here. Judged by its action, because for a mixed tool the action decides.
+	for (const c of calls) {
+		const t = tools.get(c.tool);
+		if (t) assertExposed(t, ctx.policy, c.args);
 	}
 	const unknown = calls.filter((c) => !tools.has(c.tool)).map((c) => c.tool);
 	if (unknown.length) {

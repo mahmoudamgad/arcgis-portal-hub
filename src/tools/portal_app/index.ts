@@ -175,5 +175,8 @@ export const tool = defineTool({
 	annotations: WRITES,
 	// options is the free-form bag a caller may put arguments in: it is merged in, and anything unknown comes back in
 	// the result as ignored_options instead of being dropped without a word
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["templates"],
+	defaultAction: "create",
 	handle: (ctx, args) => app(ctx, args, new Set(Object.keys(APP_SCHEMA.shape))),
 });

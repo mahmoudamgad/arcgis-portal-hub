@@ -7,7 +7,7 @@ import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MCP_INSTRUCTIONS, MCP_SERVER_INFO } from "../../src/pages";
 import { registerTools } from "../../src/tools";
-import { assertExposed, exposedTools, isExposed, OPEN_POLICY, policyFromEnv, refuseHidden } from "../../src/tools/policy";
+import { assertExposed, DUAL_USE, exposedTools, isExposed, isReadOnly, OPEN_POLICY, policyFromEnv, refuseHidden } from "../../src/tools/policy";
 import { TOOLS } from "../../src/tools";
 import { rest } from "../../src/tools/portal_rest/handler";
 import { batch } from "../../src/tools/portal_batch/handler";
@@ -71,6 +71,44 @@ describe("the deployment switches", () => {
 		await close();
 	});
 
+	it("a mixed tool is still listed in read-only mode, says which actions run, and refuses a write action", async () => {
+		silence();
+		const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: ID, title: "t" })));
+		vi.stubGlobal("fetch", fetchMock);
+		const { send, close } = await connect(READ_ONLY);
+		const { result } = await send("tools/list");
+		const item = result.tools.find((t: any) => t.name === "portal_item");
+		// a read-only deployment that cannot open an item is not read-only, it is broken: the tool is listed...
+		expect(item).toBeTruthy();
+		expect(item.annotations.readOnlyHint).toBe(true); // in this deployment it can only read
+		// ...and it says which of its actions run, in the description and on the action field
+		expect(item.description).toContain("get, data, dependencies, job_status, suggest_metadata");
+		expect(item.description).toContain("MCP_READ_ONLY=1");
+		expect(item.inputSchema.properties.action.description).toContain("only get, data, dependencies");
+		// a write action is refused with the same code as a withheld tool, and nothing is sent
+		const write = await send("tools/call", { name: "portal_item", arguments: { item_id: ID, action: "update",
+			properties: { title: "x" } } });
+		const refusal = JSON.parse(write.result.content[0].text);
+		expect(refusal).toMatchObject({ ok: false, code: "read_only" });
+		expect(refusal.error).toContain("portal_item action=update");
+		// the read action of the same tool runs
+		const read = await send("tools/call", { name: "portal_item", arguments: { item_id: ID, action: "get" } });
+		expect(JSON.parse(read.result.content[0].text)).toMatchObject({ ok: true });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		await close();
+	});
+
+	it("a read action that writes through a flag is refused when the flag is set", async () => {
+		silence();
+		const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true, tags: [] })));
+		vi.stubGlobal("fetch", fetchMock);
+		const { send, close } = await connect(READ_ONLY);
+		const write = await send("tools/call", { name: "portal_item", arguments: { item_id: ID, action: "suggest_metadata", apply: true } });
+		expect(JSON.parse(write.result.content[0].text)).toMatchObject({ ok: false, code: "read_only" });
+		expect(fetchMock).not.toHaveBeenCalled();
+		await close();
+	});
+
 	it("a withheld tool cannot be called: the call is refused and nothing reaches ArcGIS", async () => {
 		const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true })));
 		vi.stubGlobal("fetch", fetchMock);
@@ -96,6 +134,33 @@ describe("the deployment switches", () => {
 		// the same policy refuses inside a wrapper, which is the layer that runs even if a name leaks past the list
 		expect(() => assertExposed(TOOLS.find((t) => t.name === "portal_publish")!, policy)).toThrow(/MCP_TOOLS/);
 		expect(() => assertExposed(TOOLS.find((t) => t.name === "portal_search")!, policy)).not.toThrow();
+	});
+
+	it("every tool with an action switch is classified, so a new write action cannot slip through read-only", () => {
+		const missing: string[] = [];
+		for (const t of TOOLS) {
+			const field: any = (t.schema.shape as any)?.action;
+			if (!field) continue;
+			const actions: string[] | undefined = (field.isOptional?.() ? field.unwrap() : field).options;
+			if (!Array.isArray(actions)) continue;
+			// a tool with an action switch is read-only, dual-use, or says which of its actions only read
+			if (!(isReadOnly(t) || DUAL_USE.has(t.name) || t.readActions)) missing.push(t.name);
+			// and every action it calls a read is one the tool actually has
+			for (const a of t.readActions ?? []) expect(actions, `${t.name} readActions`).toContain(a);
+		}
+		expect(missing).toEqual([]);
+	});
+
+	it("read-only hides only the six tools that have no read action at all", async () => {
+		const { send, close } = await connect(READ_ONLY);
+		const { result } = await send("tools/list");
+		const listed = names(result.tools);
+		const hidden = TOOLS.map((t) => t.name).filter((n) => !listed.includes(n)).sort();
+		expect(hidden).toEqual(["portal_item_clone", "portal_item_create", "portal_item_data_update", "portal_layer",
+			"portal_publish", "portal_share"]);
+		expect(listed).toContain("portal_batch"); // reads in one request still work
+		expect(listed).toHaveLength(21);
+		await close();
 	});
 
 	it("the read-only refusal says why, and a read is still exposed", () => {

@@ -28,6 +28,8 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: WRITES,
+	// every action here writes: a read-only deployment does not list this tool at all
+	readActions: [],
 	handle: (ctx, args) => {
 		const action = args.action ?? "from_file";
 		if (action === "set_capabilities") {
