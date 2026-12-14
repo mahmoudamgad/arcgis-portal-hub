@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geoprocessing - ArcGIS Web MCP</title><meta name="description" content="Geoprocessing through MCP: list GP services, read a task's parameters, run it as a job, poll it and read its results.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html" class="on">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Geoprocessing</h1>
+<p><code>portal_geoprocessing</code> reaches the GP services an ArcGIS Server publishes: what tasks they offer, what each
+task takes, and running one as a job.</p>
+
+<h2>What it does</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td><code>services</code></td><td>The GP services on the server (only GPServer types), or in one folder.</td></tr>
+  <tr><td><code>describe</code></td><td>One GP service: its description, its execution type and its tasks.</td></tr>
+  <tr><td><code>task</code></td><td>A task's parameters: name, direction, data type, and whether it is required.</td></tr>
+  <tr><td><code>submit</code></td><td>Runs the task as a job and answers with the job id. It confirms first: a job costs server time and can write data, and cancelling the tool call does not cancel the job.</td></tr>
+  <tr><td><code>status</code></td><td>Polls a job: its status and its messages.</td></tr>
+  <tr><td><code>result</code></td><td>A finished job's results, each one fetched: a value, or a URL for a file the job produced (a printed map, a zipped shapefile).</td></tr>
+</table>
+
+<h2>A job in three calls</h2>
+<pre><code>portal_geoprocessing action="describe" server="https://gis.example.com/server" service="Utilities/PrintingTools/GPServer"
+portal_geoprocessing action="submit" server="https://gis.example.com/server" service="Utilities/PrintingTools/GPServer" task="Export Web Map" params={"Web_Map_as_JSON":"{...}"} confirm=true
+portal_geoprocessing action="status" server="https://gis.example.com/server" service="Utilities/PrintingTools/GPServer" job_id="j8f2c1a9d4b"
+portal_geoprocessing action="result" server="https://gis.example.com/server" service="Utilities/PrintingTools/GPServer" job_id="j8f2c1a9d4b"</code></pre>
+
+<h2>Hosts and tokens</h2>
+<p>The same rules as <a href="server-admin.html">server administration</a>: the host must be the portal's own, a
+federated server the portal names, or in <code>ARCGIS_EXTRA_HOSTS</code>; <code>mode=portal</code> uses your portal
+sign-in, and <code>mode=standalone</code> needs the server's own token in <code>server_token</code>.</p>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

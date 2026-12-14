@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install and register - ArcGIS Web MCP</title><meta name="description" content="Requirements, the build, and registering the server with Claude Code, VS Code or any MCP client.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html" class="on">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Install and register</h1>
+
+<h2>Requirements</h2>
+<ul>
+  <li><strong>Node.js 22 or newer.</strong> On an older Node the server refuses to start and prints why, instead of hanging.</li>
+  <li>An ArcGIS account that can reach the portal. For an Enterprise portal on an intranet, run everything on a machine inside that network.</li>
+  <li>An MCP client: Claude Code, VS Code with an MCP-capable extension, Cursor, or any client that speaks MCP over stdio.</li>
+</ul>
+
+<h2>Build it</h2>
+<pre><code>npm ci
+cp .dev.vars.example .dev.vars
+npm run build:local          # -&gt; dist/local.mjs (committed, so a clone can run without building)
+node dist/local.mjs          # stdio server: logs to stderr, MCP on stdout</code></pre>
+
+<h2>Run it without a clone (npx)</h2>
+<p><code>dist/local.mjs</code> is committed and <code>package.json</code> exposes it as the <code>arcgis-portal-hub</code> bin, so npx can run it straight from the repository:</p>
+<pre><code>npx -y github:mahmoudamgad/arcgis-portal-hub</code></pre>
+<p>The package is not published on npm, so use the GitHub spec above rather than a bare package name.</p>
+
+<h2>Register it in Claude Code</h2>
+<pre><code>claude mcp add arcgis-portal \
+  --env ARCGIS_PORTAL_URL=https://your-portal.example.com/portal \
+  --env AUTH_MODE=token \
+  --env ARCGIS_TOKEN=your-token \
+  -- npx -y github:mahmoudamgad/arcgis-portal-hub</code></pre>
+<p>On Windows (cmd) npx resolves to a <code>.cmd</code> shim, so it needs <code>cmd /c</code> in front of the command.</p>
+
+<h2>Register it in VS Code or another client</h2>
+<pre><code>{
+  "mcpServers": {
+    "arcgis-portal": {
+      "command": "node",
+      "args": ["/absolute/path/to/dist/local.mjs"],
+      "env": {
+        "ARCGIS_PORTAL_URL": "https://your-portal.example.com/portal",
+        "AUTH_MODE": "token",
+        "ARCGIS_TOKEN": "your-token"
+      }
+    }
+  }
+}</code></pre>
+<p>Keep the token in a file the client reads, not in a shared or committed config. <code>.dev.vars</code> is gitignored for exactly this reason.</p>
+
+<h2>Check that it works</h2>
+<p>Ask the agent to call <code>portal_whoami</code>. It returns the signed-in user, the organization and the platform. If that answers, everything else will reach the same portal with the same account.</p>
+<h2>Pin a release</h2>
+<p><code>npx -y github:mahmoudamgad/arcgis-portal-hub</code> follows <code>main</code>, which is what you want while you
+are trying it. For a deployment that must not move under you, pin the tag instead:
+<code>npx -y github:mahmoudamgad/arcgis-portal-hub#v0.9.0</code>. A tag is a fixed commit, so the same command keeps
+running the same code until you change the number.</p>
+<h2>What is committed, and what is built</h2>
+<p><code>dist/</code> is in <code>.gitignore</code> because it is a build output - except <code>dist/local.mjs</code>,
+which is committed on purpose: that is the file <code>npx</code> runs, so the repository has to carry it, and CI fails a
+push whose committed <code>dist/local.mjs</code> differs from a fresh <code>npm run build:local</code>. If you change
+<code>src/</code>, rebuild before you commit.</p>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

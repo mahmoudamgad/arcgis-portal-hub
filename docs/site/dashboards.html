@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build a dashboard - ArcGIS Web MCP</title><meta name="description" content="A worked example: from a feature layer to a published dashboard with widgets, selectors and a phone layout.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html" class="on">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Build a dashboard</h1>
+<p>A worked example, from a feature layer to a published dashboard. The same shape applies to the other app kinds: ask for the kind's guide first, then build.</p>
+
+<h2>1. Ask for the guide</h2>
+<p>Every kind documents its own arguments, and the guide is the source of truth for what <code>create</code> takes:</p>
+<pre><code>portal_app  action="templates"  kind="dashboard"</code></pre>
+<p>It returns the guide and the widget help. Do this first: the tool description is deliberately short.</p>
+
+<h2>2. Point it at your content</h2>
+<pre><code>portal_app  kind="dashboard"
+  target="&lt;feature layer item id&gt;"
+  webmap_id="&lt;web map item id&gt;"
+  title="Cameras - operations"</code></pre>
+<p><code>target</code> is a feature layer item; <code>webmap_id</code> gives the dashboard its map. With no <code>widgets</code>, a sensible set is chosen from the layer's fields: a count, a chart by a category field, and a table.</p>
+
+<h2>3. Ask for the widgets you want</h2>
+<pre><code>widgets=[
+  {"type": "indicator", "title": "Cameras", "statistic": "count"},
+  {"type": "pie", "field": "record_type", "title": "By type"},
+  {"type": "list", "field": "name", "fields": ["record_type", "status"]},
+  {"type": "details"},
+  {"type": "map"}
+]</code></pre>
+<p>What the widgets do to each other is wired for you:</p>
+<ul>
+  <li>A <strong>list</strong> or <strong>table</strong> row zooms and flashes the map to that feature.</li>
+  <li>A <strong>chart</strong> filters the other widgets of its own layer. It never zooms the map: a chart's dataset is a statistic and carries no geometry.</li>
+  <li>A <strong>details</strong> panel waits for a selection and shows its no-filter state until then.</li>
+  <li><strong>Totals</strong> (indicators, gauges) move with selectors and charts, not with a single row picked from a list.</li>
+</ul>
+
+<h2>4. Add filters</h2>
+<pre><code>selectors=[
+  {"type": "category", "field": "status", "multiple": true},
+  {"type": "date", "field": "last_checked"}
+]</code></pre>
+<p>Selectors reach every widget of their layer, and other layers through <code>links</code> when a field means the same thing under two names:</p>
+<pre><code>links=[{"from": "GOV_NAME", "to": "governorate"}]</code></pre>
+
+<h2>5. Style it</h2>
+<pre><code>style="executive"          # dark panels, icons, donut with an Other slice
+colors={"panel": "#123456", "brand": "#00a0ff"}
+header_title="Operations"  # the header's own title; the item keeps its title
+logo_url="https://.../logo.png"
+logo_size="large"          # Dashboards accepts "small" or "large" only
+arrangement="columns"      # numbers in a row, the map, list and details beside it, charts in tabs</code></pre>
+
+<h2>6. Add a phone layout</h2>
+<pre><code>mobile=true</code></pre>
+<p>The phone view is a copy of the widgets under their own ids, wired among themselves: numbers two to a line, the map, the rest in tabs.</p>
+
+<h2>What you get back</h2>
+<p>The item id, its link, and what was wired: <code>interactive.selecting_filters_others</code>, <code>map_extent_filters</code>, <code>map_selection_filters</code>, <code>zoom_to_selection</code>. If a widget was left out of the phone view, it is named there.</p>
+
+<h2>If a chart shows "No data"</h2>
+<p>Almost always a version mismatch: the chart schema written into the item is newer than the portal's Dashboards. Run <code>portal_profile</code> first and build against what it reports. A split chart (<code>split_by</code>) is refused on a 4.x Dashboards with a clear error, because that version draws it as "No data" rather than as a chart.</p>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

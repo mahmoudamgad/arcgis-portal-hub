@@ -1,0 +1,107 @@
+/**
+ * portal_rest: raw ArcGIS REST with the signed-in user's token, for anything the other tools do not cover.
+ * GET sends the token in a header and is read-only on the public REST API - but not on the admin endpoints, where
+ * start, stop, delete, refresh, unregister and their like are GETs too, so an admin GET needs confirm unless its
+ * operation is on the read allowlist. POST needs confirm=true
+ * unless the operation is read-only (query, search, generateRenderer, ...). The token only goes to the portal and
+ * its service hosts (hostAllowed). A POST can carry a file (multipart), e.g. an item resource: ArcGIS sanitizes a
+ * resource sent as `text` like HTML, a file it keeps as is. A GET of something that is not JSON (a resource file)
+ * returns its text.
+ */
+import { ArcGISError, sharingUrl } from "../../arcgis";
+import type { Ctx } from "../shared/context";
+import { truncate } from "../shared/format";
+import { audit, requireConfirm } from "../shared/safety";
+
+export const READ_ONLY_POST = new Set(["query", "search", "generaterenderer", "queryrelatedrecords", "queryattachments",
+	"querydomains", "querytopfeatures", "identify", "find", "validatesql", "querybins", "queryanalytic", "info", "self",
+	"estimate", "querydatastatistics"]);
+
+/**
+ * The admin operations a GET may still run without confirm. Everything else on an admin path is confirmed: the
+ * admin API changes state through GET (start, stop, delete, refresh, unregister, upgrade, edit...), and a tool that
+ * treated every GET as a read would stop a live service while the user believed nothing had changed.
+ */
+export const READ_ONLY_GET = new Set(["info", "self", "status", "list", "services", "machines", "data", "statistics",
+	"logs", "query", "count", "reports", "usage", "licenses", "properties", "settings", "types", "permissions",
+	"versions", "manifest", "healthcheck", "system", "index", "clusters", "servers"]);
+
+/** True for a path that reaches an admin endpoint: /rest/admin/..., /rest/services/.../admin, /portaladmin/... */
+export function isAdminPath(url: string): boolean {
+	return /(^|\/)(portaladmin|admin)(\/|$)/i.test(new URL(url).pathname);
+}
+
+export function restUrl(portal: string, path: string): string {
+	return /^https?:\/\//i.test(path) ? path : `${sharingUrl(portal)}/${path.replace(/^\/+/, "")}`;
+}
+
+export function operationOf(url: string): string {
+	return new URL(url).pathname.replace(/\/+$/, "").split("/").pop()!.toLowerCase();
+}
+
+export type RestFile = { name: string; content?: unknown; base64?: string; type?: string; field?: string };
+
+export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POST"; params?: Record<string, unknown>;
+	file?: RestFile; confirm?: boolean; max_chars?: number }) {
+	const method = (args.method ?? "GET").toUpperCase();
+	if (method !== "GET" && method !== "POST") throw new ArcGISError("method must be GET or POST.", "bad_argument");
+	if (!args.path) throw new ArcGISError("path is required (e.g. portals/self, or a .../FeatureServer/0 URL).", "bad_argument");
+	const url = restUrl(ctx.props.portal, args.path);
+	// the portal, its owning system, its federated servers, and any host the portal named as one of its services
+	await ctx.ensureAllowed(url);
+	const op = operationOf(url);
+	const params = { ...(args.params ?? {}) };
+	const limit = Math.max(500, Math.min(Math.trunc(args.max_chars ?? 20000), 100000));
+	const file = args.file && fileOf(args.file);
+	if (file && method !== "POST") throw new ArcGISError("A file is sent with method POST.", "bad_argument");
+	let res: unknown;
+	if (method === "GET") {
+		const admin = isAdminPath(url);
+		if (admin && !READ_ONLY_GET.has(op)) {
+			requireConfirm(args.confirm, `GET ${op} on an admin endpoint (it can change the service)`, { url, params },
+				"The admin API changes state through GET too: start, stop, delete and refresh are GETs.");
+		}
+		try {
+			res = await (ctx.get ?? ctx.request)(url, params);
+		} catch (e) {
+			if (!(e instanceof ArcGISError) || e.code !== "not_json" || e.body === undefined) throw e;
+			return { url, method, chars: e.body.length, next: null, raw: true, response: truncate(e.body, limit) };
+		}
+		if (admin && !READ_ONLY_GET.has(op)) audit(ctx.props, { tool: "portal_rest", action: "admin_get", target: url, ok: true });
+	} else {
+		if (!READ_ONLY_POST.has(op)) {
+			const sending = file ? { file: { name: file.name, type: file.type, bytes: file.content.length } } : {};
+			requireConfirm(args.confirm, `POST to ${op}`, { url, params, ...sending });
+		}
+		const upload = ctx.upload;
+		if (file && !upload) throw new ArcGISError("Files cannot be sent from here.", "bad_argument");
+		res = file && upload ? await upload(url, params, file) : await ctx.request(url, params);
+		if (!READ_ONLY_POST.has(op)) audit(ctx.props, { tool: "portal_rest", action: "post", target: url, ok: true });
+	}
+	const text = JSON.stringify(res ?? null);
+	const body: any = res;
+	const next = body && typeof body === "object" && body.nextStart > 0 ? { start: body.nextStart }
+		: body?.exceededTransferLimit ? { resultOffset: Number(params.resultOffset ?? 0) + (body.features?.length ?? 0) } : null;
+	return { url, method, chars: text.length, next, response: text.length <= limit ? res : truncate(text, limit) };
+}
+
+/** The file to send: text as is, anything else as JSON; the type follows the name unless given. */
+const IMAGE_TYPES: [RegExp, string][] = [[/\.png$/i, "image/png"], [/\.jpe?g$/i, "image/jpeg"], [/\.gif$/i, "image/gif"],
+	[/\.svg$/i, "image/svg+xml"], [/\.webp$/i, "image/webp"], [/\.ico$/i, "image/x-icon"], [/\.pdf$/i, "application/pdf"]];
+
+/** The file to send: its text, or its bytes when base64 was given (a picture cannot go up as text: it is mangled). */
+function fileOf(f: RestFile) {
+	if (!f.name || /[\\/]/.test(f.name)) throw new ArcGISError("file.name is a file name such as config.json.", "bad_argument");
+	const both = f.base64 !== undefined && f.content !== undefined && f.content !== null;
+	if (both) throw new ArcGISError("file: give content (text) or base64 (bytes), not both.", "bad_argument");
+	if (f.base64 === undefined && (f.content === undefined || f.content === null)) {
+		throw new ArcGISError("file.content (text) or file.base64 (bytes) is required.", "bad_argument");
+	}
+	const bytes = f.base64 === undefined ? null : Buffer.from(String(f.base64).replace(/^data:[^;]+;base64,/, ""), "base64");
+	if (bytes && !bytes.length) throw new ArcGISError("file.base64 is not base64.", "bad_argument");
+	const content = bytes ?? (typeof f.content === "string" ? f.content : JSON.stringify(f.content));
+	const type = f.type ?? (bytes ? IMAGE_TYPES.find(([re]) => re.test(f.name))?.[1] ?? "application/octet-stream"
+		: /\.json$/i.test(f.name) ? "application/json"
+			: /\.(html?|xml|csv|txt)$/i.test(f.name) ? "text/plain" : "application/octet-stream");
+	return { name: f.name, content, type, ...(f.field ? { field: f.field } : {}) };
+}

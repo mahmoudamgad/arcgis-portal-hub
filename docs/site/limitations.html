@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Known limitations - ArcGIS Web MCP</title><meta name="description" content="What this server does not do, and what it cannot guarantee.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html" class="on">Known limitations</a></nav><main>
+<h1>Known limitations</h1>
+
+<h2>Versions are read, but the portal is the judge</h2>
+<p>The profile reads the portal's own Dashboards build and chart schema list. What it cannot do is open the built item in the builder and confirm it renders. If a field comes back <code>estimated</code>, the portal did not answer and the value is derived.</p>
+
+<h2>A token cannot be renewed</h2>
+<p>In <code>token</code> mode the server uses the token you give it. When it expires you must supply a new one; only <code>password</code> mode renews on its own.</p>
+
+<h2>Binary upload is base64</h2>
+<p><code>portal_rest</code> sends a file's bytes when the file is given as <code>base64</code>. Reading a local path is not supported: the tool has no access to your disk beyond what the client passes it.</p>
+
+<h2>One portal per server process</h2>
+<p><code>ARCGIS_PORTAL_URL</code> is fixed at start-up. To work against two portals, run two servers.</p>
+
+<h2>ArcGIS Online and Enterprise are not identical</h2>
+<p>Enterprise portals federate their own servers, and some endpoints behave differently (token generation, hosting server discovery, app versions). The server handles both, but a workflow tested on ArcGIS Online can need a change on an Enterprise portal.</p>
+
+<h2>Hub sites, Survey123 and Field Maps need their own licences</h2>
+<p>The tools create the items; whether the account may use them is the portal's answer, not the server's.</p>
+
+<h2>The Cloudflare Worker path is secondary</h2>
+<p>It exists for portals reachable from the internet. The local stdio server is the primary path, and the one that works behind a VPN.</p>
+
+<h2>What it will not do</h2>
+<ul>
+  <li>It never stores your password, and never writes credentials into a config file for you.</li>
+  <li>It does not silently change something you asked to preview: irreversible, bulk, public-sharing and credit-spending calls stop at <code>confirm_required</code>.</li>
+</ul>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

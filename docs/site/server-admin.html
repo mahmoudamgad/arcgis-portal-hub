@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Server administration - ArcGIS Web MCP</title><meta name="description" content="ArcGIS Server administration through MCP: list services, describe and check one, start, stop and delete, with the host and token rules spelled out.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html" class="on">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>ArcGIS Server administration</h1>
+<p><code>portal_server</code> reads what a server runs and makes the three calls that change it. It is separate from
+<code>portal_rest</code> on purpose: the server's admin API has its own URLs, its own states and its own credential, and a
+tool that models them is safer than a raw request that happens to be shaped right.</p>
+
+<h2>What it does</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td><code>services</code></td><td>Lists the services on the server, or in one folder: name, type, and the URL to call it.</td></tr>
+  <tr><td><code>describe</code></td><td>One service: its type, capabilities, max record count, spatial reference, layers and tables.</td></tr>
+  <tr><td><code>status</code></td><td>Its configured state (STARTED / STOPPED) and its instances.</td></tr>
+  <tr><td><code>start</code> / <code>stop</code></td><td>Change the state. Both confirm first with a before/after preview, then re-read the service, so the answer is the server's state and not an assumption.</td></tr>
+  <tr><td><code>delete</code></td><td>Remove the service from the server. It confirms first, and says plainly that a deleted service has to be published again.</td></tr>
+</table>
+
+<h2>Which host, and whose token</h2>
+<p>The server host goes through the same allowlist as every other call: the portal's own host, a federated server the
+portal names in <code>portals/self/servers</code> (or its owning system), or a host you list in
+<code>ARCGIS_EXTRA_HOSTS</code>. A host outside that set is refused before anything is sent, and the error names it.</p>
+<p>Two deployments, two credentials, and the tool says which one it is using:</p>
+<ul>
+  <li><strong>Federated</strong> (<code>mode=portal</code>, the default): the server trusts the portal, so the call rides
+  your portal sign-in. This is the usual case for an Enterprise portal.</li>
+  <li><strong>Standalone</strong> (<code>mode=standalone</code>): the server is not part of a portal and does not accept
+  the portal's token, so pass <code>server_token</code> - the token the server issues itself with
+  <code>POST &lt;server&gt;/rest/admin/generateToken</code> using an administrator account. The token is sent to that one
+  host, in the request parameters.</li>
+</ul>
+<p>Without <code>server_token</code>, a standalone call is refused with a message saying what it needs, rather than
+sending the wrong credential to the wrong place.</p>
+
+<h2>Example</h2>
+<pre><code>portal_server action="services" server="https://gis.example.com/server"
+portal_server action="status" server="https://gis.example.com/server" service="Parcels/MapServer"
+portal_server action="stop" server="https://gis.example.com/server" service="Parcels/MapServer" confirm=true</code></pre>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

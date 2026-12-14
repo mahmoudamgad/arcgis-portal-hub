@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tools - ArcGIS Web MCP</title><meta name="description" content="All 27 tools of the ArcGIS Web MCP server, one line each.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html" class="on">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Tools</h1>
+<p>29 tools. Each one runs as the signed-in ArcGIS user, with that user's permissions. The table lists the tool and what it does; the tool's own description lists its actions.</p>
+<table><tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>portal_profile</code></td><td>What the portal is, read from the portal itself: Enterprise release, Dashboards build, the chart schema its charts accept, Experience Builder version, and which values were read and which estimated (with the reason).</td></tr>
+<tr><td><code>portal_whoami</code></td><td>Who is signed in: username, role, user type, organization, ArcGIS Online or Enterprise, and what the account can do.</td></tr>
+<tr><td><code>portal_search</code></td><td>Find items by text, exact type, owner or tags, newest first, in your organization or across public content.</td></tr>
+<tr><td><code>portal_geocode</code></td><td>Find places with your organization&#x27;s geocoder: an address to coordinates, or coordinates to an address.</td></tr>
+<tr><td><code>portal_geometry</code></td><td>Geometry work that needs no layer: project between coordinate systems, buffer, measure areas and lengths, and the distance between two geometries.</td></tr>
+<tr><td><code>portal_audit</code></td><td>A read-only review of your content, or of everything you can see in your organization: sharing levels, public layers anyone can edit, unused items, credits and storage.</td></tr>
+<tr><td><code>portal_users</code></td><td>The organization&#x27;s members: list, search, inspect one, and set a role (or full name, email, description, disabled). Needs an administrator for the role change.</td></tr>
+<tr><td><code>portal_roles</code></td><td>Custom roles and their privileges: list, get, the privilege catalogue, create, update, delete. The way to give a builder exactly the publish and share rights they need.</td></tr>
+<tr><td><code>portal_item_create</code></td><td>Create an item of any type from JSON, with its file resources written in the same call. The one tool that makes a Dashboard or an Experience Builder app out of a JSON document.</td></tr>
+<tr><td><code>portal_item_data_update</code></td><td>Replace an item&#x27;s JSON data: the document a Dashboard, Web Map, Experience Builder app, Web Scene or Feature Collection is made of. Read it first, change it, send it back whole.</td></tr>
+<tr><td><code>portal_item_resources</code></td><td>The files an item carries: list, read, write or delete one. This is where an Experience Builder app keeps config/config.json, and writes are uploaded as files so the JSON is not sanitized.</td></tr>
+<tr><td><code>portal_item_clone</code></td><td>Copy an item as a template: its JSON data, typeKeywords and text/JSON resources, so a cloned dashboard or Experience Builder app actually opens. Binary resources are skipped and reported.</td></tr>
+<tr><td><code>portal_item</code></td><td>Everything about one item by its id: read it, change it, move it, protect it, export it, or describe it automatically.</td></tr>
+<tr><td><code>portal_folders</code></td><td>List, create and delete the folders of your content.</td></tr>
+<tr><td><code>portal_share</code></td><td>Share items with your organization, groups or everyone, and see the sharing before and after for each item.</td></tr>
+<tr><td><code>portal_groups</code></td><td>Find, read, create, update and delete groups.</td></tr>
+<tr><td><code>portal_map</code></td><td>Build and edit web maps from your layers, with popups, styles, filters and a basemap from your organization.</td></tr>
+<tr><td><code>portal_arcade</code></td><td>Arcade, ArcGIS&#x27;s expression language: ready-made expressions, a check against the layer&#x27;s real fields, and saving them into a web map&#x27;s popups, labels and Field Maps forms.</td></tr>
+<tr><td><code>portal_app</code></td><td>Apps built from your maps and layers: Instant Apps, Dashboards, Experience Builder, StoryMaps, Survey123, Field Maps, and Experience Builder Developer Edition.</td></tr>
+<tr><td><code>portal_solutions</code></td><td>ArcGIS Solutions, read only: find a ready-made solution in Esri&#x27;s catalogue, see what deploying it would create, and see what is deployed in your organization.</td></tr>
+<tr><td><code>portal_survey123</code></td><td>Survey123 surveys both ways: in the browser with the web designer, or as an XLSForm Excel file for Survey123 Connect; plus every link to open and manage a survey.</td></tr>
+<tr><td><code>portal_publish</code></td><td>Turn data into a hosted feature layer: CSV text with coordinates or addresses, GeoJSON, a public file URL, an uploaded item; overwrite an existing service; or change a layer&#x27;s read/write capabilities.</td></tr>
+<tr><td><code>portal_layer_query</code></td><td>Read a feature layer or table: its schema, its rows (or GeoJSON), counts, statistics, distinct values, extent, attachments and related records.</td></tr>
+<tr><td><code>portal_layer_edit</code></td><td>Change layer data: add, update and delete features, calculate fields, empty a layer, append the rows of an uploaded file, and manage attachments.</td></tr>
+<tr><td><code>portal_layer_schema</code></td><td>Shape a hosted layer: fields, capabilities, styles, labels, attachments and filtered views.</td></tr>
+<tr><td><code>portal_rest</code></td><td>Any ArcGIS REST request with your sign-in, for what the other tools do not cover.</td></tr>
+<tr><td><code>portal_server</code></td><td>An ArcGIS Server&#x27;s services, and the calls that change them: list, describe, status, start, stop, delete.</td></tr>
+<tr><td><code>portal_geoprocessing</code></td><td>Geoprocessing: the GP services on a server, their tasks, and running one as a job you can poll.</td></tr>
+<tr><td><code>portal_batch</code></td><td>Up to 10 tool calls in one request, each reusing earlier results: a whole workflow in a single round trip.</td></tr>
+</table>
+<!-- 29 tools as of 0.9.0: portal_server and portal_geoprocessing were added. -->
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

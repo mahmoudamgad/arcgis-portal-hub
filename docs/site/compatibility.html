@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Version compatibility - ArcGIS Web MCP</title><meta name="description" content="Which Enterprise release ships which Dashboards and Experience Builder build, and what changes across the line.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html" class="on">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Version compatibility</h1>
+<p>Two numbers decide whether a built item opens: the <strong>Dashboards build</strong> the portal runs (4.x on Enterprise 11.x, 5.x on 12.x and ArcGIS Online) and the <strong>chart schema</strong> that build accepts.</p>
+
+<h2>The pairing table</h2>
+<table>
+  <tr><th>Enterprise</th><th>Dashboards</th><th>Experience Builder</th></tr>
+  <tr><td>10.9.1</td><td>4.20</td><td>1.5.0</td></tr>
+  <tr><td>11.0</td><td>4.22</td><td>1.8.0</td></tr>
+  <tr><td>11.1</td><td>4.24</td><td>1.10.0</td></tr>
+  <tr><td>11.2</td><td>4.26</td><td>1.12.0</td></tr>
+  <tr><td>11.3</td><td>4.28</td><td>1.14.0</td></tr>
+  <tr><td>11.4</td><td>4.30</td><td>1.15.0</td></tr>
+  <tr><td>11.5</td><td>4.32</td><td>1.17.0</td></tr>
+  <tr><td>12.0</td><td>5.0</td><td>1.18.0</td></tr>
+  <tr><td>12.1</td><td>5.0</td><td>1.20.0</td></tr>
+  <tr><td>12.2</td><td>5.1</td><td>1.21.0</td></tr>
+</table>
+<p>The table is a fallback, not the source of truth. The profile reads the portal's own Dashboards build and the chart schema list its bundle exports, and only falls back to this table when neither answers.</p>
+
+<h2>What changes across the line</h2>
+<ul>
+  <li><strong>Chart schema.</strong> A 4.x Dashboards accepts up to a specific schema (an 11.5 portal reports a list ending at <code>18.1.0</code>). A newer schema makes every chart show "Can't access data".</li>
+  <li><strong>Split charts.</strong> <code>split_by</code> is a 5.x chart feature. On a 4.x Dashboards it draws "No data", so the build refuses it with a clear error instead of writing a broken chart.</li>
+  <li><strong>Header logo size.</strong> <code>small</code> or <code>large</code> only; any other value renders large and clipped.</li>
+  <li><strong>Mobile views</strong> exist on both, and are written in the same schema as the desktop view.</li>
+</ul>
+
+<h2>How to check your portal</h2>
+<pre><code>portal_profile</code></pre>
+<p>Build against what it reports. If a field is <code>estimated</code>, the portal did not answer the source that would have been read; see <a href="profile.html">Portal profile</a>.</p>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

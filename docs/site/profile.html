@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal profile - ArcGIS Web MCP</title><meta name="description" content="The portal_profile fields, where each is read from, and what estimated means.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html" class="on">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Portal profile</h1>
+<p><code>portal_profile</code> answers one question: what does this portal actually run? Every app the server builds carries a version, and a version the portal does not accept is the difference between a working dashboard and one where every chart says "Can't access data".</p>
+
+<h2>Why it exists</h2>
+<p>ArcGIS Enterprise releases ship specific builds of the built-in apps, and those builds accept specific item schemas. A dashboard written in a 5.x schema does not open in an 11.5 portal's Dashboards. Guessing is what breaks apps, so the profile reads.</p>
+
+<h2>The fields</h2>
+<table>
+  <tr><th>Field</th><th>Where it comes from</th></tr>
+  <tr><td><code>version</code></td><td>The Enterprise release, from the hosting server's <code>rest/info</code> (a documented endpoint). <code>/portals/self</code> is only used when it reports an Enterprise-style version.</td></tr>
+  <tr><td><code>self_version</code></td><td><code>/portals/self</code> <code>currentVersion</code>, exactly as reported. An ArcGIS Online-style number like <code>2025.1</code> is kept here and is not used for pairing.</td></tr>
+  <tr><td><code>enterprise</code></td><td>The compatibility-table row the release paired with.</td></tr>
+  <tr><td><code>dashboards</code></td><td>The Dashboards build, read from the app's own bundle (<code>buildVersion</code>).</td></tr>
+  <tr><td><code>chart</code></td><td>The chart schema to write: the newest entry in the list the portal's own Dashboards bundle exports. A schema the list does not carry is never written; the newest listed one is, and the answer says <code>substituted</code>.</td></tr>
+  <tr><td><code>exb</code></td><td>The Experience Builder version, read from the builder's manifest or page.</td></tr>
+  <tr><td><code>urlKey</code>, <code>owningSystemUrl</code>, <code>isPortal</code>, <code>host</code></td><td>From <code>/portals/self</code> (or <code>sharing/rest/info</code> for <code>owningSystemUrl</code>), and the configured address for <code>host</code>.</td></tr>
+</table>
+
+<h2>What "estimated" means</h2>
+<p>Every field comes back in <code>fields</code> with its <code>source</code> and an <code>estimated</code> flag, and everything still estimated is listed in <code>estimated</code> with a short reason:</p>
+<pre><code>"fields": {
+  "version":   { "value": "11.5", "source": "https://host/server/rest/info", "estimated": false },
+  "chart.version": { "value": "18.1.0", "source": ".../assets/chunk.32858.x.js", "estimated": false }
+},
+"estimated": [
+  { "field": "urlKey", "value": null, "reason": "portals/self answered but carries no urlKey" }
+]</code></pre>
+<p><strong>Estimated means derived, not read.</strong> It is a value the server worked out from the compatibility table because the portal did not answer the thing that would have told it directly. Read the reason: it says which source was missing. If a field you depend on is estimated, confirm it in the portal's own builder before trusting an app built on it.</p>
+
+<h2>Using it</h2>
+<pre><code>portal_profile</code></pre>
+<p>Nothing is created or changed. The same block also arrives inside every <code>portal_app</code> result as <code>portal_profile</code>, so a build always says which versions it wrote and why.</p>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Troubleshooting - ArcGIS Web MCP</title><meta name="description" content="The failures people hit first, and what each one means.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html" class="on">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Troubleshooting</h1>
+
+<h2>The server does not start</h2>
+<p>It prints why and exits rather than hanging. The usual cause is Node older than 22: check <code>node --version</code>.</p>
+
+<h2>"Can't access data" on every chart</h2>
+<p>The chart schema in the item is newer than the portal's Dashboards. Run <code>portal_profile</code>, and rebuild: the builder writes the schema the portal lists. If the profile reports <code>chart.version</code> as <code>estimated</code>, the portal's bundle did not answer and the value came from the compatibility table; check it in the portal's builder before trusting the item.</p>
+
+<h2>A chart says "No data" but the layer has rows</h2>
+<ul>
+  <li>A <strong>split chart</strong> on a 4.x Dashboards: the feature does not exist there. The build refuses it now; drop <code>split_by</code>.</li>
+  <li>A <strong>statistic dataset</strong> has no geometry. The server never wires a chart to zoom the map, because that combination breaks the chart.</li>
+</ul>
+
+<h2>A list or table selection changes nothing</h2>
+<p>By design, a single row picked from a list is not a filter: totals move with selectors and charts. What a list row does is zoom and flash the map, and filter the widgets of its layer.</p>
+
+<h2>The details panel shows "Select a feature" forever</h2>
+<p>It waits for a selection from the widgets of its layer (a list, table or chart). If the dashboard has no such widget, the panel has nothing to listen to.</p>
+
+<h2>An argument was ignored</h2>
+<p>For a dashboard, arguments may be given at the top level or inside <code>options</code>. Anything the dashboard does not recognise comes back in the result as <code>ignored_options</code>, so a typo shows up instead of being dropped.</p>
+
+<h2>Sign-in fails, or every call answers 498</h2>
+<ul>
+  <li><code>AUTH_MODE=token</code>: the token expired. A token cannot be renewed by the server; generate a new one.</li>
+  <li><code>AUTH_MODE=password</code>: check the account is not behind SSO or MFA. Those need a token.</li>
+  <li>A portal behind a VPN: the server must run on a machine inside that network.</li>
+</ul>
+
+<h2>A call is refused with host_not_allowed</h2>
+<p>The server only calls the portal, its owning system, the federated servers the portal names, and hosts you list in <code>ARCGIS_EXTRA_HOSTS</code>. Add the host there if it is genuinely part of your deployment.</p>
+
+<h2>A write is refused with confirm_required</h2>
+<p>Nothing changed. The result carries a preview of what would happen; call again with <code>confirm: true</code> only after you have read it.</p>
+
+<h2>Requests are slow or rate limited</h2>
+<p>One call may make at most <code>MAX_SUBREQUESTS</code> upstream requests (default 50). A big dashboard over a large layer can hit that: narrow the layer with a filter, or build in two steps.</p>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

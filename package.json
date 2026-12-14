@@ -1,0 +1,44 @@
+{
+	"name": "arcgis-web-mcp",
+	"version": "0.9.0",
+	"private": true,
+	"description": "Remote MCP server (Cloudflare Workers) for ArcGIS Online / Enterprise: each user signs in with their own ArcGIS account (OAuth 2.0 + PKCE).",
+	"author": "Mahmoud Amgad",
+	"bin": {
+		"arcgis-portal-hub": "dist/local.mjs"
+	},
+	"files": [
+		"dist/local.mjs",
+		"README.md",
+		"README.ar.md",
+		".dev.vars.example"
+	],
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"deploy": "wrangler deploy",
+		"dev": "wrangler dev",
+		"start": "wrangler dev",
+		"cf-typegen": "wrangler types",
+		"type-check": "tsc --noEmit",
+		"test": "vitest run",
+		"local": "tsx src/local.ts",
+		"build:local": "esbuild src/local.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/local.mjs"
+	},
+	"dependencies": {},
+	"devDependencies": {
+		"@cloudflare/workers-oauth-provider": "^0.8.3",
+		"@modelcontextprotocol/inspector": "^2.12.0",
+		"@modelcontextprotocol/server": "2.3.1",
+		"@types/node": "^26.6.5",
+		"agents": "^0.29.0",
+		"esbuild": "^0.28.2",
+		"hono": "^4.12.27",
+		"tsx": "^4.20.6",
+		"typescript": "6.0.3",
+		"vitest": "^3.2.4",
+		"wrangler": "^4.105.0",
+		"zod": "^4.4.3"
+	}
+}

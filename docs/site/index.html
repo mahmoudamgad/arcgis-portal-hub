@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Published by the "Docs site" workflow from docs/site on main. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overview - ArcGIS Web MCP</title><meta name="description" content="An MCP server for ArcGIS Online and ArcGIS Enterprise: tools for content, layers, maps and apps, running as you.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html" class="on">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>ArcGIS Web MCP</h1>
+<p class="lead">An MCP server for ArcGIS Online and ArcGIS Enterprise. Your MCP client (Claude Code, VS Code, Cursor, or any MCP client) gets 27 tools that search, edit, publish and build apps as <em>you</em>: every call runs with your own ArcGIS sign-in, and the server never sees your password.</p>
+
+<p class="ver">0.9.0 adds ArcGIS Server administration (<code>portal_server</code>) and geoprocessing
+(<code>portal_geoprocessing</code>): see <a href="server-admin.html">Server administration</a> and
+<a href="geoprocessing.html">Geoprocessing</a>.</p>
+<h2>What it is</h2>
+<p>MCP (Model Context Protocol) is how a coding agent calls tools outside itself. This server speaks MCP and translates each call into ArcGIS REST. It runs <strong>locally over stdio</strong> on the machine that can reach your portal, which is what makes it work for an intranet portal behind a VPN; a Cloudflare Worker path exists as a second option for portals reachable from the internet.</p>
+
+<h2>What you can do with it</h2>
+<ul>
+  <li>Search, inspect, move, share and protect items; manage folders, groups, users and roles.</li>
+  <li>Query and edit features, change a layer's fields, renderer and labels, create views.</li>
+  <li>Publish hosted layers from CSV, and build web maps.</li>
+  <li>Build apps from a description: Dashboards, Experience Builder, Instant Apps, StoryMaps, Survey123, Field Maps, QuickCapture and Hub sites.</li>
+  <li>Call any other REST endpoint with <code>portal_rest</code>, including binary uploads.</li>
+  <li>Read what the portal actually runs (<code>portal_profile</code>) so a built app carries the version that portal accepts.</li>
+</ul>
+
+<h2>Quick start</h2>
+<pre><code>git clone https://github.com/mahmoudamgad/arcgis-portal-hub
+cd arcgis-portal-hub
+npm ci
+cp .dev.vars.example .dev.vars     # set ARCGIS_PORTAL_URL and AUTH_MODE
+npm run build:local                # -&gt; dist/local.mjs
+node dist/local.mjs                # a stdio MCP server; logs go to stderr</code></pre>
+<p>Then register it with your client: <a href="install.html">Install and register</a>.</p>
+
+<div class="cards">
+  <a class="card" href="install.html"><b>Install</b><span>Requirements, the build, and registration in Claude Code and VS Code.</span></a>
+  <a class="card" href="configuration.html"><b>Configuration</b><span>Environment variables and the three auth modes.</span></a>
+  <a class="card" href="tools.html"><b>Tools</b><span>All 27 tools, one line each.</span></a>
+  <a class="card" href="dashboards.html"><b>Build a dashboard</b><span>A worked example from a layer to a published dashboard.</span></a>
+  <a class="card" href="profile.html"><b>Portal profile</b><span>What the portal reports, and what "estimated" means.</span></a>
+  <a class="card" href="troubleshooting.html"><b>Troubleshooting</b><span>The failures people hit first, and what they mean.</span></a>
+  <a class="card" href="server-admin.html"><b>Server administration</b><span>An ArcGIS Server's services: describe, start, stop, delete.</span></a>
+  <a class="card" href="geoprocessing.html"><b>Geoprocessing</b><span>GP services, their tasks, and running one as a job.</span></a>
+</div>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

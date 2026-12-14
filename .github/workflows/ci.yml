@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm test
+      # dist/local.mjs is committed so npx can run it without a build; this fails the build when it stops matching src/
+      - name: The committed bundle matches the source
+        run: npm run build:local && git diff --exit-code -- dist/local.mjs

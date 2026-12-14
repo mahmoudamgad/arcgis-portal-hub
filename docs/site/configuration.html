@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configuration - ArcGIS Web MCP</title><meta name="description" content="Environment variables and the three auth modes: token, password and oauth.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html" class="on">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Configuration</h1>
+<p>All configuration is environment variables. <code>.dev.vars</code> is read when the server starts, and a variable set in the environment wins over the file.</p>
+
+<h2>Required</h2>
+<table>
+  <tr><th>Variable</th><th>What it is</th></tr>
+  <tr><td><code>ARCGIS_PORTAL_URL</code></td><td>The portal, with no <code>/sharing/rest</code> and no trailing slash: <code>https://host.example.com/portal</code>. For ArcGIS Online: <code>https://www.arcgis.com</code>.</td></tr>
+  <tr><td><code>AUTH_MODE</code></td><td><code>token</code>, <code>password</code> or <code>oauth</code>.</td></tr>
+</table>
+
+<h2>Auth modes</h2>
+<table>
+  <tr><th>Mode</th><th>Needs</th><th>Use it when</th></tr>
+  <tr><td><code>token</code></td><td><code>ARCGIS_TOKEN</code> from <code>{portal}/sharing/rest/generateToken</code> or Profile → Security → Generate Token</td><td>Always, if you can. It is the only mode that passes SSO and MFA, and the token is never stored by the server.</td></tr>
+  <tr><td><code>password</code></td><td><code>ARCGIS_USERNAME</code>, <code>ARCGIS_PASSWORD</code></td><td>A portal without token generation. The credentials sit in the file you give the client, so keep that file private (<code>chmod 600</code>) and out of version control.</td></tr>
+  <tr><td><code>oauth</code></td><td><code>ARCGIS_CLIENT_ID</code>, <code>ARCGIS_CLIENT_SECRET</code>, optional <code>ARCGIS_OAUTH_PORT</code> (default 8765)</td><td>A registered OAuth app whose redirect URI is <code>http://localhost:8765/callback</code>.</td></tr>
+</table>
+<p>A token cannot be renewed by the server: when it expires, put a fresh one in the configuration. In <code>password</code> mode the server renews the token itself, before every call that needs it and once on a <code>498</code>.</p>
+
+<h2>Optional</h2>
+<table>
+  <tr><th>Variable</th><th>Effect</th></tr>
+  <tr><td><code>ARCGIS_REFERER</code></td><td>The referer sent with token requests, when the portal requires one.</td></tr>
+  <tr><td><code>ARCGIS_TOKEN_EXPIRATION</code></td><td>Minutes a generated token should live (default 120).</td></tr>
+  <tr><td><code>ARCGIS_EXTRA_HOSTS</code></td><td>Extra hosts the server may call, comma separated. Federated services are discovered from the portal; this is for the rest.</td></tr>
+  <tr><td><code>MAX_SUBREQUESTS</code></td><td>How many upstream requests one call may make (default 50).</td></tr>
+  <tr><td><code>STRUCTURED_CONTENT</code></td><td>Return content blocks instead of plain text where the client supports it.</td></tr>
+</table>
+
+<h2>Which hosts the token goes to</h2>
+<p>The server sends your token to the portal itself, to the owning system and federated servers the portal reports
+(<code>portals/self/servers</code>), and to any host you list in <code>ARCGIS_EXTRA_HOSTS</code>. Everything else is
+refused with an error naming the host, before anything is sent.</p>
+<p>The two platforms differ on one point, because they are built differently. On <strong>ArcGIS Online</strong> every
+organization's hosted services live on <code>services*.arcgis.com</code>, so that is the organization's own service
+host and the token goes there normally. On an <strong>Enterprise portal</strong> the wildcard would cover other
+organizations' hosted services as well, so the token goes only to the hosts the portal names or the ones in
+<code>ARCGIS_EXTRA_HOSTS</code>; a federated server you added by hand is exactly what that variable is for.</p>
+
+<h2>Dashboards chart schemas by build</h2>
+<p>Dashboards writes a different chart schema on each 4.x build (4.32 writes 18.1.0, not the 25.x schema a 5.x build
+writes), so the server keeps a known-builds table and <strong>refuses to create a chart on an Enterprise build that is
+missing from it</strong>, on purpose: the alternative is writing a schema that build cannot read, which turns every chart
+into "Can't access data". To add a build, read its <code>chartConfigVersions</code> (the Dashboards app's bundle lists
+them, and <code>portal_profile</code> reports what it finds) and add one row to <code>CHART_SCHEMA_BY_BUILD</code> in
+<code>src/tools/portal_app/dashboard.ts</code> - the error message names the build and the table.</p>
+
+<h2>The Cloudflare Worker path</h2>
+<p>With <code>AUTH_MODE=password</code> on the Worker the ArcGIS token is cached in KV, encrypted: the AES-GCM key is
+derived from <code>COOKIE_ENCRYPTION_KEY</code> with HKDF-SHA256 and the info string <code>arcgis-token-v1</code>, so the
+token has a key of its own and the cookie key cannot stand in for it. No extra secret is needed. If
+<code>COOKIE_ENCRYPTION_KEY</code> is missing, the Worker refuses to store a token rather than writing it in the clear,
+and says so on the sign-in page.</p>
+<p>Secondary, for a portal reachable from the internet. <code>npx wrangler deploy --secrets-file .dev.vars</code> needs <code>ARCGIS_CLIENT_ID</code> and <code>COOKIE_ENCRYPTION_KEY</code>; <code>AUTH_MODE=password</code> on the Worker also needs <code>ARCGIS_USERNAME</code>, <code>ARCGIS_PASSWORD</code> and <code>MCP_ACCESS_KEY</code>. A fork must change the Worker name and remove the committed KV namespace id before its first deploy.</p>
+<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>
