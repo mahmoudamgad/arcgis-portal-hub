@@ -121,13 +121,13 @@ describe("portal_publish: set_capabilities", () => {
 	const LAYER = `${SVC}/0`;
 	it("passes confirm through: with confirm=true it reaches updateDefinition", async () => {
 		const { ctx, calls } = fakeCtx({
-			[`${SVC}/0/updateDefinition`]: () => ({ success: true }),
+			[`/admin/services/pts/FeatureServer/updateDefinition`]: () => ({ success: true }),
 			[`${SVC}/0`]: () => ({ capabilities: "Query,Create,Update,Delete", name: "pts" }),
 		}, { ...props, trustedHosts: ["services1.arcgis.com"] } as any);
 		const out: any = await tool.handle(ctx, { action: "set_capabilities", layer_url: LAYER,
 			capabilities: "Query,Create,Update,Delete", confirm: true });
 		expect(out.capabilities_after).toBe("Query,Create,Update,Delete");
-		expect(calls.some((c) => c.url.endsWith("/updateDefinition"))).toBe(true);
+		expect(calls.some((c) => c.url.includes("/admin/services/pts/FeatureServer/updateDefinition"))).toBe(true);
 	});
 	it("still previews without confirm", async () => {
 		const { ctx, calls } = fakeCtx({
@@ -135,6 +135,6 @@ describe("portal_publish: set_capabilities", () => {
 		}, { ...props, trustedHosts: ["services1.arcgis.com"] } as any);
 		await expect(tool.handle(ctx, { action: "set_capabilities", layer_url: LAYER, capabilities: "Query,Create" }))
 			.rejects.toMatchObject({ code: "confirm_required" });
-		expect(calls.some((c) => c.url.endsWith("/updateDefinition"))).toBe(false);
+		expect(calls.some((c) => c.url.includes("/updateDefinition"))).toBe(false);
 	});
 });
