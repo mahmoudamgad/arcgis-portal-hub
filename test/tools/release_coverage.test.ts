@@ -44,7 +44,7 @@ describe("portal_publish writes", () => {
 			capabilities: "Query" })).rejects.toMatchObject({ code: "bad_argument" });
 		const { ctx, calls } = fakeCtx({
 			[`${SVC}/0`]: () => ({ capabilities: "Query" }),
-			[`${SVC}/0/updateDefinition`]: () => ({ success: true }),
+			[`/admin/services/pts/FeatureServer/updateDefinition`]: () => ({ success: true }),
 		});
 		const refused: any = await setCapabilities(ctx, { layer_url: `${SVC}/0`, capabilities: "Query,Update" }).catch((e) => e);
 		expect(refused.code).toBe("confirm_required");
