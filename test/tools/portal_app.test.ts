@@ -1285,3 +1285,80 @@ describe("portal_app: dashboards with a mobile view", () => {
 		expect(sent(calls, "/addItem")).toHaveLength(0);
 	});
 });
+
+describe("portal_app: Experience Builder field-report fixes", () => {
+	const SVC2 = "https://services.example.com/arcgis/rest/services/govs/FeatureServer";
+	const sites = { name: "sites", geometryType: "esriGeometryPoint", objectIdField: "OBJECTID", fields: [
+		{ name: "OBJECTID", type: "esriFieldTypeOID", alias: "OBJECTID" },
+		{ name: "STATUS", type: "esriFieldTypeString", alias: "Status", domain: { codedValues: [{ code: "O", name: "Open" }, { code: "C", name: "Closed" }] } },
+		{ name: "COST", type: "esriFieldTypeDouble", alias: "Cost" }] };
+	const govs = { name: "governorates", geometryType: "esriGeometryPolygon", objectIdField: "OID",
+		fields: [{ name: "OID", type: "esriFieldTypeOID" }, { name: "GOV", type: "esriFieldTypeString", alias: "Governorate" }] };
+	const builder = (version: string | null): Record<string, (p: Record<string, unknown>) => unknown> => (version === null ? {}
+		: { "apps/experiencebuilder/": () => ({ exbVersion: version }) });
+	const build = async (args: Record<string, unknown>, exbVersion: string | null = null) => {
+		silence();
+		const { ctx, calls } = fakeCtx({ ...common({
+			[`${SVC}/0`]: () => sites, [`${SVC2}/0`]: () => govs,
+			[`${SVC}/0/query`]: () => ({ features: [{ attributes: { STATUS: "O", n: 5 } }] }),
+			...builder(exbVersion),
+		}), [`/content/items/${MAP}/data`]: () => ({ operationalLayers: [{ id: "op-sites", title: "Sites", url: `${SVC}/0` },
+			{ id: "op-govs", title: "Governorates", url: `${SVC2}/0` }] }) });
+		const out: any = await app(ctx, { kind: "experience", webmap_id: MAP, ...args } as any);
+		const config = json(resources(calls)[0].text);
+		const byLabel = (label: string) => Object.values<any>(config.widgets).find((w) => w.label === label);
+		return { out, config, byLabel };
+	};
+
+	it("12: an indicator's filter is a data view the number counts, not a dropped condition", async () => {
+		const { config, byLabel } = await build({ widgets: [{ type: "map" },
+			{ type: "indicator", title: "Open", filter: { STATUS: "Open" } },
+			{ type: "indicator", title: "Closed", filter: { STATUS: "Closed" } },
+			{ type: "indicator", title: "Big", filter: { COST: { op: ">=", value: 100 } } }] });
+		const views = Object.values<any>(config.dataSources).filter((d) => d.isDataView);
+		expect(views).toHaveLength(3); // one per filtered indicator, not one shared
+		expect(views.map((v) => v.query.where).sort()).toEqual([
+			"(STATUS = 'C')".replace("'C'", "'O'").replace("STATUS = 'O'", "STATUS = 'O'"), // Open (coded value O)
+			"(STATUS = 'C')", "(COST >= 100)"].sort());
+		for (const v of views) {
+			expect(v).toMatchObject({ type: "FEATURE_LAYER", parentDataSourceId: "dataSource_1-op-sites" });
+			expect(v.id.startsWith("dataSource_1-op-sites-")).toBe(true); // <main>-<view id>
+		}
+		for (const title of ["Open", "Closed", "Big"]) {
+			const w = byLabel(title);
+			const view = config.dataSources[w.useDataSources[0].dataSourceId];
+			expect(view.isDataView).toBe(true);
+			expect(w.useDataSources[0].mainDataSourceId).toBe("dataSource_1-op-sites");
+			// the expression counts through the view, so the number is the filtered count
+			expect(w.config.text).toContain(`data-dsid="${view.id}"`);
+			expect(w.config.text).toContain("COUNT");
+		}
+		// an indicator without a filter still counts the layer itself, and adds no view
+		const plain = await build({ widgets: [{ type: "map" }, { type: "indicator", title: "All" }] });
+		expect(Object.values<any>(plain.config.dataSources).filter((d) => d.isDataView)).toHaveLength(0);
+		expect(plain.byLabel("All").useDataSources[0].dataSourceId).toBe("dataSource_1-op-sites");
+	});
+
+	it("13: feature info covers every layer of the map, or the one it names", async () => {
+		const all = await build({ widgets: [{ type: "map" }, { type: "details", title: "Details" }] });
+		const w = all.byLabel("Details");
+		expect(w.useDataSources.map((u: any) => u.dataSourceId)).toEqual(["dataSource_1-op-sites", "dataSource_1-op-govs"]);
+		expect(w.config.dsConfigs.map((d: any) => d.useDataSourceId)).toEqual(["dataSource_1-op-sites", "dataSource_1-op-govs"]);
+		const one = await build({ widgets: [{ type: "map" }, { type: "details", title: "Gov", layer: "Governorates" }] });
+		expect(one.byLabel("Gov").useDataSources.map((u: any) => u.dataSourceId)).toEqual(["dataSource_1-op-govs"]);
+	});
+
+	it("14: the app and every widget are written in the portal's own Experience Builder version", async () => {
+		const widgets = [{ type: "map" }, { type: "indicator", title: "N" }, { type: "table", title: "T" },
+			{ type: "pie", field: "STATUS", title: "P" }, { type: "details", title: "D" }, { type: "text", title: "X", text: "<p>x</p>" }];
+		const newer = await build({ widgets }, "1.21.0");
+		expect(newer.config.exbVersion).toBe("1.21.0");
+		expect(Object.values<any>(newer.config.widgets).map((w) => w.version)).toEqual(Array(7).fill("1.21.0"));
+		expect(newer.out.exb_version).toEqual({ version: "1.21.0", source: expect.stringContaining("/apps/experiencebuilder/") });
+		const older = await build({ widgets }, "1.18");
+		expect(older.config.exbVersion).toBe("1.18.0"); // "1.18" is completed to 1.18.0
+		expect(new Set(Object.values<any>(older.config.widgets).map((w) => w.version))).toEqual(new Set(["1.18.0"]));
+		const silent = await build({ widgets });
+		expect(silent.config.exbVersion).toBe("1.17.0"); // the portal says nothing: the documented default
+	});
+});

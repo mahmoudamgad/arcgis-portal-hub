@@ -341,6 +341,8 @@ npx wrangler deploy
 | السيرفر بيهنج ومفيش أي مخرجات | غالبًا Node أقدم من 22. `node -v`، وحدّث Node |
 | `claude mcp add` بيسجّل السيرفر في مشروع واحد بس | زوّد `-s user` |
 | على Windows الأمر بيفشل من غير رسالة | زوّد `cmd /c` قبل `npx` |
+
+**عن تصنيف المصادقة (`auth`):** كل أداة — و`portal_rest` زيها — بتوقّع الطلب بتوكن الجلسة اللي السيرفر عمله بنفسه، مش بتوكن بتبعته إنت، فمش ممكن تحاكي `498`/`403` من ناحية المتصل. الحقل `auth` بيظهر لما البورتال نفسه يرد بالحالة دي (SSO / MFA / token generation مقفول)، والتصنيف متغطّي باختبارات `test/arcgis-errors.test.ts` و`test/scrub.test.ts`.
 | `code 498` متكرر | التوكن بينتهي بسرعة أو الحساب بيبطله. قلّل `ARCGIS_TOKEN_EXPIRATION` أو استخدم `AUTH_MODE=oauth` |
 | `missing_credentials` | `ARCGIS_USERNAME`/`ARCGIS_PASSWORD` مش موجودين في البيئة ولا في `.dev.vars` |
 | السيرفر بيقف فورًا | شوف stderr: غالبًا `AUTH_MODE` غلط أو `ARCGIS_PORTAL_URL` مش قابل للوصول |

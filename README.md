@@ -101,6 +101,11 @@ an identity provider's login page), `mfa` (the account needs a second factor `ge
 `token_disabled` (an administrator turned token generation off). Codes `498`/`499` keep reporting as `token_expired`
 and are retried once with a fresh token; `403` reports as `forbidden`.
 
+`portal_rest`, like every tool, signs its requests with the session's own token rather than one supplied by the
+caller, so a `498`/`403` cannot be reproduced from a caller token through it. The classification is covered by unit
+tests (`test/arcgis-errors.test.ts`, `test/scrub.test.ts`), and the `auth` field appears when the portal itself answers
+that way.
+
 `node scripts/local-smoke.mjs` proves the whole path against a mock portal, with no account: handshake, 20 tools,
 `portal_whoami`, `portal_search`, and the `generateToken` request shape.
 

@@ -89,7 +89,8 @@ export async function createExperience(ctx: Ctx, args: AppArgs) {
 		const self = await portalSelf(ctx);
 		const built = await buildExperience(ctx, args, map, orgHome(self, ctx.props.portal));
 		return saveExperience(ctx, args, built.config, built.title, "template:blankfullscreengrid", self, () => ({ built_from: "widgets",
-			widgets: built.built, layout: built.layout, interactions: built.interactions, ...(args.theme_color ? { theme_color: args.theme_color.toLowerCase() } : {}) }));
+			exb_version: built.exbVersion, widgets: built.built, layout: built.layout, interactions: built.interactions,
+			...(args.theme_color ? { theme_color: args.theme_color.toLowerCase() } : {}) }));
 	}
 	const name = String(args.template ?? "billboard").toLowerCase().trim().replace(/[\s-]+/g, "_");
 	const tpl = EXB_TEMPLATES[name];
