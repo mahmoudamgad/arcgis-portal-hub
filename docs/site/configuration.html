@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Configuration - ArcGIS Web MCP</title><meta name="description" content="Environment variables and the three auth modes: token, password and oauth.">
 <link rel="stylesheet" href="assets/style.css"></head><body>
-<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
 <a href="index.html">Overview</a>
 <a href="install.html">Install and register</a>
 <a href="configuration.html" class="on">Configuration</a>
@@ -68,5 +68,5 @@ token has a key of its own and the cookie key cannot stand in for it. No extra s
 <code>COOKIE_ENCRYPTION_KEY</code> is missing, the Worker refuses to store a token rather than writing it in the clear,
 and says so on the sign-in page.</p>
 <p>Secondary, for a portal reachable from the internet. <code>npx wrangler deploy --secrets-file .dev.vars</code> needs <code>ARCGIS_CLIENT_ID</code> and <code>COOKIE_ENCRYPTION_KEY</code>; <code>AUTH_MODE=password</code> on the Worker also needs <code>ARCGIS_USERNAME</code>, <code>ARCGIS_PASSWORD</code> and <code>MCP_ACCESS_KEY</code>. A fork must change the Worker name and remove the committed KV namespace id before its first deploy.</p>
-<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<footer>ArcGIS Web MCP v0.10.0. Built and maintained by Mahmoud Amgad.
 <a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

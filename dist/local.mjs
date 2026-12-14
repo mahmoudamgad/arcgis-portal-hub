@@ -34492,7 +34492,7 @@ function toError(value) {
 }
 
 // src/pages/identity.ts
-var VERSION = "0.9.0";
+var VERSION = "0.10.0";
 var AUTHOR = {
   name: "ArcGIS Portal MCP",
   title: "Self-hosted on Cloudflare Workers",

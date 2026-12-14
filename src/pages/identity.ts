@@ -1,6 +1,6 @@
 /** Who runs this server and how it introduces itself to every MCP client on connect. */
 
-export const VERSION = "0.9.0";
+export const VERSION = "0.10.0";
 
 /**
  * `photo` is a data:image or https URL shown in the badge's circle; without one, the initials are.

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Install and register - ArcGIS Web MCP</title><meta name="description" content="Requirements, the build, and registering the server with Claude Code, VS Code or any MCP client.">
 <link rel="stylesheet" href="assets/style.css"></head><body>
-<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.9.0 &middot; docs</span>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
 <a href="index.html">Overview</a>
 <a href="install.html" class="on">Install and register</a>
 <a href="configuration.html">Configuration</a>
@@ -63,12 +63,12 @@ node dist/local.mjs          # stdio server: logs to stderr, MCP on stdout</code
 <h2>Pin a release</h2>
 <p><code>npx -y github:mahmoudamgad/arcgis-portal-hub</code> follows <code>main</code>, which is what you want while you
 are trying it. For a deployment that must not move under you, pin the tag instead:
-<code>npx -y github:mahmoudamgad/arcgis-portal-hub#v0.9.0</code>. A tag is a fixed commit, so the same command keeps
+<code>npx -y github:mahmoudamgad/arcgis-portal-hub#v0.10.0</code>. A tag is a fixed commit, so the same command keeps
 running the same code until you change the number.</p>
 <h2>What is committed, and what is built</h2>
 <p><code>dist/</code> is in <code>.gitignore</code> because it is a build output - except <code>dist/local.mjs</code>,
 which is committed on purpose: that is the file <code>npx</code> runs, so the repository has to carry it, and CI fails a
 push whose committed <code>dist/local.mjs</code> differs from a fresh <code>npm run build:local</code>. If you change
 <code>src/</code>, rebuild before you commit.</p>
-<footer>ArcGIS Web MCP v0.9.0. Built and maintained by Mahmoud Amgad.
+<footer>ArcGIS Web MCP v0.10.0. Built and maintained by Mahmoud Amgad.
 <a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>
