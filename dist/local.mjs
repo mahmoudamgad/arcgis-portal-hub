@@ -37266,6 +37266,23 @@ async function registerExbDeveloper(ctx, args) {
 // src/tools/portal_app/exb-build.ts
 var EXB_THEMES = ["default", "master", "meadow", "velvet", "astro"];
 var EXB_VERSION = "1.17.0";
+async function portalExbVersion(ctx) {
+  const url2 = `${ctx.props.portal.replace(/\/+$/, "")}/apps/experiencebuilder/`;
+  const text2 = await readPage(ctx, url2);
+  const m = /"exbVersion"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text2) ?? /"(?:version|exbVersion)"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text2) ?? /experience[- ]?builder[^0-9]{0,24}(\d+\.\d+(?:\.\d+)?)/i.exec(text2);
+  if (!m) return { version: EXB_VERSION, source: `${url2} names no version` };
+  const parts = m[1].split(".");
+  return { version: `${parts[0]}.${parts[1]}.${parts[2] ?? "0"}`, source: url2 };
+}
+async function readPage(ctx, url2) {
+  try {
+    const body = await (ctx.publicGet ?? ctx.request)(url2);
+    return typeof body === "string" ? body : JSON.stringify(body);
+  } catch (e) {
+    if (e instanceof ArcGISError && typeof e.body === "string") return e.body;
+    return "";
+  }
+}
 var EXB_WIDGET_HELP = {
   map: "The web map (webmap_id), with zoom, home, search, layers, basemap and select tools.",
   legend: "The map's legend.",
@@ -37371,16 +37388,21 @@ var fieldExp = (l, name, repeated = true) => {
 };
 var STAT_FN = { count: "COUNT", sum: "SUM", min: "MIN", max: "MAX" };
 var App = class {
+  /** The Experience Builder version this app (and every widget in it) is written in. */
+  version = EXB_VERSION;
   widgets = {};
   layouts = {};
   dataSources = {};
   messageConfigs = {};
-  n = { widget: 0, layout: 0, message: 0 };
+  n = { widget: 0, layout: 0, message: 0, view: 0 };
   widgetId() {
     return `widget_${++this.n.widget}`;
   }
   layoutId() {
     return `layout_${++this.n.layout}`;
+  }
+  viewId() {
+    return `view_${++this.n.view}`;
   }
   add(w) {
     this.widgets[w.id] = w;
@@ -37402,7 +37424,7 @@ function mapWidget2(app2, ds, title) {
   app2.layouts[layout] = { content: {}, type: "FIXED", label: "Map FixedLayout" };
   return app2.add({
     uri: "widgets/arcgis/arcgis-map/",
-    version: "1.19.0",
+    version: app2.version,
     label: title,
     config: {
       toolConfig: {
@@ -37432,7 +37454,7 @@ function tableWidget2(app2, l, root, spec) {
   const text2 = fields.filter((f) => jimuType(fieldDef(l.info, f)?.type ?? "") === "STRING");
   return app2.add({
     uri: "widgets/common/table/",
-    version: "1.17.0",
+    version: app2.version,
     label: spec.title ?? l.title,
     config: {
       layersConfig: [{
@@ -37622,7 +37644,7 @@ function chartWidget(app2, l, root, spec, slices = []) {
   };
   return { widget: app2.add({
     uri: "widgets/common/chart/",
-    version: kind === "pie" ? "1.17.0" : "1.21.0",
+    version: app2.version,
     label: spec.title ?? `${category}`,
     config: { template, webChart, tools: { cursorEnable: true } },
     id,
@@ -37635,7 +37657,7 @@ function listWidget2(app2, l, root, spec) {
   const more = (spec.fields ?? []).map((f) => fieldOf(l.info, f, "list fields")).filter((f) => f !== first).slice(0, 4);
   const text2 = {
     uri: "widgets/common/text/",
-    version: "1.19.0",
+    version: app2.version,
     label: "Card text",
     id: app2.widgetId(),
     config: {
@@ -37658,7 +37680,7 @@ function listWidget2(app2, l, root, spec) {
   const size = { LARGE: { width: 320, height } };
   return app2.add({
     uri: "widgets/common/list/",
-    version: "1.19.0",
+    version: app2.version,
     label: spec.title ?? l.title,
     id: app2.widgetId(),
     config: {
@@ -37808,7 +37830,7 @@ function filterWidget(app2, l, root, spec) {
   });
   return app2.add({
     uri: "widgets/common/filter/",
-    version: "1.17.0",
+    version: app2.version,
     label: spec.title ?? "Filter",
     config: {
       logicalOperator: "AND",
@@ -37823,34 +37845,54 @@ function filterWidget(app2, l, root, spec) {
     useDataSources: [ref(l, root, [...used])]
   });
 }
+function dataView(app2, l, root, where2, fields) {
+  const viewId = app2.viewId();
+  const dsId = `${l.dsId}-${viewId}`;
+  app2.dataSources[dsId] = {
+    id: dsId,
+    type: "FEATURE_LAYER",
+    isDataView: true,
+    parentDataSourceId: l.dsId,
+    sourceLabel: `${l.title} (filtered)`,
+    query: { where: where2, orderByFields: [], outFields: ["*"], returnGeometry: true }
+  };
+  return { dataSourceId: dsId, mainDataSourceId: l.dsId, rootDataSourceId: root, fields };
+}
+function whereOf(l, filter) {
+  const made = Object.entries(filter ?? {}).map(([name, c]) => presetPart(l, name, c));
+  if (!made.length) throw new ArcGISError("filter needs at least one condition.", "bad_argument");
+  return { where: made.map((m) => m.sql).join(" AND "), fields: made.map((m) => m.part.jimuFieldName) };
+}
 function numberWidget(app2, l, root, spec) {
   const stat = spec.statistic ?? "count";
   const fn = STAT_FN[stat];
   if (!fn) throw new ArcGISError("An Experience Builder number takes statistic count | sum | min | max.", "bad_argument");
   const field = stat === "count" && !spec.field ? oid(l.info) : fieldOf(l.info, spec.field, "indicator");
   const alias = fieldDef(l.info, field)?.alias ?? field;
-  const exp = expHtml(l.dsId, [
+  const filtered = spec.filter && Object.keys(spec.filter).length ? whereOf(l, spec.filter) : null;
+  const use = filtered ? dataView(app2, l, root, filtered.where, [.../* @__PURE__ */ new Set([field, ...filtered.fields])]) : ref(l, root, [field]);
+  const exp = expHtml(use.dataSourceId, [
     { type: "FUNCTION", exp: fn },
     { type: "OPERATOR", exp: "(" },
-    { type: "FIELD", exp: `{${alias}}`, dataSourceId: l.dsId, jimuFieldName: field },
+    { type: "FIELD", exp: `{${alias}}`, dataSourceId: use.dataSourceId, jimuFieldName: field },
     { type: "OPERATOR", exp: ")" }
   ], `${fn}({${alias}})`);
   const color2 = hexColor(spec.color) ?? "#007ac2";
   const label = spec.title ?? (stat === "count" ? l.title : `${stat} of ${alias}`);
   return app2.add({
     uri: "widgets/common/text/",
-    version: "1.17.0",
+    version: app2.version,
     label,
     config: { text: `<p style="text-align: center;"><span style="font-size: 14px;">${esc3(label)}</span></p><p style="text-align: center;"><strong style="font-size: 30px; color: ${color2};">${exp}</strong></p>`, style: { wrap: true } },
     id: app2.widgetId(),
     useDataSourcesEnabled: true,
-    useDataSources: [ref(l, root, [field])]
+    useDataSources: [use]
   });
 }
-function featureInfo(app2, l, root, spec) {
+function featureInfo(app2, layers, root, spec) {
   return app2.add({
     uri: "widgets/arcgis/feature-info/",
-    version: "1.21.0",
+    version: app2.version,
     label: spec.title ?? "Details",
     config: {
       limitGraphics: false,
@@ -37858,22 +37900,22 @@ function featureInfo(app2, l, root, spec) {
       noDataMessage: "Select a feature to see its details.",
       styleType: "custom",
       style: { textColor: "", fontSizeType: "auto", fontSize: { distance: 14, unit: "px" }, backgroundColor: "" },
-      dsConfigs: [{
-        id: "default_data_source_config",
+      dsConfigs: layers.map((l, i) => ({
+        id: `data_source_config_${i + 1}`,
         useDataSourceId: l.dsId,
         contentConfig: { title: true, fields: true, media: true, attachments: true, lastEditInfo: true }
-      }],
-      dsNavigator: true,
+      })),
+      dsNavigator: layers.length > 1,
       featureNavigator: true,
       useMapWidget: false
     },
     id: app2.widgetId(),
-    useDataSources: [{ ...ref(l, root), useFieldsInPopupInfo: true }]
+    useDataSources: layers.map((l) => ({ ...ref(l, root), useFieldsInPopupInfo: true }))
   });
 }
 var textWidget2 = (app2, html, label = "Text") => app2.add({
   uri: "widgets/common/text/",
-  version: "1.18.0",
+  version: app2.version,
   label,
   config: { text: html, style: { wrap: true } },
   id: app2.widgetId()
@@ -37882,7 +37924,7 @@ function imageWidget(app2, url2, label = "Image") {
   const name = url2.split("/").pop().split("?")[0] || "image";
   return app2.add({
     uri: "widgets/common/image/",
-    version: "1.17.0",
+    version: app2.version,
     label,
     id: app2.widgetId(),
     config: { functionConfig: {
@@ -37900,7 +37942,7 @@ function imageWidget(app2, url2, label = "Image") {
 function safeHtml(html) {
   return String(html).replace(/<\s*(script|iframe|object|embed|style)[\s\S]*?(<\s*\/\s*\1\s*>|$)/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|\S+)/gi, "").replace(/javascript:/gi, "");
 }
-function flash(map2, source) {
+function flash(version2, map2, source) {
   return {
     actionId: `${map2}-flash-${Date.now()}`,
     widgetId: map2,
@@ -37917,10 +37959,10 @@ function flash(map2, source) {
       enabledDataRelationShip: true,
       connectionType: "SET_CUSTOM_FIELDS"
     },
-    version: "1.21.0"
+    version: version2
   };
 }
-function zoom(map2, source, ds) {
+function zoom(version2, map2, source, ds) {
   return {
     actionId: `${map2}-zoomToFeature-${Date.now()}`,
     widgetId: map2,
@@ -37935,11 +37977,11 @@ function zoom(map2, source, ds) {
       goToInitialMapExtentWhenSelectionCleared: true,
       useAnyTriggerData: true
     },
-    version: "1.21.0",
+    version: version2,
     useDataSources: [ds]
   };
 }
-function filterAction(target2, chart, output2, field, ds) {
+function filterAction(version2, target2, chart, output2, field, ds) {
   const message = { dataSourceId: output2, mainDataSourceId: output2, rootDataSourceId: null, fields: [field] };
   const action = { ...ds, fields: [field] };
   return {
@@ -37956,7 +37998,7 @@ function filterAction(target2, chart, output2, field, ds) {
       enabledDataRelationShip: true,
       connectionType: "SET_CUSTOM_FIELDS"
     },
-    version: "1.17.0",
+    version: version2,
     useDataSources: [message, action]
   };
 }
@@ -38034,6 +38076,8 @@ async function buildExperience(ctx, args, map2, home) {
   const headerBg = hexColor(args.header_color) ?? "#1f3a5f";
   const logo = args.logo_url === void 0 ? null : https(args.logo_url, "logo_url");
   const app2 = new App();
+  const exb = await portalExbVersion(ctx);
+  app2.version = exb.version;
   const root = "dataSource_1";
   const mapData = map2 ? await ctx.request(`${base(ctx)}/content/items/${map2.id}/data`) : null;
   const available = map2 ? mapLayers(mapData, root) : [];
@@ -38066,7 +38110,7 @@ async function buildExperience(ctx, args, map2, home) {
       case "basemaps":
         w = app2.add({
           uri: `widgets/arcgis/${{ legend: "legend", layers: "map-layers", basemaps: "basemap-gallery" }[s.type]}/`,
-          version: "1.19.0",
+          version: app2.version,
           label: s.title ?? { legend: "Legend", layers: "Layers", basemaps: "Basemaps" }[s.type],
           config: s.type === "layers" ? { useMapWidget: true, customizeLayerOptions: {} } : {},
           id: app2.widgetId(),
@@ -38100,9 +38144,12 @@ async function buildExperience(ctx, args, map2, home) {
       case "indicator":
         w = numberWidget(app2, await lyr(), root, s);
         break;
-      case "details":
-        w = featureInfo(app2, await lyr(), root, s);
+      case "details": {
+        const list = s.layer === void 0 ? await Promise.all(available.map((a) => layerFor(a.title))) : [await lyr()];
+        w = featureInfo(app2, list, root, s);
+        layer2 = list[0];
         break;
+      }
       case "text":
         w = textWidget2(app2, safeHtml(String(s.text ?? `<p>${esc3(s.title ?? "")}</p>`)), s.title ?? "Text");
         break;
@@ -38112,7 +38159,7 @@ async function buildExperience(ctx, args, map2, home) {
       case "embed":
         w = app2.add({
           uri: "widgets/common/embed/",
-          version: "1.18.0",
+          version: app2.version,
           label: s.title ?? "Embed",
           config: { embedType: "url", expression: `<p>${esc3(https(s.url, "embed url"))}</p>`, enableLabel: false },
           id: app2.widgetId(),
@@ -38134,14 +38181,14 @@ async function buildExperience(ctx, args, map2, home) {
   const interactions = [];
   if (args.interactive !== false && mapW) {
     for (const p of pickers) {
-      app2.message(p.widget.id, "DATA_RECORDS_SELECTION_CHANGE", [flash(mapW.id, p.widget.id), zoom(mapW.id, p.widget.id, ref(p.layer, root))]);
+      app2.message(p.widget.id, "DATA_RECORDS_SELECTION_CHANGE", [flash(app2.version, mapW.id, p.widget.id), zoom(app2.version, mapW.id, p.widget.id, ref(p.layer, root))]);
       interactions.push(`selecting in '${p.widget.label}' flashes and zooms to it on the map`);
     }
     for (const c of charts) {
       const targets = [{ widget: mapW, layer: c.layer }, ...users.filter((u) => u.filterable && u.layer.dsId === c.layer.dsId)];
       app2.message(c.widget.id, "DATA_RECORDS_SELECTION_CHANGE", [
-        flash(mapW.id, c.widget.id),
-        ...targets.map((t) => filterAction(t.widget.id, c.widget.id, c.output, c.category, ref(c.layer, root)))
+        flash(app2.version, mapW.id, c.widget.id),
+        ...targets.map((t) => filterAction(app2.version, t.widget.id, c.widget.id, c.output, c.category, ref(c.layer, root)))
       ]);
       interactions.push(`selecting in '${c.widget.label}' filters ${targets.map((t) => `'${t.widget.label}'`).join(", ")} by ${c.category}`);
     }
@@ -38182,7 +38229,7 @@ async function buildExperience(ctx, args, map2, home) {
       header: true
     } },
     layouts: app2.layouts,
-    exbVersion: EXB_VERSION,
+    exbVersion: app2.version,
     mainSizeMode: "LARGE",
     theme: `themes/${theme2}/`,
     forBuilderAttributes: { lockLayout: false },
@@ -38200,7 +38247,14 @@ async function buildExperience(ctx, args, map2, home) {
     ...accent ? { customTheme: { colors: { primary: accent } } } : {},
     timestamp: Date.now()
   };
-  return { config: config2, title, built, interactions, layout: Object.fromEntries(Object.entries(columns).filter(([, v]) => v.length).map(([k, v]) => [k, v.map((e) => e.tab ? `${e.title} (tab ${e.tab})` : e.title)])) };
+  return {
+    config: config2,
+    title,
+    exbVersion: { version: app2.version, source: exb.source },
+    built,
+    interactions,
+    layout: Object.fromEntries(Object.entries(columns).filter(([, v]) => v.length).map(([k, v]) => [k, v.map((e) => e.tab ? `${e.title} (tab ${e.tab})` : e.title)]))
+  };
 }
 
 // src/tools/portal_app/experience.ts
@@ -38323,6 +38377,7 @@ async function createExperience(ctx, args) {
     const built = await buildExperience(ctx, args, map3, orgHome(self2, ctx.props.portal));
     return saveExperience(ctx, args, built.config, built.title, "template:blankfullscreengrid", self2, () => ({
       built_from: "widgets",
+      exb_version: built.exbVersion,
       widgets: built.built,
       layout: built.layout,
       interactions: built.interactions,
