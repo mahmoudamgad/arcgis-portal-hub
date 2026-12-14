@@ -138,7 +138,7 @@ async function tokenCall(portal: string, form: Record<string, string>, fetchImpl
 		const err = typeof body?.error === "object" ? body.error : body ?? {};
 		const message = err.error_description || err.message || err.error || `HTTP ${res.status}`;
 		const invalid = /invalid|expired|revoked/i.test(String(message)) || err.error === "invalid_grant";
-		throw new ArcGISError(`ArcGIS token request failed: ${message}`, invalid ? "invalid_grant" : "token_error",
+		throw new ArcGISError(`ArcGIS token request failed: ${scrub(String(message))}`, invalid ? "invalid_grant" : "token_error",
 			Number(err.code) || res.status);
 	}
 	return body as TokenResponse;
@@ -379,9 +379,27 @@ export function grantUserId(portal: string, username: string): string {
 	return `${username}@${new URL(portal).hostname}`.replace(/:/g, "_");
 }
 
-/** Remove any token value from text before it reaches a client (errors can echo request details). */
+/**
+ * Field names whose value is a secret, wherever one shows up: a query string, a form body, a JSON object, an error
+ * detail. An error can quote the request back, and a portal can echo a rejected credential - none of that belongs in
+ * a message a client keeps in its transcript.
+ */
+const SECRET_KEY = String.raw`(?:password|passwd|pwd|client[_-]?secret|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|token|authorization|private[_-]?key|session[_-]?id|assertion)`;
+
+/**
+ * Remove secret values from text before it reaches a client (errors can echo request details): the token this call
+ * used, any `name=value` or `"name": "value"` whose name is a secret, bearer credentials, and JWTs.
+ */
 export function scrub(text: string, ...secrets: (string | null | undefined)[]): string {
 	let out = text;
 	for (const s of secrets) if (s && s.length >= 8) out = out.split(s).join("***");
-	return out.replace(/(token=)[^&\s"]+/gi, "$1***");
+	return out
+		// password=... / client_secret=... in a query string or a form body
+		.replace(new RegExp(`(${SECRET_KEY}=)[^&\\s"',}]+`, "gi"), "$1***")
+		// "password": "..." in JSON (an error body, a quoted request)
+		.replace(new RegExp(`("${SECRET_KEY}"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, "gi"), '$1"***"')
+		// Authorization: Bearer <credential>, Basic <credential>
+		.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 ***")
+		// a JWT anywhere (ArcGIS tokens are JWTs)
+		.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{5,}/g, "***");
 }

@@ -34792,10 +34792,11 @@ function hostAllowed(url2, portal, extraHosts = []) {
   const online = portalHost2 === "arcgis.com" || portalHost2.endsWith(".arcgis.com");
   return online && (host === "arcgis.com" || host.endsWith(".arcgis.com"));
 }
+var SECRET_KEY = String.raw`(?:password|passwd|pwd|client[_-]?secret|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|token|authorization|private[_-]?key|session[_-]?id|assertion)`;
 function scrub(text2, ...secrets) {
   let out = text2;
   for (const s of secrets) if (s && s.length >= 8) out = out.split(s).join("***");
-  return out.replace(/(token=)[^&\s"]+/gi, "$1***");
+  return out.replace(new RegExp(`(${SECRET_KEY}=)[^&\\s"',}]+`, "gi"), "$1***").replace(new RegExp(`("${SECRET_KEY}"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, "gi"), '$1"***"').replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 ***").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{5,}/g, "***");
 }
 
 // src/tools/shared/safety.ts
