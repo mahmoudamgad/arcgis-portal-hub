@@ -5,10 +5,7 @@ import { change } from "./handler";
 export const tool = defineTool({
 	name: "portal_change",
 	title: "Change a layer field safely",
-	description: "Change one field of a hosted layer (alias, visible, editable, or delete it) with the impact report first: "
-		+ "anything that would break another item stops the call unless force=true. The current definition is saved on the "
-		+ "service item before the change, the change is recorded, and action=undo puts the field back from that backup. "
-		+ "action=preview shows what would change and what would break; action=list shows the recorded changes.",
+		description: "Change one field of a hosted layer (alias, visible, editable, delete) with the impact report first: a reference that would break stops the call unless force=true. The definition is backed up on the service item before the change; action=undo restores it.",
 	schema: z.object({
 		action: z.enum(["preview", "apply", "undo", "list"]).optional().describe("Default preview"),
 		layer_url: z.string().describe("The layer: …/FeatureServer/0 (hosted, with an item)"),

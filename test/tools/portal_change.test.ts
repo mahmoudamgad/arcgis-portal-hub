@@ -40,8 +40,11 @@ function portal(overrides: Record<string, any> = {}) {
 	});
 }
 
-const callsTo = (calls: { url: string; params: Record<string, unknown> }[], suffix: string) =>
+const callsTo = (calls: { url: string; params: Record<string, unknown>; file?: unknown }[], suffix: string) =>
 	calls.filter((c) => c.url.endsWith(suffix));
+/** The text a resource write carried, whether the fake context took it as a form field or as a multipart file. */
+const bodyOf = (call: { params: Record<string, unknown>; file?: unknown }) =>
+	String(call.params.text ?? (call.file as { content?: unknown } | undefined)?.content ?? "");
 
 describe("portal_change", () => {
 	it("previews what would change and what would break, and writes nothing", async () => {
@@ -90,6 +93,14 @@ describe("portal_change", () => {
 		expect(line.audit).toMatchObject({ tool: "portal_change", action: "update_field", ok: true });
 		expect(line.audit.details.backup).toBe(result.backup);
 		expect(JSON.stringify(line)).not.toContain("Parcel number");
+		// the audit line is what an auditor reads: it names the actor and carries the time
+		expect(line.audit.user).toBe("jdoe_gis");
+		expect(Number.isNaN(Date.parse(line.audit.time))).toBe(false);
+		// and so does the change record kept next to the backup, which outlives the log
+		const record = callsTo(calls, "/addResources").map(bodyOf).find((t) => t.includes("update_field"));
+		const saved = JSON.parse(record!);
+		expect(saved).toMatchObject({ tool: "portal_change", action: "update_field", user: "jdoe_gis" });
+		expect(Number.isNaN(Date.parse(saved.at))).toBe(false);
 	});
 
 	it("undo restores the saved definition, and re-adds a field that was deleted", async () => {

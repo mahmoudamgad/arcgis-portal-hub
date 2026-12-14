@@ -5,7 +5,7 @@ import { solutions } from "./handler";
 export const tool = defineTool({
 	name: "portal_solutions",
 	title: "ArcGIS Solutions",
-	description: "ArcGIS Solutions, read only: search (Esri's catalogue of ready-made solutions, by text; most viewed first) | describe (item_id of a solution: every item it would create, by type, with how to deploy it; or of a deployment: the real items it is made of) | deployed (the solutions deployed in your organization). Deploying itself is done in the ArcGIS Solutions app.",
+		description: "ArcGIS Solutions, read only: search (Esri's catalogue), describe (the items a solution would create, or the items a deployment is made of), deployed (what is deployed in the org). Deploying happens in the Solutions app.",
 	schema: z.object({
 		action: z.enum(["search", "describe", "deployed"]).optional().describe("Default search"),
 		query: z.string().optional().describe("search / deployed: text, e.g. \"pothole reporting\""),

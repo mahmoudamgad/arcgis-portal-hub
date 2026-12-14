@@ -23339,9 +23339,9 @@ function enforceDeletedFields(method, result) {
     return next;
   };
   const tools = result.tools;
-  if (method === "tools/list" && Array.isArray(tools) && tools.some((tool27) => isPlainObject$4(tool27) && "execution" in tool27)) copy().tools = tools.map((tool27) => {
-    if (!isPlainObject$4(tool27) || !("execution" in tool27)) return tool27;
-    const rest2 = { ...tool27 };
+  if (method === "tools/list" && Array.isArray(tools) && tools.some((tool28) => isPlainObject$4(tool28) && "execution" in tool28)) copy().tools = tools.map((tool28) => {
+    if (!isPlainObject$4(tool28) || !("execution" in tool28)) return tool28;
+    const rest2 = { ...tool28 };
     delete rest2["execution"];
     return rest2;
   });
@@ -23710,11 +23710,11 @@ var PERMITTED_X_MCP_HEADER_TYPES = /* @__PURE__ */ new Set([
 function scanXMcpHeaderDeclarations(inputSchema) {
   const declarations = [];
   const seenLower = /* @__PURE__ */ new Map();
-  const visit2 = (node2, path, reachable) => {
+  const visit2 = (node2, path, reachable2) => {
     if (node2 === null || typeof node2 !== "object") return void 0;
     const schema2 = node2;
     if (X_MCP_HEADER_KEY in schema2) {
-      if (!reachable || path.length === 0) return `${pathName(path)}: x-mcp-header is only permitted on properties statically reachable via a chain of 'properties' keys (not under items, additionalProperties, oneOf/anyOf/allOf/not, if/then/else, or $ref)`;
+      if (!reachable2 || path.length === 0) return `${pathName(path)}: x-mcp-header is only permitted on properties statically reachable via a chain of 'properties' keys (not under items, additionalProperties, oneOf/anyOf/allOf/not, if/then/else, or $ref)`;
       const raw = schema2[X_MCP_HEADER_KEY];
       if (typeof raw !== "string" || raw.length === 0) return `${pathName(path)}: x-mcp-header MUST be a non-empty string`;
       if (!RFC9110_TOKEN.test(raw)) return `${pathName(path)}: x-mcp-header '${raw}' is not a valid RFC 9110 token (no spaces, control characters or HTTP delimiters)`;
@@ -23732,7 +23732,7 @@ function scanXMcpHeaderDeclarations(inputSchema) {
     }
     const properties = schema2.properties;
     if (properties !== null && typeof properties === "object") for (const [key, child] of Object.entries(properties)) {
-      const fault$1 = visit2(child, [...path, key], reachable);
+      const fault$1 = visit2(child, [...path, key], reachable2);
       if (fault$1 !== void 0) return fault$1;
     }
     for (const k of NON_REACHABLE_SUBSCHEMA_KEYWORDS) {
@@ -33516,12 +33516,12 @@ var McpServer = class {
   * @internal
   */
   toolInputSchemaJson(name) {
-    const tool27 = this._registeredTools[name];
-    if (tool27 === void 0 || !tool27.enabled) return void 0;
+    const tool28 = this._registeredTools[name];
+    if (tool28 === void 0 || !tool28.enabled) return void 0;
     if (Object.hasOwn(this._toolInputSchemaJson, name)) return this._toolInputSchemaJson[name];
-    if (tool27.inputSchema === void 0) return EMPTY_OBJECT_JSON_SCHEMA;
+    if (tool28.inputSchema === void 0) return EMPTY_OBJECT_JSON_SCHEMA;
     try {
-      const json2 = standardSchemaToJsonSchema(tool27.inputSchema, "input");
+      const json2 = standardSchemaToJsonSchema(tool28.inputSchema, "input");
       this._toolInputSchemaJson[name] = json2;
       return json2;
     } catch {
@@ -33563,9 +33563,9 @@ var McpServer = class {
       case "tools/call": {
         const toolName = context.request.params?.name;
         if (typeof toolName !== "string") return;
-        const tool27 = this._registeredTools[toolName];
-        if (tool27 === void 0 || !tool27.enabled) return;
-        return tool27.scopeChallenge?.(context);
+        const tool28 = this._registeredTools[toolName];
+        if (tool28 === void 0 || !tool28.enabled) return;
+        return tool28.scopeChallenge?.(context);
       }
       case "resources/read": {
         const resourceUri = context.request.params?.uri;
@@ -33598,30 +33598,30 @@ var McpServer = class {
     this.server.assertCanSetRequestHandler("tools/list");
     this.server.assertCanSetRequestHandler("tools/call");
     this.server.registerCapabilities({ tools: { listChanged: this.server.getCapabilities().tools?.listChanged ?? true } });
-    this.server.setRequestHandler("tools/list", () => ({ tools: Object.entries(this._registeredTools).filter(([, tool27]) => tool27.enabled).map(([name, tool27]) => {
+    this.server.setRequestHandler("tools/list", () => ({ tools: Object.entries(this._registeredTools).filter(([, tool28]) => tool28.enabled).map(([name, tool28]) => {
       const toolDefinition = {
         name,
-        title: tool27.title,
-        description: tool27.description,
-        inputSchema: tool27.inputSchema ? convertListedInputSchema(name, tool27.inputSchema) : EMPTY_OBJECT_JSON_SCHEMA,
-        annotations: tool27.annotations,
-        icons: tool27.icons,
-        execution: tool27.execution,
-        _meta: tool27._meta
+        title: tool28.title,
+        description: tool28.description,
+        inputSchema: tool28.inputSchema ? convertListedInputSchema(name, tool28.inputSchema) : EMPTY_OBJECT_JSON_SCHEMA,
+        annotations: tool28.annotations,
+        icons: tool28.icons,
+        execution: tool28.execution,
+        _meta: tool28._meta
       };
-      if (tool27.outputSchema) toolDefinition.outputSchema = standardSchemaToJsonSchema(tool27.outputSchema, "output");
+      if (tool28.outputSchema) toolDefinition.outputSchema = standardSchemaToJsonSchema(tool28.outputSchema, "output");
       return toolDefinition;
     }) }));
     this.server.setRequestHandler("tools/call", async (request, ctx) => {
-      const tool27 = this._registeredTools[request.params.name];
-      if (!tool27) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);
-      if (!tool27.enabled) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);
+      const tool28 = this._registeredTools[request.params.name];
+      if (!tool28) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);
+      if (!tool28.enabled) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);
       try {
-        const args = await this.validateToolInput(tool27, request.params.arguments, request.params.name);
-        const result = await this.executeToolHandler(tool27, args, ctx);
-        await this.validateToolOutput(tool27, result, request.params.name);
+        const args = await this.validateToolInput(tool28, request.params.arguments, request.params.name);
+        const result = await this.executeToolHandler(tool28, args, ctx);
+        await this.validateToolOutput(tool28, result, request.params.name);
         if (isInputRequiredResult(result)) return result;
-        return this.server.projectCallToolResult(result, tool27.outputSchemaJson);
+        return this.server.projectCallToolResult(result, tool28.outputSchemaJson);
       } catch (error62) {
         if (error62 instanceof ProtocolError && error62.code === ProtocolErrorCode.UrlElicitationRequired) throw error62;
         return this.createToolError(error62 instanceof Error ? error62.message : String(error62));
@@ -33647,29 +33647,29 @@ var McpServer = class {
   /**
   * Validates tool input arguments against the tool's input schema.
   */
-  async validateToolInput(tool27, args, toolName) {
+  async validateToolInput(tool28, args, toolName) {
     if (this._maxToolInputElements !== void 0 && toolInputElementCount(args, this._maxToolInputElements) > this._maxToolInputElements) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Invalid arguments for tool ${toolName}: arguments contain more than the maximum of ${this._maxToolInputElements} elements`);
-    if (!tool27.inputSchema) return;
-    const parseResult = await validateStandardSchema(tool27.inputSchema, args ?? {});
+    if (!tool28.inputSchema) return;
+    const parseResult = await validateStandardSchema(tool28.inputSchema, args ?? {});
     if (!parseResult.success) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Input validation error: Invalid arguments for tool ${toolName}: ${parseResult.error}`);
     return parseResult.data;
   }
   /**
   * Validates tool output against the tool's output schema.
   */
-  async validateToolOutput(tool27, result, toolName) {
-    if (!tool27.outputSchema) return;
+  async validateToolOutput(tool28, result, toolName) {
+    if (!tool28.outputSchema) return;
     if (isInputRequiredResult(result)) return;
     if (result.isError) return;
     if (result.structuredContent === void 0) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Output validation error: Tool ${toolName} has an output schema but no structured content was provided`);
-    const parseResult = await validateStandardSchema(tool27.outputSchema, result.structuredContent);
+    const parseResult = await validateStandardSchema(tool28.outputSchema, result.structuredContent);
     if (!parseResult.success) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Output validation error: Invalid structured content for tool ${toolName}: ${parseResult.error}`);
   }
   /**
   * Executes a tool handler.
   */
-  async executeToolHandler(tool27, args, ctx) {
-    return tool27.executor(args, ctx);
+  async executeToolHandler(tool28, args, ctx) {
+    return tool28.executor(args, ctx);
   }
   _completionHandlerInitialized = false;
   setCompletionRequestHandler() {
@@ -34064,8 +34064,8 @@ var EMPTY_OBJECT_JSON_SCHEMA = {
 };
 function convertListedInputSchema(name, inputSchema) {
   const json2 = standardSchemaToJsonSchema(inputSchema, "input");
-  const scan2 = scanXMcpHeaderDeclarations(json2);
-  if (!scan2.valid) console.warn(`[mcp-sdk] tool '${name}' carries an invalid x-mcp-header declaration and will be excluded by conforming Streamable HTTP clients: ${scan2.reason}`);
+  const scan3 = scanXMcpHeaderDeclarations(json2);
+  if (!scan3.valid) console.warn(`[mcp-sdk] tool '${name}' carries an invalid x-mcp-header declaration and will be excluded by conforming Streamable HTTP clients: ${scan3.reason}`);
   return json2;
 }
 function convertOutputSchemaJson(outputSchema) {
@@ -35858,66 +35858,66 @@ function policyFromEnv(env2) {
   const list = String(env2.MCP_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
   return { readOnly, allow: list.length ? list : null };
 }
-function isReadOnly(tool27) {
-  return tool27.annotations.readOnlyHint === true;
+function isReadOnly(tool28) {
+  return tool28.annotations.readOnlyHint === true;
 }
 var DUAL_USE = /* @__PURE__ */ new Set(["portal_rest", "portal_batch"]);
-function effectiveAction(tool27, args) {
+function effectiveAction(tool28, args) {
   const named = args?.action;
-  return typeof named === "string" ? named : tool27.defaultAction;
+  return typeof named === "string" ? named : tool28.defaultAction;
 }
-function isReadCall(tool27, args) {
-  if (isReadOnly(tool27)) return true;
-  if (DUAL_USE.has(tool27.name)) return true;
-  if (!tool27.readActions?.length) return false;
-  const action = effectiveAction(tool27, args);
-  if (!action || !tool27.readActions.includes(action)) return false;
-  return !(tool27.writesAnyway?.(args) ?? false);
+function isReadCall(tool28, args) {
+  if (isReadOnly(tool28)) return true;
+  if (DUAL_USE.has(tool28.name)) return true;
+  if (!tool28.readActions?.length) return false;
+  const action = effectiveAction(tool28, args);
+  if (!action || !tool28.readActions.includes(action)) return false;
+  return !(tool28.writesAnyway?.(args) ?? false);
 }
-function isExposed(tool27, policy) {
-  if (policy.allow && !policy.allow.includes(tool27.name)) return false;
+function isExposed(tool28, policy) {
+  if (policy.allow && !policy.allow.includes(tool28.name)) return false;
   if (!policy.readOnly) return true;
-  return isReadOnly(tool27) || DUAL_USE.has(tool27.name) || Boolean(tool27.readActions?.length);
+  return isReadOnly(tool28) || DUAL_USE.has(tool28.name) || Boolean(tool28.readActions?.length);
 }
 function exposedTools(tools, policy) {
   return tools.filter((t) => isExposed(t, policy));
 }
-function visibleAnnotations(tool27, policy) {
-  if (policy.readOnly && !isReadOnly(tool27)) {
-    return { readOnlyHint: true, destructiveHint: false, openWorldHint: tool27.annotations.openWorldHint ?? true };
+function visibleAnnotations(tool28, policy) {
+  if (policy.readOnly && !isReadOnly(tool28)) {
+    return { readOnlyHint: true, destructiveHint: false, openWorldHint: tool28.annotations.openWorldHint ?? true };
   }
-  return tool27.annotations;
+  return tool28.annotations;
 }
-function readOnlySchema(tool27, actions) {
-  const field = tool27.schema.shape?.action;
-  if (!field) return tool27.schema;
+function readOnlySchema(tool28, actions) {
+  const field = tool28.schema.shape?.action;
+  if (!field) return tool28.schema;
   const inner = field.isOptional?.() ? field.unwrap() : field;
-  if (!Array.isArray(inner?.options)) return tool27.schema;
+  if (!Array.isArray(inner?.options)) return tool28.schema;
   const note2 = `Read-only deployment (MCP_READ_ONLY=1): only ${actions.join(", ")} run here.`;
   const described = external_exports.enum(inner.options).describe([inner.description, note2].filter(Boolean).join(" "));
-  return tool27.schema.extend({ action: field.isOptional?.() ? described.optional() : described });
+  return tool28.schema.extend({ action: field.isOptional?.() ? described.optional() : described });
 }
-function visibleTool(tool27, policy) {
-  if (!policy.readOnly || isReadOnly(tool27) || !tool27.readActions?.length) {
-    return { description: tool27.description, schema: tool27.schema };
+function visibleTool(tool28, policy) {
+  if (!policy.readOnly || isReadOnly(tool28) || !tool28.readActions?.length) {
+    return { description: tool28.description, schema: tool28.schema };
   }
   return {
-    description: `${tool27.description} Read-only deployment (MCP_READ_ONLY=1): only these actions run here - ${tool27.readActions.join(", ")}; any other action is refused.`,
-    schema: readOnlySchema(tool27, tool27.readActions)
+    description: `${tool28.description} Read-only deployment (MCP_READ_ONLY=1): only these actions run here - ${tool28.readActions.join(", ")}; any other action is refused.`,
+    schema: readOnlySchema(tool28, tool28.readActions)
   };
 }
-function refuseHidden(tool27, policy, allowed) {
-  if (policy.allow && !policy.allow.includes(tool27)) {
-    throw new ArcGISError(`${tool27} is not exposed by this deployment: MCP_TOOLS lists ${policy.allow.join(", ")}. Nothing was sent.`, "tool_not_allowed");
+function refuseHidden(tool28, policy, allowed) {
+  if (policy.allow && !policy.allow.includes(tool28)) {
+    throw new ArcGISError(`${tool28} is not exposed by this deployment: MCP_TOOLS lists ${policy.allow.join(", ")}. Nothing was sent.`, "tool_not_allowed");
   }
-  throw new ArcGISError(`${tool27} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (allowed?.length ? ` Its read actions still run: ${allowed.join(", ")}.` : "") + " A deployment that needs writes can lift the switch.", "read_only");
+  throw new ArcGISError(`${tool28} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (allowed?.length ? ` Its read actions still run: ${allowed.join(", ")}.` : "") + " A deployment that needs writes can lift the switch.", "read_only");
 }
-function assertExposed(tool27, policy, args) {
-  if (!isExposed(tool27, policy)) refuseHidden(tool27.name, policy, tool27.readActions);
-  if (policy.readOnly && !isReadCall(tool27, args)) {
-    const action = effectiveAction(tool27, args);
+function assertExposed(tool28, policy, args) {
+  if (!isExposed(tool28, policy)) refuseHidden(tool28.name, policy, tool28.readActions);
+  if (policy.readOnly && !isReadCall(tool28, args)) {
+    const action = effectiveAction(tool28, args);
     throw new ArcGISError(
-      `${tool27.name}${action ? ` action=${action}` : ""} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (tool27.readActions?.length ? ` Read actions that still run: ${tool27.readActions.join(", ")}.` : ""),
+      `${tool28.name}${action ? ` action=${action}` : ""} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent.` + (tool28.readActions?.length ? ` Read actions that still run: ${tool28.readActions.join(", ")}.` : ""),
       "read_only"
     );
   }
@@ -42715,7 +42715,7 @@ var APP_SCHEMA = external_exports.object({
 var tool = defineTool({
   name: "portal_app",
   title: "Apps from your content",
-  description: "Build apps from your maps and layers. FIRST call action=templates with the kind: it returns that kind's guide (every argument, widget and option create takes) and its templates. Then action=create (default) builds the app and returns its ArcGIS item and link. Kinds: instant (an Instant Apps template on webmap_id) | dashboard (widgets and selectors on a feature layer and/or a web map; automatic when widgets are omitted; mobile=true adds a phone view to the same dashboard) | experience (Experience Builder: built from widgets on webmap_id, or from a template) | storymap (blocks, sections, or just a webmap_id) | survey (a Survey123 draft from questions or a layer's fields) | fieldmaps (forms for a web map's editable layers) | quickcapture (a QuickCapture project: buttons that add features to a layer) | hub (an ArcGIS Hub site of sections, cards and pages; confirm) | exb_developer (registers Experience Builder Developer Edition; returns the client ID and the steps) | exb_widget (a custom widget scaffold for Developer Edition, returned as files: nothing is written to ArcGIS; continue locally with the arcgis-exb-widget-dev skill).",
+  description: "Create an app item (dashboard, Experience Builder, Instant App, StoryMap) from a web map, or list the templates. FIRST call action=templates: it returns the guide for that kind, which you need before you build.",
   schema: APP_SCHEMA,
   annotations: WRITES,
   // options is the free-form bag a caller may put arguments in: it is merged in, and anything unknown comes back in
@@ -42768,9 +42768,9 @@ async function contentAudit(ctx, args) {
     };
   }
   const within = scopeQuery(ctx, args.scope);
-  const search2 = (q, more = {}) => ctx.request(`${base(ctx)}/search`, { q, num: 1, ...more });
+  const search3 = (q, more = {}) => ctx.request(`${base(ctx)}/search`, { q, num: 1, ...more });
   if (action === "summary") {
-    const [all, ...levels] = await Promise.all([search2(within), ...LEVELS.map((l) => search2(and(within, `access:${l}`)))]);
+    const [all, ...levels] = await Promise.all([search3(within), ...LEVELS.map((l) => search3(and(within, `access:${l}`)))]);
     return {
       scope,
       total: countOf(all.total),
@@ -42779,7 +42779,7 @@ async function contentAudit(ctx, args) {
     };
   }
   if (action === "public") {
-    const res = await search2(and(within, "access:public"), { num: max, sortField: "numViews", sortOrder: "desc" });
+    const res = await search3(and(within, "access:public"), { num: max, sortField: "numViews", sortOrder: "desc" });
     const results = res.results ?? [];
     const items = await mapLimit(results, SERVICES_AT_ONCE, async (it) => {
       const card3 = { ...itemCard(it, ctx.props.portal), views: it.numViews ?? null };
@@ -42805,13 +42805,13 @@ async function contentAudit(ctx, args) {
     };
   }
   if (action === "stale") {
-    const days = Math.max(1, Math.trunc(args.days ?? 365));
-    const cutoff = Date.now() - days * 864e5;
-    const res = await search2(and(within, dateRange("modified", 0, cutoff)), { num: max, sortField: "modified", sortOrder: "asc" });
+    const days2 = Math.max(1, Math.trunc(args.days ?? 365));
+    const cutoff = Date.now() - days2 * 864e5;
+    const res = await search3(and(within, dateRange("modified", 0, cutoff)), { num: max, sortField: "modified", sortOrder: "asc" });
     const results = res.results ?? [];
     return {
       scope,
-      days,
+      days: days2,
       not_modified_since: iso(cutoff),
       stale_items: countOf(res.total),
       listed: results.length,
@@ -42827,7 +42827,7 @@ async function contentAudit(ctx, args) {
 var tool2 = defineTool({
   name: "portal_audit",
   title: "Audit content",
-  description: "A read-only review of content, yours (scope=me, default) or everything you can see in your organization (scope=org): summary (how many items at each sharing level) | public (what everyone can see, most viewed first, and which public layers anyone can edit) | stale (items not modified for days, default 365, oldest first) | credits (the organization's credits and subscription, your credit budget and storage). It changes nothing.",
+  description: "Read-only review of content: summary (items per sharing level), public (what everyone sees, and which public layers anyone can edit), stale (not modified in N days), credits (org credits and storage). Changes nothing.",
   schema: external_exports.object({
     action: external_exports.enum(["summary", "public", "stale", "credits"]).optional().describe("Default summary"),
     scope: external_exports.enum(["me", "org"]).optional().describe("Default me"),
@@ -43248,7 +43248,7 @@ async function change(ctx, args) {
 var tool3 = defineTool({
   name: "portal_change",
   title: "Change a layer field safely",
-  description: "Change one field of a hosted layer (alias, visible, editable, or delete it) with the impact report first: anything that would break another item stops the call unless force=true. The current definition is saved on the service item before the change, the change is recorded, and action=undo puts the field back from that backup. action=preview shows what would change and what would break; action=list shows the recorded changes.",
+  description: "Change one field of a hosted layer (alias, visible, editable, delete) with the impact report first: a reference that would break stops the call unless force=true. The definition is backed up on the service item before the change; action=undo restores it.",
   schema: external_exports.object({
     action: external_exports.enum(["preview", "apply", "undo", "list"]).optional().describe("Default preview"),
     layer_url: external_exports.string().describe("The layer: \u2026/FeatureServer/0 (hosted, with an item)"),
@@ -43269,8 +43269,281 @@ var tool3 = defineTool({
   handle: (ctx, args) => change(ctx, args)
 });
 
-// src/tools/portal_impact/index.ts
+// src/tools/portal_health/handler.ts
+var SEARCH_PAGE = 100;
+var CREDIT_TYPES = /* @__PURE__ */ new Set(["Geocoding Service", "Geoprocessing Service", "GeoAnalysis Service", "Geoprocessing Sample"]);
+async function search(ctx, q, num, start = 1) {
+  const res = await ctx.request(`${base(ctx)}/search`, { q, num, start, f: "json", sortField: "modified", sortOrder: "asc" });
+  if (res?.error) throw new ArcGISError(`The portal refused the search: ${res.error.message ?? JSON.stringify(res.error)}`, "search_failed");
+  return Array.isArray(res?.results) ? res.results : [];
+}
+async function scan(ctx, maxItems) {
+  const items = [];
+  let start = 1;
+  for (; ; ) {
+    const page = await search(ctx, '-type:"Code Attachment"', Math.min(SEARCH_PAGE, maxItems - items.length), start);
+    items.push(...page);
+    if (page.length < SEARCH_PAGE || items.length >= maxItems) break;
+    start += page.length;
+  }
+  return { items: items.slice(0, maxItems), truncated: items.length >= maxItems };
+}
+async function reachable(ctx, url2) {
+  try {
+    const res = await ctx.request(url2.includes("?") ? url2 : `${url2}?f=json`);
+    if (res?.error) return { ok: false, reason: String(res.error.message ?? JSON.stringify(res.error)) };
+    return { ok: true, capabilities: String(res?.capabilities ?? "") };
+  } catch (error62) {
+    return { ok: false, reason: error62 instanceof Error ? error62.message : String(error62) };
+  }
+}
+function scoreOf(findings, denominator) {
+  if (denominator <= 0) return 100;
+  const weight = findings.reduce((sum, f) => sum + (f.severity === "high" ? 3 : f.severity === "medium" ? 2 : 1), 0);
+  return Math.max(0, Math.round(100 - 100 * weight / (denominator * 3)));
+}
+function timeOf(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  const parsed = Date.parse(String(value ?? ""));
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+var days = (ms) => Math.round(ms / 864e5);
+async function health(ctx, args) {
+  const staleDays = Math.max(1, Math.min(args.stale_days ?? 365, 3650));
+  const maxItems = Math.max(1, Math.min(args.max_items ?? 200, 2e3));
+  const maxChecks = Math.max(0, Math.min(args.max_checks ?? 10, 50));
+  const only = args.include?.length ? new Set(args.include) : null;
+  const want = (id) => !only || only.has(id);
+  const { items, truncated } = await scan(ctx, maxItems);
+  const now = Date.now();
+  const areas = [];
+  if (want("public")) {
+    const publicItems = items.filter((i) => i.access === "public");
+    const findings = [];
+    let checks = 0;
+    for (const item2 of publicItems) {
+      if (!/Feature Service|Map Service/i.test(String(item2.type ?? "")) || !item2.url) {
+        findings.push({
+          item_id: item2.id,
+          title: item2.title ?? null,
+          type: item2.type ?? null,
+          owner: item2.owner ?? null,
+          severity: "low",
+          why: "shared with everyone; confirm it is meant to be public"
+        });
+        continue;
+      }
+      if (checks >= maxChecks) {
+        findings.push({
+          item_id: item2.id,
+          title: item2.title ?? null,
+          type: item2.type ?? null,
+          owner: item2.owner ?? null,
+          severity: "medium",
+          why: "public service, and the capability check was capped before reaching it",
+          evidence: { checked: false }
+        });
+        continue;
+      }
+      checks++;
+      const probe = await reachable(ctx, item2.url);
+      const editable = /Create|Update|Delete/i.test(probe.capabilities ?? "");
+      findings.push({
+        item_id: item2.id,
+        title: item2.title ?? null,
+        type: item2.type ?? null,
+        owner: item2.owner ?? null,
+        severity: editable ? "high" : probe.ok ? "low" : "medium",
+        why: editable ? "publicly shared and the service accepts Create/Update/Delete: anyone can edit it" : probe.ok ? "shared with everyone; read-only by its capabilities" : `public, and its service does not answer: ${probe.reason}`,
+        evidence: { capabilities: probe.capabilities ?? null }
+      });
+    }
+    areas.push({
+      id: "public",
+      name: "Public items that should not be",
+      checked: true,
+      findings,
+      score: scoreOf(findings, Math.max(publicItems.length, 1))
+    });
+  }
+  if (want("stale")) {
+    const findings = [];
+    for (const item2 of items) {
+      const last = timeOf(item2.lastViewed) || timeOf(item2.modified);
+      if (!last) continue;
+      const idle = days(now - last);
+      if (idle < staleDays) continue;
+      findings.push({
+        item_id: item2.id,
+        title: item2.title ?? null,
+        type: item2.type ?? null,
+        owner: item2.owner ?? null,
+        severity: idle > staleDays * 2 ? "medium" : "low",
+        why: `not opened in ${idle} days (${item2.lastViewed ? "lastViewed" : "modified"})`,
+        evidence: { idle_days: idle, last_viewed: item2.lastViewed ?? null, modified: item2.modified ?? null }
+      });
+    }
+    areas.push({
+      id: "stale",
+      name: `Items nobody opened in ${staleDays} days`,
+      checked: true,
+      findings,
+      score: scoreOf(findings, Math.max(items.length, 1))
+    });
+  }
+  if (want("broken")) {
+    const withUrl = items.filter((i) => i.url && /Feature Service|Map Service|Geocoding Service|Geoprocessing Service/i.test(String(i.type ?? "")));
+    const findings = [];
+    for (const item2 of withUrl.slice(0, maxChecks)) {
+      const probe = await reachable(ctx, item2.url);
+      if (!probe.ok) {
+        findings.push({
+          item_id: item2.id,
+          title: item2.title ?? null,
+          type: item2.type ?? null,
+          owner: item2.owner ?? null,
+          severity: "high",
+          why: `its data source does not answer: ${probe.reason}`,
+          evidence: { url: item2.url }
+        });
+      }
+    }
+    areas.push({
+      id: "broken",
+      name: "Items whose data source is gone",
+      checked: true,
+      findings,
+      score: scoreOf(findings, Math.max(Math.min(withUrl.length, maxChecks), 1)),
+      ...withUrl.length > maxChecks ? { note: `checked the first ${maxChecks} of ${withUrl.length} service items` } : {}
+    });
+  }
+  if (want("credits")) {
+    const spenders = items.filter((i) => CREDIT_TYPES.has(String(i.type ?? "")) || (i.typeKeywords ?? []).some((k) => /geoprocessing|geocoding|geoan(alysis|alytics)/i.test(k)));
+    const largest = [...items].filter((i) => Number(i.size) > 0).sort((a, b) => Number(b.size) - Number(a.size)).slice(0, 5);
+    const findings = [
+      ...spenders.map((item2) => ({
+        item_id: item2.id,
+        title: item2.title ?? null,
+        type: item2.type ?? null,
+        owner: item2.owner ?? null,
+        severity: "medium",
+        why: "a service that spends credits when it is called"
+      })),
+      ...largest.map((item2) => ({
+        item_id: item2.id,
+        title: item2.title ?? null,
+        type: item2.type ?? null,
+        owner: item2.owner ?? null,
+        severity: "low",
+        why: `among the largest items: ${Math.round(Number(item2.size) / 1024)} KB of storage`,
+        evidence: { size_bytes: Number(item2.size) }
+      }))
+    ];
+    areas.push({
+      id: "credits",
+      name: "Items that spend credits or storage",
+      checked: true,
+      findings,
+      score: scoreOf(findings, Math.max(spenders.length + 5, 1))
+    });
+  }
+  if (want("duplicates")) {
+    const groups2 = /* @__PURE__ */ new Map();
+    for (const item2 of items) {
+      const key = `${String(item2.title ?? "").trim().toLowerCase()}|${String(item2.type ?? "")}`;
+      if (!key.startsWith("|")) groups2.set(key, [...groups2.get(key) ?? [], item2]);
+    }
+    const findings = [];
+    for (const [, group] of groups2) {
+      if (group.length < 2) continue;
+      for (const item2 of group) {
+        findings.push({
+          item_id: item2.id,
+          title: item2.title ?? null,
+          type: item2.type ?? null,
+          owner: item2.owner ?? null,
+          severity: "low",
+          why: `${group.length} items share this title and type`,
+          evidence: { group: group.map((g) => g.id) }
+        });
+      }
+    }
+    areas.push({
+      id: "duplicates",
+      name: "Duplicate titles",
+      checked: true,
+      findings,
+      score: scoreOf(findings, Math.max(items.length, 1))
+    });
+  }
+  if (want("owner_left")) {
+    const members3 = await ctx.request(`${base(ctx)}/portals/self/users`, { f: "json", num: 1e3 }).catch((e) => e);
+    if (members3 instanceof Error || members3?.error) {
+      areas.push({
+        id: "owner_left",
+        name: "Items whose owner left the org",
+        checked: false,
+        findings: [],
+        score: null,
+        note: "not checked: the member list needs an administrator account"
+      });
+    } else {
+      const usernames = new Set((members3?.users ?? []).map((u) => String(u.username).toLowerCase()));
+      const findings = items.filter((i) => i.owner && !usernames.has(String(i.owner).toLowerCase())).map((item2) => ({
+        item_id: item2.id,
+        title: item2.title ?? null,
+        type: item2.type ?? null,
+        owner: item2.owner ?? null,
+        severity: "medium",
+        why: "its owner is not a member of this organization any more"
+      }));
+      areas.push({
+        id: "owner_left",
+        name: "Items whose owner left the org",
+        checked: true,
+        findings,
+        score: scoreOf(findings, Math.max(items.length, 1))
+      });
+    }
+  }
+  const scored = areas.filter((a) => a.checked && a.score !== null);
+  const overall = scored.length ? Math.round(scored.reduce((s, a) => s + (a.score ?? 0), 0) / scored.length) : null;
+  const worst = [...areas].filter((a) => a.checked).sort((a, b) => (a.score ?? 100) - (b.score ?? 100))[0];
+  const high = areas.flatMap((a) => a.findings).filter((f) => f.severity === "high");
+  const summary2 = [
+    `Portal health ${overall ?? "unknown"}/100 across ${scannedCount(items)} item(s)${truncated ? ` (capped at ${maxItems})` : ""}.`,
+    high.length ? `${high.length} high-severity finding(s): ${high.slice(0, 3).map((f) => f.title ?? f.item_id).join(", ")}.` : "No high-severity findings in the areas that were checked.",
+    worst ? `Weakest area: ${worst.name} (${worst.score}/100, ${worst.findings.length} finding(s)).` : "",
+    areas.filter((a) => !a.checked).map((a) => `${a.name}: ${a.note}`).join(" ")
+  ].filter(Boolean).join(" ");
+  return {
+    generated_at: (/* @__PURE__ */ new Date()).toISOString(),
+    portal: ctx.props.portal,
+    scanned: items.length,
+    overall_score: overall,
+    areas,
+    summary: summary2
+  };
+}
+var scannedCount = (items) => items.length;
+
+// src/tools/portal_health/index.ts
 var tool4 = defineTool({
+  name: "portal_health",
+  title: "Portal health report",
+  description: "A report a manager can hand upward: public items that should not be (including publicly editable layers, checked against the service's own capabilities), items nobody opened in N days, broken items whose data source is gone, items that spend credits or storage, duplicates, and items whose owner left the org. Each area is scored, and the report carries a written summary. Read-only.",
+  schema: external_exports.object({
+    stale_days: external_exports.number().int().min(1).max(3650).optional().describe("Days without a view to count as stale; default 365"),
+    max_items: external_exports.number().int().min(1).max(2e3).optional().describe("Items to scan; default 200"),
+    max_checks: external_exports.number().int().min(0).max(50).optional().describe("Per-item URL checks per area; default 10"),
+    include: external_exports.array(external_exports.enum(["public", "stale", "broken", "credits", "duplicates", "owner_left"])).optional().describe("Only these areas; default all")
+  }),
+  annotations: READ_ONLY,
+  handle: (ctx, args) => health(ctx, args)
+});
+
+// src/tools/portal_impact/index.ts
+var tool5 = defineTool({
   name: "portal_impact",
   title: "What breaks if this changes",
   description: "Before you change or delete something: everything that references this item, layer or field, with the JSON path or dependency record that proves each link and a severity (will_break / will_degrade / informational), plus a summary a person can read. Give item_id, or layer_url (\u2026/FeatureServer/0) with an optional field name.",
@@ -43413,7 +43686,7 @@ function batchTool(tools) {
   return defineTool({
     name: "portal_batch",
     title: "Run several tools at once",
-    description: `Run up to ${MAX_CALLS} portal_* calls in ONE request, in order: calls=[{"tool":"portal_publish","args":{...}},{"tool":"portal_layer_schema","args":{"target":"{{call0.data.published_item.id}}",...}}]. {{callN.path}} / {{prev.path}} reuse earlier results (path from the envelope: data.items.0.id). Each call is validated and confirmed as if called alone; a call answering confirm_required stops the batch with its preview (stop_on_error, default true). parallel=true runs independent calls at once (no placeholders).`,
+    description: "Run several portal_* calls in one request, in order, with {{callN.path}} placeholders for earlier results. Use it when a workflow needs dependent calls; each call is gated as if called alone.",
     schema: external_exports.object({
       calls: external_exports.array(external_exports.object({
         tool: external_exports.string().describe("A portal_* tool name"),
@@ -43463,7 +43736,7 @@ async function folders(ctx, args) {
 }
 
 // src/tools/portal_folders/index.ts
-var tool5 = defineTool({
+var tool6 = defineTool({
   name: "portal_folders",
   title: "Folders",
   description: "Your folders: list | create (no-op if it exists) | delete (confirm; items inside are deleted too).",
@@ -43543,7 +43816,7 @@ async function geocode(ctx, args) {
 
 // src/tools/portal_geocode/index.ts
 var lonLat3 = external_exports.array(external_exports.number()).length(2);
-var tool6 = defineTool({
+var tool7 = defineTool({
   name: "portal_geocode",
   title: "Find places",
   description: "Your org's geocoder: find (address -> places with [lon, lat] and a match score; country = ISO code, near = [lon, lat] to prefer places close to it) | reverse (location [lon, lat] -> its address). For looking up only: free, nothing saved. To geocode a whole table into a layer use portal_publish with address_fields (spends credits).",
@@ -43748,7 +44021,7 @@ async function geoprocessing(ctx, args, auth) {
 }
 
 // src/tools/portal_gp/index.ts
-var tool7 = defineTool({
+var tool8 = defineTool({
   name: "portal_geoprocessing",
   title: "ArcGIS Server: geoprocessing",
   description: "Geoprocessing: services | describe | task | submit (confirms first, answers with the job id) | status | result. Same server, mode and host rules as portal_server. See the Geoprocessing page.",
@@ -44424,10 +44697,10 @@ async function geometry(ctx, args) {
 
 // src/tools/portal_geometry/index.ts
 var keys = (o) => Object.keys(o);
-var tool8 = defineTool({
+var tool9 = defineTool({
   name: "portal_geometry",
   title: "Geometry: project, buffer, measure",
-  description: "Geometry work that needs no layer, on your organization's geometry service (no credits): project (geometries from in_sr to out_sr) | buffer (distance + units around each geometry, geodesic; union merges them; the polygons work as geometry in portal_layer_query) | measure (polygons or boxes: area + perimeter; lines: length; geodesic) | distance (between exactly two geometries). A geometry is a [lon, lat] point, a [xmin, ymin, xmax, ymax] box or Esri geometry JSON (rings, paths, points); longitude/latitude unless in_sr says otherwise.",
+  description: "Geometry work on the org's geometry service, no credits: project, buffer (geodesic, union), measure (area, perimeter, length), distance. A geometry is a [lon, lat] point, a box, or Esri JSON.",
   schema: external_exports.object({
     action: external_exports.enum(["project", "buffer", "measure", "distance"]),
     geometries: external_exports.array(external_exports.union([external_exports.array(external_exports.number()).min(2).max(4), external_exports.record(external_exports.string(), external_exports.unknown())])).min(1).max(MAX_GEOMETRIES).describe("One type per call: [x, y] points, [xmin, ymin, xmax, ymax] boxes, or Esri geometry JSON"),
@@ -44585,7 +44858,7 @@ async function members2(ctx, action, id, title, args) {
 }
 
 // src/tools/portal_groups/index.ts
-var tool9 = defineTool({
+var tool10 = defineTool({
   name: "portal_groups",
   title: "Groups",
   description: "Groups (group = id or exact title): search | get (members and items) | create (title, access private|org|public - public needs confirm) | update | delete (confirm; items stay) | add_users (users = usernames in your org, as_managers) | invite_users (they accept it) | remove_users (confirm).",
@@ -45219,10 +45492,10 @@ async function suggestMetadata(ctx, args) {
 }
 
 // src/tools/portal_item/index.ts
-var tool10 = defineTool({
+var tool11 = defineTool({
   name: "portal_item",
   title: "Item: read and manage",
-  description: "One item by id: get (card, sharing level, tags, is_hosted/is_view, every layer/table of a service) | data (its JSON) | update (properties: title, snippet, description, tags...; and/or data JSON) | move (folder name/id; omit for root) | protect | unprotect | delete (confirm; refuses protected items; delete views before their source layer) | dependencies (what it uses / what uses it) | export (a feature layer to csv|geojson|shapefile|fgdb|excel|geopackage|kml as a new item, with a download link; wait=false returns at once with a job) | job_status (job_id + job_type publish|export: where a publish or export job stands; item_id = the published service or exported file) | suggest_metadata (summary, description and tags inferred from its layers, fields and geometry; apply=true writes them).",
+  description: "One item by id: read it (get, data, dependencies, job_status, suggest_metadata) or change it (update, move, protect, unprotect, delete, export). Use portal_search first when you only have a title.",
   schema: external_exports.object({
     item_id: external_exports.string().describe("32-character item id"),
     action: external_exports.enum([
@@ -45269,10 +45542,10 @@ var tool10 = defineTool({
 });
 
 // src/tools/portal_item_clone/index.ts
-var tool11 = defineTool({
+var tool12 = defineTool({
   name: "portal_item_clone",
   title: "Item: clone as a template",
-  description: "Copy an item into a new one: its JSON data, typeKeywords (so an Experience Builder app or a Dashboard opens in the right editor) and its text/JSON file resources (config/config.json for ExB), up to max_resources. Binary resources are skipped and reported. Use it to start a dashboard or an app from a template you built by hand, then point its layers at other data.",
+  description: "Copy an item into a new one: its data JSON, typeKeywords and its text/JSON resources (config/config.json for ExB), up to max_resources. Use it to start from a template, then repoint its layers.",
   schema: external_exports.object({
     item_id: external_exports.string().describe("32-character id of the item to copy"),
     title: external_exports.string().optional().describe("Title of the copy; default '<original> (copy)'"),
@@ -45346,10 +45619,10 @@ var TYPE_KEYWORDS = {
   "Web Experience": "ExB Experience",
   "Feature Collection": "Feature Collection"
 };
-var tool12 = defineTool({
+var tool13 = defineTool({
   name: "portal_item_create",
   title: "Item: create",
-  description: "Create an item of any type from JSON, with optional file resources written in the same call: type (e.g. 'Dashboard', 'Web Map', 'Web Mapping Application' for Experience Builder, 'Feature Collection'), title, text (the item's JSON), tags, snippet, description, type_keywords, folder, access, and resources [{name: 'config/config.json', text: <object or string>}]. Resources are uploaded as files (multipart addResources), which is what keeps an Experience Builder config intact. If a resource fails, the new item is deleted again.",
+  description: "Create an item of any type from JSON, with its file resources in the same call. Use it for a Dashboard or Experience Builder item, which have no dedicated tool.",
   schema: external_exports.object({
     type: external_exports.string().describe("ArcGIS item type, e.g. 'Dashboard', 'Web Map', 'Web Mapping Application'"),
     title: external_exports.string().describe("Item title"),
@@ -45402,10 +45675,10 @@ var tool12 = defineTool({
 });
 
 // src/tools/portal_item_data_update/index.ts
-var tool13 = defineTool({
+var tool14 = defineTool({
   name: "portal_item_data_update",
   title: "Item: write its JSON",
-  description: "Replace an item's data document (the JSON a Dashboard, Web Map, Experience Builder app, Web Scene or Feature Collection is made of). ArcGIS has no separate updateData operation: the JSON goes through the update operation's `text` parameter. The whole document is replaced, so read it first (portal_item action=data), change what you need and send it back. For an Experience Builder app the config in resources config/config.json is separate: write that with portal_item_resources.",
+  description: "Replace an item's data JSON. Use it to edit a web map or app document; the current data is backed up first.",
   schema: external_exports.object({
     item_id: external_exports.string().describe("32-character item id"),
     data: external_exports.union([external_exports.string(), external_exports.record(external_exports.string(), external_exports.unknown()), external_exports.array(external_exports.unknown())]).describe("The complete item data: object, array or JSON string"),
@@ -45442,10 +45715,10 @@ var tool13 = defineTool({
 function read2(ctx, url2, params = {}) {
   return (ctx.get ?? ctx.request)(url2, params);
 }
-var tool14 = defineTool({
+var tool15 = defineTool({
   name: "portal_item_resources",
   title: "Item: file resources",
-  description: "The files an item carries: list (names, sizes, dates) | get (one resource, parsed as JSON when it is JSON) | add (write or replace a resource: 'config/config.json' for an Experience Builder app, an app config, a template, an image path under /resources) | delete (one resource). Writes are uploaded as files (multipart addResources), because ArcGIS sanitizes a resource sent as plain text like HTML and can break the JSON, which left Experience Builder apps the builder could not open.",
+  description: "An item's file resources: list, get, add, delete. Use it for config files and small documents attached to an item.",
   schema: external_exports.object({
     item_id: external_exports.string().describe("32-character item id"),
     action: external_exports.enum(["list", "get", "add", "delete"]).describe("list | get | add | delete"),
@@ -45663,7 +45936,7 @@ function fillTemplate(expression, values = {}) {
 
 // src/tools/portal_arcade/check.ts
 var KEYWORDS = /* @__PURE__ */ new Set(["if", "else", "for", "while", "function", "return", "var", "in", "break", "continue", "import", "export"]);
-function scan(expr) {
+function scan2(expr) {
   let code = "";
   const strings = [];
   let i = 0;
@@ -45724,7 +45997,7 @@ function checkArcade(expression, context, fields) {
   const warnings = [];
   const expr = String(expression ?? "");
   if (!expr.trim()) return { valid: false, errors: ["The expression is empty."], warnings, fields_used: [], variables: [] };
-  const { code, error: error62 } = scan(expr);
+  const { code, error: error62 } = scan2(expr);
   if (error62) errors.push(error62);
   const unbalanced = error62 ? null : brackets(code);
   if (unbalanced) errors.push(unbalanced);
@@ -46570,7 +46843,7 @@ var base2 = {
 var readTool = defineTool({
   name: "portal_layer_read",
   title: "Layer: read",
-  description: "Read a feature layer or table, and change nothing: describe | query | count | stats | distinct | extent | attachments | related. target is the layer; a numeric layer is a layer id first, and a position only when no id matches, which the result says. Answers are capped by size (max_chars) and rows (limit); a truncated answer says so and next_offset continues it.",
+  description: "Change a hosted layer: add or delete fields, capabilities, renderer, labels, Arcade. For reads use portal_layer_read. Destructive: it can delete data.",
   schema: external_exports.object({
     action: external_exports.enum(READ_ACTIONS).optional().describe("Default query"),
     ...base2,
@@ -46909,7 +47182,7 @@ async function webmap(ctx, args) {
 }
 
 // src/tools/portal_map/index.ts
-var tool15 = defineTool({
+var tool16 = defineTool({
   name: "portal_map",
   title: "Web maps",
   description: "Web maps: create (title + layers = item ids/layer URLs; basemap omitted = your org's default, or a gallery title/alias e.g. topo-vector, satellite, gray-vector; auto popups; renderer spec as in portal_layer_schema; definition_expression filter) | describe | add_layers | remove_layers | popup (layer, popup_fields, popup_title) | renderer | filter | basemap.",
@@ -46952,7 +47225,7 @@ async function profileOf(ctx) {
 }
 
 // src/tools/portal_profile/index.ts
-var tool16 = defineTool({
+var tool17 = defineTool({
   name: "portal_profile",
   title: "Portal profile",
   description: "What this portal is, read from the portal itself: the Enterprise release (rest/info), the Dashboards build and the chart schema its charts accept, the Experience Builder version, and which of those were read and which were estimated (with the reason). Read-only: nothing is created or changed.",
@@ -47196,10 +47469,10 @@ async function setCapabilities(ctx, args) {
 }
 
 // src/tools/portal_publish/index.ts
-var tool17 = defineTool({
+var tool18 = defineTool({
   name: "portal_publish",
   title: "Publish a hosted feature layer",
-  description: "Publish data as a hosted feature layer. action=from_file: csv_text (latitude_field+longitude_field, or address_fields = geocoding credits, confirm) | geojson_text | item_id. action=from_url: a public https CSV/GeoJSON. action=overwrite: republish over the service named service_name. action=set_capabilities: change read/write rights (capabilities) of layer_url. Create from ONE source: csv_text (with latitude_field+longitude_field, or address_fields = geocoding credits, confirm), geojson_text, url (a public https CSV/GeoJSON), or item_id (an uploaded CSV / GeoJSON / Shapefile / File Geodatabase item). Up to 5 MB of text. Returns the published item and its layer URLs; wait=false returns at once with a job to check (portal_item action=job_status).",
+  description: "Publish a CSV, GeoJSON, file or URL as a hosted layer, overwrite an existing one, or set its capabilities. Use portal_layer_edit to change features afterwards.",
   schema: external_exports.object({
     action: external_exports.enum(["from_file", "from_url", "overwrite", "set_capabilities"]).optional().describe("Default from_file; from_url publishes a public https CSV/GeoJSON; overwrite replaces the service of service_name; set_capabilities changes read/write rights on layer_url"),
     title: external_exports.string().optional().describe("Required for from_file/from_url/overwrite"),
@@ -47361,10 +47634,10 @@ function fileOf(f) {
 }
 
 // src/tools/portal_rest/index.ts
-var tool18 = defineTool({
+var tool19 = defineTool({
   name: "portal_rest",
   title: "Raw ArcGIS REST",
-  description: 'Raw REST with your sign-in, for anything the other tools do not cover: path relative to <portal>/sharing/rest/ (e.g. "portals/self", "content/users/<me>") or an absolute URL on your portal / its services. GET is free and cannot change anything (a file that is not JSON comes back as text); POST needs confirm unless read-only (query, search, generateRenderer...). file sends a multipart file with a POST, e.g. an item resource (updateResources with params {resourcesPrefix, fileName}) or a picture as an Image item (content/users/<me>/addItem with params {title, type: "Image"}): ArcGIS sanitizes a resource sent as text, a file it keeps. Text goes in content, a picture or any binary file in base64.',
+  description: "Raw ArcGIS REST call with the user's token, for anything the other tools do not cover. GET reads; a POST to an operation that is not a read needs confirm. Prefer a specific tool when one exists.",
   schema: external_exports.object({
     path: external_exports.string(),
     method: external_exports.enum(["GET", "POST"]).optional().describe("Default GET"),
@@ -47384,10 +47657,10 @@ var tool18 = defineTool({
 });
 
 // src/tools/portal_roles/index.ts
-var tool19 = defineTool({
+var tool20 = defineTool({
   name: "portal_roles",
   title: "Roles and privileges",
-  description: "Custom roles and the privileges they carry: list | get (one role with its privileges) | privileges (the catalogue of privilege names to choose from) | create (name, description, privileges[]) | update (privileges[] replaces the set, name/description optional) | delete. Privilege names are the ArcGIS ones, e.g. 'portal:user:createItem', 'portal:user:shareToGroup', 'features:user:edit'. Changing roles needs an administrator; a custom role is how you give a builder exactly the share and publish rights they need.",
+  description: "Custom roles: list, get, the privilege catalogue, create, update, delete. Use it to give a builder exactly the publish and share rights they need.",
   schema: external_exports.object({
     action: external_exports.enum(["list", "get", "privileges", "create", "update", "delete"]).optional().describe("Default list"),
     role_id: external_exports.string().optional().describe("For get/update/delete"),
@@ -47499,10 +47772,10 @@ var userCard = (u) => ({
   level: u?.level ?? null,
   groups: Array.isArray(u?.groups) ? u.groups.length : void 0
 });
-var tool20 = defineTool({
+var tool21 = defineTool({
   name: "portal_users",
   title: "Users: list, search, inspect, set role",
-  description: "The organization's members: list (paged) | search (text, e.g. a name or an email) | get (one user: role, user type, level, groups) | update (role by name or id, full name, email, description, and disable=true/false) | roles (the roles a user can be given). Setting a role needs the administrator role or the organization:admin:updateUsers privilege; it is a write and is reported with the before/after role.",
+  description: "Org members: list, search, get, update (role, name, email, description, disabled), roles. The update is a write, needs an administrator, and is reported before/after.",
   schema: external_exports.object({
     action: external_exports.enum(["list", "search", "get", "update", "roles"]).optional().describe("Default list"),
     query: external_exports.string().optional().describe('For search: text or ArcGIS query, e.g. name:"Sara" or email:*@corp.com'),
@@ -47592,7 +47865,7 @@ function buildSearchQuery(args, props) {
   const q = parts.map((p) => /\sOR\s/.test(p) ? `(${p})` : p).join(" AND ") || "*";
   return { q, filter: args.item_type ? `type:"${args.item_type}"` : void 0 };
 }
-async function search(ctx, args) {
+async function search2(ctx, args) {
   const { q, filter } = buildSearchQuery(args, ctx.props);
   const num = Math.max(1, Math.min(Math.trunc(args.max_items ?? 20), 100));
   const res = await ctx.request(`${base(ctx)}/search`, {
@@ -47614,7 +47887,7 @@ async function search(ctx, args) {
 }
 
 // src/tools/portal_search/index.ts
-var tool21 = defineTool({
+var tool22 = defineTool({
   name: "portal_search",
   title: "Search items",
   description: 'Search portal items (newest first): query syntax title:"Parcels" AND tags:roads; item_type exact ("Feature Service", "Web Map", "CSV", "Dashboard", ...); owner ("me" ok). Org-only on ArcGIS Online unless outside_org. Page with start/next_start. Titles are not unique - continue with item ids.',
@@ -47630,7 +47903,7 @@ var tool21 = defineTool({
     outside_org: external_exports.boolean().optional().describe("Include public items from other orgs")
   }),
   annotations: READ_ONLY,
-  handle: (ctx, args) => search(ctx, args)
+  handle: (ctx, args) => search2(ctx, args)
 });
 
 // src/tools/portal_server/handler.ts
@@ -47709,7 +47982,7 @@ async function serverAdmin(ctx, args, auth) {
 }
 
 // src/tools/portal_server/index.ts
-var tool22 = defineTool({
+var tool23 = defineTool({
   name: "portal_server",
   title: "ArcGIS Server: services and administration",
   description: "An ArcGIS Server's services: services | describe | status | start | stop | delete. The three changes confirm with a before/after preview and are audited. mode=portal (default) uses your portal sign-in for a federated server; mode=standalone uses server_token. See the Server administration page.",
@@ -47809,7 +48082,7 @@ async function share(ctx, args) {
 }
 
 // src/tools/portal_share/index.ts
-var tool23 = defineTool({
+var tool24 = defineTool({
   name: "portal_share",
   title: "Share items",
   description: "Share items: level private | org | everyone (everyone = public, needs confirm), add_groups / remove_groups (ids or exact titles; ambiguous titles are refused). Returns before/after per item.",
@@ -47936,10 +48209,10 @@ async function solutions(ctx, args) {
 }
 
 // src/tools/portal_solutions/index.ts
-var tool24 = defineTool({
+var tool25 = defineTool({
   name: "portal_solutions",
   title: "ArcGIS Solutions",
-  description: "ArcGIS Solutions, read only: search (Esri's catalogue of ready-made solutions, by text; most viewed first) | describe (item_id of a solution: every item it would create, by type, with how to deploy it; or of a deployment: the real items it is made of) | deployed (the solutions deployed in your organization). Deploying itself is done in the ArcGIS Solutions app.",
+  description: "ArcGIS Solutions, read only: search (Esri's catalogue), describe (the items a solution would create, or the items a deployment is made of), deployed (what is deployed in the org). Deploying happens in the Solutions app.",
   schema: external_exports.object({
     action: external_exports.enum(["search", "describe", "deployed"]).optional().describe("Default search"),
     query: external_exports.string().optional().describe('search / deployed: text, e.g. "pothole reporting"'),
@@ -48598,10 +48871,10 @@ async function survey123(ctx, args) {
 }
 
 // src/tools/portal_survey123/index.ts
-var tool25 = defineTool({
+var tool26 = defineTool({
   name: "portal_survey123",
   title: "Survey123",
-  description: "Survey123 surveys, in the browser or with Survey123 Connect. create (default): a draft that opens in the Survey123 web designer (Publish there adds the layer) | publish: a published survey ready to fill in, made from an XLSForm the way Survey123 Connect publishes (form + layer + form view) | xlsform: an XLSForm Excel file for Survey123 Connect, checked by Survey123's converter and saved in your content to download (never press ArcGIS's Publish on it: that makes a table) | info (survey_id): status, questions, layer and records, and the links: open in browser, open in the Survey123 app, manage in the Survey123 website, edit in the web designer, edit in Survey123 Connect. Questions for create/publish/xlsform: questions = [{type: text|textarea|number|integer|date|datetime|single|dropdown|multi|email|image|note|geopoint, label, choices, required, hint}], or target = a layer whose fields become the questions, or a default set. publish / xlsform also take (an XLSForm makes them): types time|barcode|signature|file|audio|geotrace (line layer)|geoshape (polygon layer)|rank|calculate|hidden; name (for ${name} in expressions), group (consecutive questions with one group are a group; pages=true puts each group on its own page), relevant, constraint + constraint_message, calculation, default, appearance, read_only, required_message, choice_filter (with choices [{value, label, filter}]).",
+  description: "Build a Survey123 survey: create, publish, or convert an XLSForm, and read a survey's info. Use it when the user wants a survey or form rather than a plain feature layer.",
   schema: external_exports.object({
     action: external_exports.enum(["create", "publish", "xlsform", "info"]).optional().describe("Default create"),
     title: external_exports.string().optional(),
@@ -48669,7 +48942,7 @@ async function whoami(ctx) {
 }
 
 // src/tools/portal_whoami/index.ts
-var tool26 = defineTool({
+var tool27 = defineTool({
   name: "portal_whoami",
   title: "Who am I",
   description: "The signed-in ArcGIS user: username, role, user type, org, platform (ArcGIS Online / Enterprise) and what the account can do.",
@@ -48680,34 +48953,35 @@ var tool26 = defineTool({
 
 // src/tools/index.ts
 var BATCHABLE = [
-  tool26,
-  tool21,
-  tool6,
-  tool8,
+  tool27,
+  tool22,
+  tool7,
+  tool9,
   tool2,
-  tool10,
-  tool4,
-  tool3,
-  tool12,
-  tool13,
-  tool14,
   tool11,
   tool5,
-  tool23,
+  tool3,
+  tool4,
+  tool13,
+  tool14,
+  tool15,
+  tool12,
+  tool6,
+  tool24,
+  tool18,
   tool17,
-  tool16,
   readTool,
   writeTool,
-  tool15,
+  tool16,
   tool,
-  tool24,
   tool25,
-  tool9,
-  tool18,
-  tool20,
+  tool26,
+  tool10,
   tool19,
-  tool22,
-  tool7
+  tool21,
+  tool20,
+  tool23,
+  tool8
 ];
 var TOOLS = [...BATCHABLE, batchTool(new Map(BATCHABLE.map((t) => [t.name, t])))];
 function progressTo(extra) {

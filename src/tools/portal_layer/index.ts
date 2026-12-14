@@ -16,10 +16,7 @@ const base = {
 export const readTool = defineTool({
 	name: "portal_layer_read",
 	title: "Layer: read",
-	description: "Read a feature layer or table, and change nothing: describe | query | count | stats | distinct | extent | "
-		+ "attachments | related. target is the layer; a numeric layer is a layer id first, and a position only when no id "
-		+ "matches, which the result says. Answers are capped by size (max_chars) and rows (limit); a truncated answer says "
-		+ "so and next_offset continues it.",
+		description: "Change a hosted layer: add or delete fields, capabilities, renderer, labels, Arcade. For reads use portal_layer_read. Destructive: it can delete data.",
 	schema: z.object({
 		action: z.enum(READ_ACTIONS as [string, ...string[]]).optional().describe("Default query"),
 		...base,

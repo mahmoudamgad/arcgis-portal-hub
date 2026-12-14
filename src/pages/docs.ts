@@ -44,6 +44,21 @@ export const TOOL_DOCS: ToolDoc[] = [
 		notes: ["Read-only: it changes nothing and asks for no confirmation."],
 	},
 	{
+		name: "portal_health", category: "safe",
+		summary: "The report a manager hands upward: public items that should not be (and which of them the public can "
+			+ "edit, decided by the service's own capabilities), items nobody opened in N days, broken items whose data "
+			+ "source is gone, items that spend credits or storage, duplicate titles, and items whose owner left the org. "
+			+ "Each area is scored and the report carries a written summary. Read-only.",
+		inputs: [
+			{ name: "stale_days", does: "Days without a view to count as stale; default 365" },
+			{ name: "max_items", does: "Items to scan; default 200" },
+			{ name: "max_checks", does: "Per-item URL checks per area; default 10" },
+			{ name: "include", does: "Only these areas; default all" },
+		],
+		examples: ["Give me a health report on the portal", "What is public that should not be?"],
+		notes: ["An area it could not check says so and is not scored, rather than scoring 100."],
+	},
+	{
 		name: "portal_change", category: "safe",
 		summary: "Change one field of a hosted layer with the impact report in front of it: alias, visible, editable, or "
 			+ "delete. Anything that would break another item stops the call unless force=true. The current definition is "

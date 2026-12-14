@@ -14,11 +14,7 @@ const TYPE_KEYWORDS: Record<string, string> = {
 export const tool = defineTool({
 	name: "portal_item_create",
 	title: "Item: create",
-	description: "Create an item of any type from JSON, with optional file resources written in the same call: "
-		+ "type (e.g. 'Dashboard', 'Web Map', 'Web Mapping Application' for Experience Builder, 'Feature Collection'), "
-		+ "title, text (the item's JSON), tags, snippet, description, type_keywords, folder, access, and resources "
-		+ "[{name: 'config/config.json', text: <object or string>}]. Resources are uploaded as files (multipart addResources), "
-		+ "which is what keeps an Experience Builder config intact. If a resource fails, the new item is deleted again.",
+		description: "Create an item of any type from JSON, with its file resources in the same call. Use it for a Dashboard or Experience Builder item, which have no dedicated tool.",
 	schema: z.object({
 		type: z.string().describe("ArcGIS item type, e.g. 'Dashboard', 'Web Map', 'Web Mapping Application'"),
 		title: z.string().describe("Item title"),

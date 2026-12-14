@@ -6,19 +6,7 @@ import { survey123 } from "./handler";
 export const tool = defineTool({
 	name: "portal_survey123",
 	title: "Survey123",
-	description: "Survey123 surveys, in the browser or with Survey123 Connect. "
-		+ "create (default): a draft that opens in the Survey123 web designer (Publish there adds the layer) | "
-		+ "publish: a published survey ready to fill in, made from an XLSForm the way Survey123 Connect publishes (form + layer + form view) | "
-		+ "xlsform: an XLSForm Excel file for Survey123 Connect, checked by Survey123's converter and saved in your content to download "
-		+ "(never press ArcGIS's Publish on it: that makes a table) | "
-		+ "info (survey_id): status, questions, layer and records, and the links: open in browser, open in the Survey123 app, "
-		+ "manage in the Survey123 website, edit in the web designer, edit in Survey123 Connect. "
-		+ "Questions for create/publish/xlsform: questions = [{type: text|textarea|number|integer|date|datetime|single|dropdown|multi|email|image|note|geopoint, "
-		+ "label, choices, required, hint}], or target = a layer whose fields become the questions, or a default set. "
-		+ "publish / xlsform also take (an XLSForm makes them): types time|barcode|signature|file|audio|geotrace (line layer)|geoshape "
-		+ "(polygon layer)|rank|calculate|hidden; name (for ${name} in expressions), group (consecutive questions with one group are a "
-		+ "group; pages=true puts each group on its own page), relevant, constraint + constraint_message, calculation, default, "
-		+ "appearance, read_only, required_message, choice_filter (with choices [{value, label, filter}]).",
+		description: "Build a Survey123 survey: create, publish, or convert an XLSForm, and read a survey's info. Use it when the user wants a survey or form rather than a plain feature layer.",
 	schema: z.object({
 		action: z.enum(["create", "publish", "xlsform", "info"]).optional().describe("Default create"),
 		title: z.string().optional(),

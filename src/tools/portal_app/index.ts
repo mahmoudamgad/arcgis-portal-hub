@@ -159,18 +159,7 @@ const APP_SCHEMA = z.object({
 export const tool = defineTool({
 	name: "portal_app",
 	title: "Apps from your content",
-	description: "Build apps from your maps and layers. FIRST call action=templates with the kind: it returns that kind's guide "
-		+ "(every argument, widget and option create takes) and its templates. Then action=create (default) builds the app and "
-		+ "returns its ArcGIS item and link. Kinds: instant (an Instant Apps template on webmap_id) | dashboard (widgets and "
-		+ "selectors on a feature layer and/or a web map; automatic when widgets are omitted; mobile=true adds a phone view to "
-		+ "the same dashboard) | experience (Experience Builder: "
-		+ "built from widgets on webmap_id, or from a template) | storymap (blocks, sections, or just a webmap_id) | survey (a "
-		+ "Survey123 draft from questions or a layer's fields) | fieldmaps (forms for a web map's editable layers) | quickcapture "
-		+ "(a QuickCapture project: buttons that add features to a layer) | hub (an ArcGIS Hub site of sections, cards and pages; "
-		+ "confirm) | exb_developer "
-		+ "(registers Experience Builder Developer Edition; returns the client ID and the steps) | exb_widget (a custom widget "
-		+ "scaffold for Developer Edition, returned as files: nothing is written to ArcGIS; continue locally with the "
-		+ "arcgis-exb-widget-dev skill).",
+			description: "Create an app item (dashboard, Experience Builder, Instant App, StoryMap) from a web map, or list the templates. FIRST call action=templates: it returns the guide for that kind, which you need before you build.",
 	schema: APP_SCHEMA,
 	annotations: WRITES,
 	// options is the free-form bag a caller may put arguments in: it is merged in, and anything unknown comes back in

@@ -7,7 +7,7 @@ const keys = <T extends Record<string, unknown>>(o: T) => Object.keys(o) as [key
 export const tool = defineTool({
 	name: "portal_geometry",
 	title: "Geometry: project, buffer, measure",
-	description: 'Geometry work that needs no layer, on your organization\'s geometry service (no credits): project (geometries from in_sr to out_sr) | buffer (distance + units around each geometry, geodesic; union merges them; the polygons work as geometry in portal_layer_query) | measure (polygons or boxes: area + perimeter; lines: length; geodesic) | distance (between exactly two geometries). A geometry is a [lon, lat] point, a [xmin, ymin, xmax, ymax] box or Esri geometry JSON (rings, paths, points); longitude/latitude unless in_sr says otherwise.',
+		description: "Geometry work on the org's geometry service, no credits: project, buffer (geodesic, union), measure (area, perimeter, length), distance. A geometry is a [lon, lat] point, a box, or Esri JSON.",
 	schema: z.object({
 		action: z.enum(["project", "buffer", "measure", "distance"]),
 		geometries: z.array(z.union([z.array(z.number()).min(2).max(4), z.record(z.string(), z.unknown())])).min(1).max(MAX_GEOMETRIES)

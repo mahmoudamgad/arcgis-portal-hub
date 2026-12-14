@@ -5,7 +5,7 @@ import { EXPORT_FORMATS, exportItem, item, itemWrite, jobStatus, suggestMetadata
 export const tool = defineTool({
 	name: "portal_item",
 	title: "Item: read and manage",
-	description: "One item by id: get (card, sharing level, tags, is_hosted/is_view, every layer/table of a service) | data (its JSON) | update (properties: title, snippet, description, tags...; and/or data JSON) | move (folder name/id; omit for root) | protect | unprotect | delete (confirm; refuses protected items; delete views before their source layer) | dependencies (what it uses / what uses it) | export (a feature layer to csv|geojson|shapefile|fgdb|excel|geopackage|kml as a new item, with a download link; wait=false returns at once with a job) | job_status (job_id + job_type publish|export: where a publish or export job stands; item_id = the published service or exported file) | suggest_metadata (summary, description and tags inferred from its layers, fields and geometry; apply=true writes them).",
+		description: "One item by id: read it (get, data, dependencies, job_status, suggest_metadata) or change it (update, move, protect, unprotect, delete, export). Use portal_search first when you only have a title.",
 	schema: z.object({
 		item_id: z.string().describe("32-character item id"),
 		action: z.enum(["get", "data", "update", "move", "protect", "unprotect", "delete", "dependencies", "export",

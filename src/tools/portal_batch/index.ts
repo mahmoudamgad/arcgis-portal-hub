@@ -7,8 +7,8 @@ export function batchTool(tools: Map<string, ToolSpec>) {
 	return defineTool({
 		name: "portal_batch",
 		title: "Run several tools at once",
-		description: `Run up to ${MAX_CALLS} portal_* calls in ONE request, in order: calls=[{"tool":"portal_publish","args":{...}},{"tool":"portal_layer_schema","args":{"target":"{{call0.data.published_item.id}}",...}}]. {{callN.path}} / {{prev.path}} reuse earlier results (path from the envelope: data.items.0.id). Each call is validated and confirmed as if called alone; a call answering confirm_required stops the batch with its preview (stop_on_error, default true). parallel=true runs independent calls at once (no placeholders).`,
-		schema: z.object({
+			description: "Run several portal_* calls in one request, in order, with {{callN.path}} placeholders for earlier results. Use it when a workflow needs dependent calls; each call is gated as if called alone.",
+	schema: z.object({
 			calls: z.array(z.object({
 				tool: z.string().describe("A portal_* tool name"),
 				args: z.record(z.string(), z.unknown()).optional().describe("That tool's arguments; may contain {{callN.path}}"),
