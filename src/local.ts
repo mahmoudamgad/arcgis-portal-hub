@@ -71,7 +71,7 @@ async function main(): Promise<void> {
 		const server = new McpServer(MCP_SERVER_INFO, { instructions: MCP_INSTRUCTIONS });
 		registerTools(server, props, cfg.extraHosts, cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
 			// every tool call signs in (or renews) first, so a failed start-up is not sticky: see currentToken
-			{ structured: cfg.structured, auth: () => currentToken(manager, props) });
+			{ structured: cfg.structured, auth: () => currentToken(manager, props), policy: cfg.policy });
 		registerPrompts(server);
 		return server;
 	});

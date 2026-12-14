@@ -35023,6 +35023,39 @@ function refuseHost(url2, trusted, portal) {
   );
 }
 
+// src/tools/policy.ts
+var OPEN_POLICY = { readOnly: false, allow: null };
+function policyFromEnv(env2) {
+  const readOnly = ["1", "true", "yes", "on"].includes(String(env2.MCP_READ_ONLY ?? "").trim().toLowerCase());
+  const list = String(env2.MCP_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  return { readOnly, allow: list.length ? list : null };
+}
+function isReadOnly(tool25) {
+  return tool25.annotations.readOnlyHint === true;
+}
+var DUAL_USE = "portal_rest";
+function isExposed(tool25, policy) {
+  if (policy.allow && !policy.allow.includes(tool25.name)) return false;
+  if (!policy.readOnly) return true;
+  return isReadOnly(tool25) || tool25.name === DUAL_USE;
+}
+function exposedTools(tools, policy) {
+  return tools.filter((t) => isExposed(t, policy));
+}
+function visibleAnnotations(tool25, policy) {
+  if (policy.readOnly && tool25.name === DUAL_USE) return { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
+  return tool25.annotations;
+}
+function refuseHidden(tool25, policy) {
+  if (policy.allow && !policy.allow.includes(tool25)) {
+    throw new ArcGISError(`${tool25} is not exposed by this deployment: MCP_TOOLS lists ${policy.allow.join(", ")}. Nothing was sent.`, "tool_not_allowed");
+  }
+  throw new ArcGISError(`${tool25} can change data, and this deployment runs read-only (MCP_READ_ONLY=1). Nothing was sent. Use a read tool, or ask the operator to lift the switch.`, "read_only");
+}
+function assertExposed(tool25, policy) {
+  if (!isExposed(tool25, policy)) refuseHidden(tool25.name, policy);
+}
+
 // src/tools/shared/context.ts
 var DEFAULT_MAX_SUBREQUESTS = 50;
 var Budget = class {
@@ -35154,6 +35187,7 @@ function makeCtx(props, extraHosts = [], maxSubrequests = DEFAULT_MAX_SUBREQUEST
     props,
     extraHosts,
     budget,
+    policy: options.policy ?? OPEN_POLICY,
     wait: options.wait,
     progress: options.progress,
     hosts,
@@ -41984,6 +42018,13 @@ async function batch(ctx, args, tools) {
   if (calls.length > MAX_CALLS) {
     throw new ArcGISError(`At most ${MAX_CALLS} calls per batch (Cloudflare limits the requests one call may make).`, "too_many");
   }
+  const withheld = calls.filter((c) => {
+    const t = tools.get(c.tool);
+    return t && !isExposed(t, ctx.policy);
+  }).map((c) => c.tool);
+  if (withheld.length) {
+    refuseHidden([...new Set(withheld)][0], ctx.policy);
+  }
   const unknown2 = calls.filter((c) => !tools.has(c.tool)).map((c) => c.tool);
   if (unknown2.length) {
     throw new ArcGISError(
@@ -45915,8 +45956,14 @@ async function rest(ctx, args) {
   if (method !== "GET" && method !== "POST") throw new ArcGISError("method must be GET or POST.", "bad_argument");
   if (!args.path) throw new ArcGISError("path is required (e.g. portals/self, or a .../FeatureServer/0 URL).", "bad_argument");
   const url2 = restUrl(ctx.props.portal, args.path);
-  await ctx.ensureAllowed(url2);
   const op = operationOf(url2);
+  if (ctx.policy?.readOnly) {
+    const writes = method === "GET" ? isAdminPath(url2) && !READ_ONLY_GET.has(op) : !READ_ONLY_POST.has(op);
+    if (writes) {
+      throw new ArcGISError(`portal_rest ${method} to ${op} is refused: this deployment runs read-only (MCP_READ_ONLY=1) and that call can change data. Nothing was sent. Reads still work, and the operator can lift the switch.`, "read_only");
+    }
+  }
+  await ctx.ensureAllowed(url2);
   const params = { ...args.params ?? {} };
   const limit = Math.max(500, Math.min(Math.trunc(args.max_chars ?? 2e4), 1e5));
   const file2 = args.file && fileOf(args.file);
@@ -47325,19 +47372,25 @@ function progressTo(extra) {
   };
 }
 function registerTools(server, props, extraHosts = [], maxSubrequests = DEFAULT_MAX_SUBREQUESTS, options = {}) {
-  for (const t of TOOLS) {
+  const policy = options.policy ?? OPEN_POLICY;
+  for (const t of exposedTools(TOOLS, policy)) {
     server.registerTool(
       t.name,
-      { title: t.title, description: t.description, inputSchema: t.schema, annotations: t.annotations },
+      {
+        title: t.title,
+        description: t.description,
+        inputSchema: t.schema,
+        annotations: visibleAnnotations(t, policy)
+      },
       async (args, extra) => {
         const ctx = makeCtx(
           props,
           extraHosts,
           maxSubrequests,
-          { progress: progressTo(extra), auth: options.auth }
+          { progress: progressTo(extra), auth: options.auth, policy }
         );
         const started = Date.now();
-        const result = await envelope(ctx.props, () => t.handle(ctx, args));
+        const result = await envelope(ctx.props, () => (assertExposed(t, policy), t.handle(ctx, args)));
         logCall(props, {
           tool: t.name,
           action: typeof args?.action === "string" ? args.action : null,
@@ -47387,7 +47440,8 @@ function configFromEnv() {
     oauthPort: Number(env("ARCGIS_OAUTH_PORT")) || 8765,
     extraHosts: (env("ARCGIS_EXTRA_HOSTS") || "").split(",").map((h) => h.trim()).filter(Boolean),
     maxSubrequests: Number(env("MAX_SUBREQUESTS")) || void 0,
-    structured: (env("STRUCTURED_CONTENT") || "false").toLowerCase() === "true"
+    structured: (env("STRUCTURED_CONTENT") || "false").toLowerCase() === "true",
+    policy: policyFromEnv(process.env)
   };
 }
 function tokenCacheFile(portal) {
@@ -47843,7 +47897,7 @@ async function main() {
       cfg.extraHosts,
       cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
       // every tool call signs in (or renews) first, so a failed start-up is not sticky: see currentToken
-      { structured: cfg.structured, auth: () => currentToken(manager, props) }
+      { structured: cfg.structured, auth: () => currentToken(manager, props), policy: cfg.policy }
     );
     registerPrompts(server);
     return server;

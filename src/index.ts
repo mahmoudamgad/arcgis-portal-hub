@@ -16,6 +16,7 @@ import { MCP_INSTRUCTIONS, MCP_SERVER_INFO } from "./pages";
 import { registerPrompts } from "./prompts";
 import { rateLimited } from "./rate-limit";
 import { registerTools } from "./tools";
+import { policyFromEnv } from "./tools/policy";
 
 // ArcGIS authorization-code access tokens live ~30 minutes. MCP access tokens expire a little earlier, so the
 // client refreshes first and tokenExchangeCallback renews the ArcGIS token on that refresh.
@@ -36,7 +37,8 @@ function createServer() {
 	const server = new McpServer(MCP_SERVER_INFO, { instructions: MCP_INSTRUCTIONS });
 	const props = getMcpAuthContext()?.props as ArcGISProps | undefined;
 	if (props?.accessToken) {
-		registerTools(server, props, extraHosts(), maxSubrequests(), { structured: String(env.STRUCTURED_CONTENT) === "true" });
+		registerTools(server, props, extraHosts(), maxSubrequests(),
+			{ structured: String(env.STRUCTURED_CONTENT) === "true", policy: policyFromEnv(env as unknown as Record<string, string | undefined>) });
 		registerPrompts(server);
 	}
 	return server;

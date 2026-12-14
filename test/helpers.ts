@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type { ArcGISProps } from "../src/arcgis";
 import type { Ctx } from "../src/tools/shared/context";
 import { refuseHost, TrustedHosts } from "../src/tools/shared/hosts";
+import { OPEN_POLICY, type ToolPolicy } from "../src/tools/policy";
 
 export const ID = "a".repeat(32);
 export const ID2 = "b".repeat(32);
@@ -20,7 +21,7 @@ export type Route = (params: Record<string, unknown>) => unknown;
 export type Call = { via: "request" | "get" | "upload" | "public" | "hub"; url: string; params: Record<string, unknown>; file?: unknown };
 
 /** Routes match by URL suffix (longest wins); every call is recorded so tests can prove what was NOT sent. */
-export function fakeCtx(routes: Record<string, Route>, p: ArcGISProps = props) {
+export function fakeCtx(routes: Record<string, Route>, p: ArcGISProps = props, policy: ToolPolicy = OPEN_POLICY) {
 	const calls: Call[] = [];
 	const answer = (via: Call["via"], url: string, params: Record<string, unknown> = {}, file?: unknown) => {
 		calls.push({ via, url, params, file });
@@ -33,6 +34,7 @@ export function fakeCtx(routes: Record<string, Route>, p: ArcGISProps = props) {
 	const ctx: Ctx = {
 		props: p,
 		hosts,
+		policy,
 		trust: (url) => { hosts.add(url); },
 		ensureAllowed: async (url) => {
 			if (!hosts.allows(url)) throw refuseHost(url, hosts.list(), p.portal);

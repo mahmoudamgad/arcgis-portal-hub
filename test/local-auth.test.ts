@@ -1,6 +1,7 @@
 /** Sign-in for the local server: the token service the portal names wins over the URL we would have built. */
 import { describe, expect, it } from "vitest";
 import { configFromEnv, type LocalConfig, TokenManager } from "../src/local/auth";
+import { OPEN_POLICY } from "../src/tools/policy";
 
 const cfg = (over: Partial<LocalConfig> = {}): LocalConfig => ({
 	portal: "https://gis-stg.example.com/portal",
@@ -12,6 +13,7 @@ const cfg = (over: Partial<LocalConfig> = {}): LocalConfig => ({
 	oauthPort: 8765,
 	extraHosts: [],
 	structured: false,
+	policy: OPEN_POLICY,
 	...over,
 });
 

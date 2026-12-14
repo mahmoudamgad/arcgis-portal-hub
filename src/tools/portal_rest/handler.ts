@@ -47,9 +47,20 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 	if (method !== "GET" && method !== "POST") throw new ArcGISError("method must be GET or POST.", "bad_argument");
 	if (!args.path) throw new ArcGISError("path is required (e.g. portals/self, or a .../FeatureServer/0 URL).", "bad_argument");
 	const url = restUrl(ctx.props.portal, args.path);
+	const op = operationOf(url);
+	// This tool is the one that can write without being a write tool, so read-only mode is enforced here too, by the
+	// same read allowlists the confirm rail uses: a POST to a read operation (a long query) still works, every other
+	// POST is refused, and so is an admin GET that changes state. Refused before any request, host lookup included.
+	if (ctx.policy?.readOnly) {
+		const writes = method === "GET" ? isAdminPath(url) && !READ_ONLY_GET.has(op) : !READ_ONLY_POST.has(op);
+		if (writes) {
+			throw new ArcGISError(`portal_rest ${method} to ${op} is refused: this deployment runs read-only `
+				+ "(MCP_READ_ONLY=1) and that call can change data. Nothing was sent. Reads still work, and the operator "
+				+ "can lift the switch.", "read_only");
+		}
+	}
 	// the portal, its owning system, its federated servers, and any host the portal named as one of its services
 	await ctx.ensureAllowed(url);
-	const op = operationOf(url);
 	const params = { ...(args.params ?? {}) };
 	const limit = Math.max(500, Math.min(Math.trunc(args.max_chars ?? 20000), 100000));
 	const file = args.file && fileOf(args.file);

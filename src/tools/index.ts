@@ -32,6 +32,7 @@ import { tool as portalSolutions } from "./portal_solutions";
 import { tool as portalSurvey123 } from "./portal_survey123";
 import { tool as portalWhoami } from "./portal_whoami";
 import { type Ctx, DEFAULT_MAX_SUBREQUESTS, makeCtx } from "./shared/context";
+import { assertExposed, exposedTools, OPEN_POLICY, type ToolPolicy, visibleAnnotations } from "./policy";
 import { envelope, toResult, type ToolSpec } from "./shared/mcp";
 import { logCall } from "./shared/safety";
 
@@ -42,6 +43,11 @@ const BATCHABLE = [portalWhoami, portalSearch, portalGeocode, portalGeometry, po
 	portalRest, portalUsers, portalRoles, portalServer, portalGeoprocessing] as ToolSpec[];
 
 export const TOOLS: ToolSpec[] = [...BATCHABLE, batchTool(new Map(BATCHABLE.map((t) => [t.name, t]))) as ToolSpec];
+
+/** The batch tool's registry for one deployment: a call to a withheld tool is not reachable, not merely refused. */
+export function batchRegistry(policy: ToolPolicy): Map<string, ToolSpec> {
+	return new Map(exposedTools(BATCHABLE, policy).map((t) => [t.name, t]));
+}
 
 /**
  * Progress for long jobs (publish, export): sent only when the client asked for it with a progressToken, and never
@@ -60,14 +66,18 @@ function progressTo(extra: any): Ctx["progress"] {
 }
 
 export function registerTools(server: McpServer, props: ArcGISProps, extraHosts: string[] = [],
-	maxSubrequests = DEFAULT_MAX_SUBREQUESTS, options: { structured?: boolean; auth?: () => Promise<void> } = {}): void {
-	for (const t of TOOLS) {
-		server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.schema, annotations: t.annotations },
+	maxSubrequests = DEFAULT_MAX_SUBREQUESTS,
+	options: { structured?: boolean; auth?: () => Promise<void>; policy?: ToolPolicy } = {}): void {
+	const policy = options.policy ?? OPEN_POLICY;
+	for (const t of exposedTools(TOOLS, policy)) {
+		server.registerTool(t.name, { title: t.title, description: t.description, inputSchema: t.schema,
+			annotations: visibleAnnotations(t, policy) },
 			async (args: any, extra: any) => {
 				const ctx = makeCtx(props, extraHosts, maxSubrequests,
-					{ progress: progressTo(extra), auth: options.auth }); // a fresh budget per call
+					{ progress: progressTo(extra), auth: options.auth, policy }); // a fresh budget per call
 				const started = Date.now();
-				const result = await envelope(ctx.props, () => t.handle(ctx, args));
+				// a call that arrives for a tool this deployment does not expose is refused before it reaches the handler
+				const result = await envelope(ctx.props, () => (assertExposed(t, policy), t.handle(ctx, args)));
 				logCall(props, { tool: t.name, action: typeof args?.action === "string" ? args.action : null, ok: result.ok,
 					code: result.ok ? null : result.code, duration_ms: Date.now() - started, requests: ctx.budget?.used ?? 0 });
 				return toResult(result, options.structured);

@@ -5,6 +5,7 @@
  * `{{prev.path}}` reuse earlier results (paths start at the envelope: {{call0.data.items.0.id}}).
  */
 import { ArcGISError } from "../../arcgis";
+import { isExposed, refuseHidden } from "../policy";
 import type { Ctx } from "../shared/context";
 import { type Envelope, envelope, type ToolSpec } from "../shared/mcp";
 
@@ -70,6 +71,12 @@ export async function batch(ctx: Ctx, args: BatchArgs, tools: Map<string, ToolSp
 	if (!calls.length) throw new ArcGISError("calls is required: [{\"tool\": \"portal_search\", \"args\": {...}}, ...].", "bad_argument");
 	if (calls.length > MAX_CALLS) {
 		throw new ArcGISError(`At most ${MAX_CALLS} calls per batch (Cloudflare limits the requests one call may make).`, "too_many");
+	}
+	// a call to a tool this deployment does not expose is refused here, before anything runs: the registry the batch
+	// was built with may hold every tool, and the policy decides which of them this deployment may reach
+	const withheld = calls.filter((c) => { const t = tools.get(c.tool); return t && !isExposed(t, ctx.policy); }).map((c) => c.tool);
+	if (withheld.length) {
+		refuseHidden([...new Set(withheld)][0], ctx.policy);
 	}
 	const unknown = calls.filter((c) => !tools.has(c.tool)).map((c) => c.tool);
 	if (unknown.length) {

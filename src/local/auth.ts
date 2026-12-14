@@ -20,6 +20,7 @@ import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ArcGISProps, ArcGISError, arcgisRequest, challengeFor, type Fetch, randomVerifier, sharingUrl } from "../arcgis";
+import { policyFromEnv, type ToolPolicy } from "../tools/policy";
 
 /**
  * The platform fetch, captured before installTokenRefresh replaces globalThis.fetch: sign-in requests must not go
@@ -43,6 +44,8 @@ export type LocalConfig = {
 	extraHosts: string[];
 	maxSubrequests?: number;
 	structured: boolean;
+	/** What this deployment exposes: MCP_READ_ONLY and MCP_TOOLS, read once at start-up. */
+	policy: ToolPolicy;
 };
 
 const env = (name: string): string | undefined => {
@@ -75,6 +78,7 @@ export function configFromEnv(): LocalConfig {
 		extraHosts: (env("ARCGIS_EXTRA_HOSTS") || "").split(",").map((h) => h.trim()).filter(Boolean),
 		maxSubrequests: Number(env("MAX_SUBREQUESTS")) || undefined,
 		structured: (env("STRUCTURED_CONTENT") || "false").toLowerCase() === "true",
+		policy: policyFromEnv(process.env),
 	};
 }
 
