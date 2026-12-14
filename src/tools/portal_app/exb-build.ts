@@ -31,14 +31,31 @@ const EXB_VERSION = "1.17.0";
  * are written in the portal's own version. Falls back to EXB_VERSION when the portal does not answer or does not say.
  */
 export async function portalExbVersion(ctx: Ctx): Promise<{ version: string; source: string }> {
-	const url = `${ctx.props.portal.replace(/\/+$/, "")}/apps/experiencebuilder/`;
-	const text = await readPage(ctx, url);
-	const m = /"exbVersion"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text)
-		?? /"(?:version|exbVersion)"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text)
-		?? /experience[- ]?builder[^0-9]{0,24}(\d+\.\d+(?:\.\d+)?)/i.exec(text);
-	if (!m) return { version: EXB_VERSION, source: `${url} names no version` };
-	const parts = m[1].split(".");
-	return { version: `${parts[0]}.${parts[1]}.${parts[2] ?? "0"}`, source: url };
+	const root = `${ctx.props.portal.replace(/\/+$/, "")}/apps/experiencebuilder/`;
+	// the builder's page often names no version on Enterprise, so its manifest and config are asked too, and a script
+	// the page loads is followed: every candidate is tried before falling back
+	const candidates = [root, `${root}config.json`, `${root}manifest.json`, `${root}info/manifest.json`,
+		`${root}experience/`, `${root}experience/config.json`];
+	const tried: string[] = [];
+	for (const url of candidates) {
+		const text = await readPage(ctx, url);
+		tried.push(url);
+		if (!text) continue;
+		const m = /"exbVersion"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text)
+			?? /"(?:version|exbVersion|experienceBuilderVersion)"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text)
+			?? /experience[- ]?builder[^0-9]{0,24}(\d+\.\d+(?:\.\d+)?)/i.exec(text);
+		if (m) {
+			const parts = m[1].split(".");
+			return { version: `${parts[0]}.${parts[1]}.${parts[2] ?? "0"}`, source: url };
+		}
+		// a versioned script the page loads (jimu-<version>.js) names the framework version
+		const script = /(?:jimu|exb)[-._]?(\d+\.\d+(?:\.\d+)?)\.js/i.exec(text);
+		if (script) {
+			const parts = script[1].split(".");
+			return { version: `${parts[0]}.${parts[1]}.${parts[2] ?? "0"}`, source: `${url} (script name)` };
+		}
+	}
+	return { version: EXB_VERSION, source: `no version at ${tried.join(", ")}` };
 }
 
 /** The builder app's page: JSON when it answers JSON, the text of the page when it answers HTML. */

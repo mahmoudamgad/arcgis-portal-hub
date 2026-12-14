@@ -386,6 +386,29 @@ export function grantUserId(portal: string, username: string): string {
  */
 const SECRET_KEY = String.raw`(?:password|passwd|pwd|client[_-]?secret|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|token|authorization|private[_-]?key|session[_-]?id|assertion)`;
 
+/** True when a field name says its value is a secret (password, token, client_secret, api_key, ...). */
+export function isSecretName(name: string): boolean {
+	return new RegExp(`^${SECRET_KEY}$`, "i").test(String(name ?? "").trim());
+}
+
+/**
+ * The same rules applied to a value instead of a string: a preview shown for confirmation goes to the client and then
+ * into the model's transcript, so a POST to generateToken must not show the password it carries. Object keys that name
+ * a secret become "***"; strings are scrubbed like an error message; arrays and nested objects are walked.
+ */
+export function redactSecrets(value: unknown, ...secrets: (string | null | undefined)[]): unknown {
+	if (typeof value === "string") return scrub(value, ...secrets);
+	if (Array.isArray(value)) return value.map((v) => redactSecrets(v, ...secrets));
+	if (value && typeof value === "object") {
+		const out: Record<string, unknown> = {};
+		for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+			out[key] = isSecretName(key) ? "***" : redactSecrets(v, ...secrets);
+		}
+		return out;
+	}
+	return value;
+}
+
 /**
  * Remove secret values from text before it reaches a client (errors can echo request details): the token this call
  * used, any `name=value` or `"name": "value"` whose name is a secret, bearer credentials, and JWTs.

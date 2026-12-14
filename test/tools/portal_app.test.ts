@@ -2,7 +2,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { autoWidgets, chartGuides, copyWithIds, correspondingField, iconSvg, layoutFor, mobileLayout, NAVY_THEME, widgetFilter } from "../../src/tools/portal_app/dashboard";
-import { gridLayout } from "../../src/tools/portal_app/exb-build";
+import { gridLayout, portalExbVersion } from "../../src/tools/portal_app/exb-build";
 import { arcadeTest, filterSql } from "../../src/tools/portal_app/filters";
 import { formFor, inputFor } from "../../src/tools/portal_app/fieldmaps";
 import { app } from "../../src/tools/portal_app/handler";
@@ -1360,5 +1360,61 @@ describe("portal_app: Experience Builder field-report fixes", () => {
 		expect(new Set(Object.values<any>(older.config.widgets).map((w) => w.version))).toEqual(new Set(["1.18.0"]));
 		const silent = await build({ widgets });
 		expect(silent.config.exbVersion).toBe("1.17.0"); // the portal says nothing: the documented default
+	});
+});
+
+describe("portal_app: the portal's own app versions", () => {
+	const layer = { name: "inspections", objectIdField: "OBJECTID", fields: [
+		{ name: "OBJECTID", type: "esriFieldTypeOID" }, { name: "STATUS", type: "esriFieldTypeString",
+			domain: { codedValues: [{ code: "O", name: "Open" }] } }, { name: "COST", type: "esriFieldTypeDouble" }] };
+	const dashRoutes = (build: string | null) => ({
+		...(build === null ? {} : {
+			"apps/dashboards/": () => `<html><script src="assets/nickel-${build}.js"></script></html>`,
+			[`assets/nickel-${build}.js`]: () => `window.x={"buildVersion":"${build}"}`,
+		}),
+		[`/content/items/${ID}`]: () => ({ id: ID, type: "Feature Service", url: SVC }),
+		[SVC]: () => ({ layers: [{ id: 0, name: "inspections" }] }),
+		[`${SVC}/0`]: () => layer,
+		[`${SVC}/0/query`]: () => ({ features: [{ attributes: { STATUS: "O", n: 5 } }] }),
+	});
+	const build = async (build_: string | null) => {
+		silence();
+		const { ctx, calls } = fakeCtx(common(dashRoutes(build_)));
+		const out: any = await app(ctx, { kind: "dashboard", target: ID } as any);
+		return { out, data: json(sent(calls, "/addItem")[0].params.text as string) };
+	};
+
+	it("18: the dashboard item is written in the portal's Dashboards build, not a fixed 5.1.0", async () => {
+		const older = await build("4.32.0"); // what Enterprise 11.5 reports
+		expect(older.data.version).toBe("4.32.0");
+		expect(older.data.authoringAppVersion).toBe("4.32.0");
+		expect(older.out.dashboard_version).toEqual({ version: "4.32.0",
+			source: expect.stringContaining("assets/nickel-4.32.0.js"), chart_config: "25.0.0" });
+		// the chart config follows the dashboard build: a 4.x build predates the 25.1 chart schema
+		const charts = [...(older.data.desktopView.widgets ?? [])].filter((w: any) => w.chartConfig);
+		expect(charts.length).toBeGreaterThan(0);
+		expect(charts.every((w: any) => w.chartConfig.version === "25.0.0")).toBe(true);
+		const online = await build("5.1.0");
+		expect(online.data.version).toBe("5.1.0");
+		expect([...(online.data.desktopView.widgets ?? [])].filter((w: any) => w.chartConfig)
+			.every((w: any) => w.chartConfig.version === "25.1.0")).toBe(true);
+		const silent = await build(null);
+		expect(silent.data.version).toBe("5.1.0"); // nothing to read: the documented default
+		expect(silent.out.dashboard_version.source).toContain("names no buildVersion");
+	});
+
+	it("17: the Experience Builder version comes from the builder's manifest when its page names none", async () => {
+		silence();
+		const { ctx } = fakeCtx(common({
+			"apps/experiencebuilder/": () => `<html><body>Experience Builder</body></html>`,
+			"apps/experiencebuilder/manifest.json": () => ({ exbVersion: "1.21.0" }),
+		}));
+		const exb = await portalExbVersion(ctx);
+		expect(exb.version).toBe("1.21.0");
+		expect(exb.source).toContain("manifest.json");
+		const none = fakeCtx(common({})).ctx;
+		const fallback = await portalExbVersion(none);
+		expect(fallback.version).toBe("1.17.0");
+		expect(fallback.source).toContain("no version at");
 	});
 });

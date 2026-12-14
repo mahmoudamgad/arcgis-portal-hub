@@ -77,3 +77,34 @@ describe("errors never carry a secret to the client", () => {
 		expect((e as ArcGISError).code).toBe("token_expired");
 	});
 });
+
+describe("a confirmation preview never carries a secret (16)", () => {
+	it("redacts secret fields of a preview, and leaves the rest readable", async () => {
+		const { rest } = await import("../src/tools/portal_rest/handler");
+		const { fakeCtx } = await import("./helpers");
+		const { ctx } = fakeCtx({});
+		const e = await rest(ctx, { path: "generateToken", method: "POST", confirm: false, params: {
+			username: "bob", password: "Preview-Password-9", client_secret: "Preview-Cs-9", api_key: "Preview-Key-9",
+			expiration: 120, nested: { refresh_token: "Preview-Rt-9", keep: "visible" } } }).catch((x: unknown) => x);
+		const preview = (e as any)?.preview as Record<string, any>;
+		expect(preview.params.username).toBe("bob");
+		expect(preview.params.expiration).toBe(120);
+		expect(preview.params.password).toBe("***");
+		expect(preview.params.client_secret).toBe("***");
+		expect(preview.params.api_key).toBe("***");
+		expect(preview.params.nested).toEqual({ refresh_token: "***", keep: "visible" });
+		expect(JSON.stringify(preview)).not.toContain("Preview-Password-9");
+		expect(JSON.stringify(preview)).not.toContain("Preview-Cs-9");
+		expect(JSON.stringify(preview)).not.toContain("Preview-Rt-9");
+		expect(preview.url).toMatch(/\/sharing\/rest\/generateToken$/);
+	});
+
+	it("redacts secrets inside a string value too, and in arrays", async () => {
+		const { redactSecrets } = await import("../src/arcgis");
+		const out = redactSecrets({ url: "https://x/sharing/rest/generateToken?token=Inline-9", list: [
+			{ token: "Array-Token-9" }, "password=Inline-Password-9"] });
+		expect(JSON.stringify(out)).not.toContain("Inline-9");
+		expect(JSON.stringify(out)).not.toContain("Array-Token-9");
+		expect(JSON.stringify(out)).not.toContain("Inline-Password-9");
+	});
+});

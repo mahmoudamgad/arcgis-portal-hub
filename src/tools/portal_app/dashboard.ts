@@ -916,6 +916,50 @@ export function autoWidgets(info: any, hasMap: boolean): WidgetSpec[] {
 
 const sameUrl = (a: unknown, b: unknown) => String(a ?? "").replace(/\/+$/, "").toLowerCase() === String(b ?? "").replace(/\/+$/, "").toLowerCase();
 
+/** What to write when the portal does not say which Dashboards it runs. */
+export const DASHBOARD_VERSION = "5.1.0";
+
+/**
+ * The Dashboards version the portal itself runs. ArcGIS Online and an Enterprise portal ship different builds, and a
+ * dashboard item written for a newer one is refused by the older one ("This is a newer dashboard item version than
+ * your app supports"). The app's page names its bundle (`assets/nickel-<build>.js`) and that bundle carries
+ * `buildVersion`, so the item is written in the portal's own version instead of a fixed one.
+ */
+export async function portalDashboardsVersion(ctx: Ctx): Promise<{ version: string | null; source: string }> {
+	const root = `${ctx.props.portal.replace(/\/+$/, "")}/apps/dashboards/`;
+	const index = await readText(ctx, root);
+	const asset = /assets\/nickel-[A-Za-z0-9._-]+\.js/i.exec(index)?.[0] ?? /nickel-[A-Za-z0-9._-]+\.js/i.exec(index)?.[0];
+	if (asset) {
+		const url = new URL(asset, root).href;
+		const bundle = await readText(ctx, url);
+		const m = /"?buildVersion"?\s*[:=]\s*"?(\d+\.\d+(?:\.\d+)?)"?/i.exec(bundle);
+		if (m) return { version: m[1], source: url };
+	}
+	const m = /"?buildVersion"?\s*[:=]\s*"?(\d+\.\d+(?:\.\d+)?)"?/i.exec(index);
+	if (m) return { version: m[1], source: root };
+	return { version: null, source: `${root} names no buildVersion` };
+}
+
+/**
+ * The chart schema a dashboard build carries. The 25.1 chart config is what ArcGIS Online's 5.x dashboards write; an
+ * Enterprise build older than 5.0 (4.x, e.g. Enterprise 11.5) predates it and gets the 25.0 schema.
+ */
+export function chartConfigVersion(dashboardVersion: string | null): string {
+	const major = Number(String(dashboardVersion ?? DASHBOARD_VERSION).split(".")[0]);
+	return Number.isFinite(major) && major < 5 ? "25.0.0" : "25.1.0";
+}
+
+/** A page of the portal's own apps: JSON when it answers JSON, the text of the page when it answers HTML. */
+async function readText(ctx: Ctx, url: string): Promise<string> {
+	try {
+		const body = await (ctx.publicGet ?? ctx.request)(url);
+		return typeof body === "string" ? body : JSON.stringify(body);
+	} catch (e) {
+		if (e instanceof ArcGISError && typeof e.body === "string") return e.body; // an HTML page: not JSON
+		return "";
+	}
+}
+
 export async function createDashboard(ctx: Ctx, args: AppArgs) {
 	const map = args.webmap_id ? await ctx.request(`${base(ctx)}/content/items/${requireId(args.webmap_id)}`) : null;
 	if (map && map.type !== "Web Map") throw new ArcGISError(`webmap_id must be a Web Map; ${map.id} is a ${map.type}.`, "bad_argument");
@@ -1094,7 +1138,11 @@ export async function createDashboard(ctx: Ctx, args: AppArgs) {
 		normalBackgroundImagePlacement: "left", horizontalBackgroundImagePlacement: "top", showSignOutMenu: false,
 		...(look.exec ? { showMargin: true } : {}), ...(logo ? { logoImageURL: logo } : {}), ...(logoLink ? { logoURL: logoLink } : {}),
 		...headerLook, menuContents: menu };
-	const data = { version: "5.1.0", authoringApp: "ArcGIS Dashboards", authoringAppVersion: "5.1.0", maxPaginationRecords: 50000,
+	const dashboards = await portalDashboardsVersion(ctx);
+	const schema = dashboards.version ?? DASHBOARD_VERSION;
+	const chartVersion = chartConfigVersion(dashboards.version);
+	for (const w of widgets) if (w && typeof w === "object" && w.chartConfig) w.chartConfig.version = chartVersion;
+	const data = { version: schema, authoringApp: "ArcGIS Dashboards", authoringAppVersion: schema, maxPaginationRecords: 50000,
 		maxChartRecords: 10000, timeZone: "system",
 		theme: customScheme ? { id: "user", type: "resource" } : { id: themeName, type: "defined" },
 		numberPrefixOverrides: [["yotta", "Y"], ["zeta", "Z"], ["exa", "E"], ["peta", "P"], ["tera", "T"], ["giga", "G"], ["mega", "M"],
@@ -1127,6 +1175,7 @@ export async function createDashboard(ctx: Ctx, args: AppArgs) {
 				widgets: widgets.filter((w) => meta.get(w.id)?.layer && keyOf(meta.get(w.id)!.layer!) === keyOf(x)).length,
 				on_map: Boolean(mapWiring?.layers.some((m) => keyOf(m.layer) === keyOf(x))) })),
 			theme, ...(themeNote ? { theme_note: themeNote } : {}), style: look.exec ? "executive" : "classic",
+			dashboard_version: { version: schema, source: dashboards.source, chart_config: chartVersion },
 			arrangement: args.layout !== undefined ? "custom layout" : arrangement,
 			interactive: wired ?? false,
 			...(selected.length ? { selectors: { at, wired: selected } } : {}),

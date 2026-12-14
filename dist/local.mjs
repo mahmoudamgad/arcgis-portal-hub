@@ -34793,6 +34793,21 @@ function hostAllowed(url2, portal, extraHosts = []) {
   return online && (host === "arcgis.com" || host.endsWith(".arcgis.com"));
 }
 var SECRET_KEY = String.raw`(?:password|passwd|pwd|client[_-]?secret|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|token|authorization|private[_-]?key|session[_-]?id|assertion)`;
+function isSecretName(name) {
+  return new RegExp(`^${SECRET_KEY}$`, "i").test(String(name ?? "").trim());
+}
+function redactSecrets(value, ...secrets) {
+  if (typeof value === "string") return scrub(value, ...secrets);
+  if (Array.isArray(value)) return value.map((v) => redactSecrets(v, ...secrets));
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [key, v] of Object.entries(value)) {
+      out[key] = isSecretName(key) ? "***" : redactSecrets(v, ...secrets);
+    }
+    return out;
+  }
+  return value;
+}
 function scrub(text2, ...secrets) {
   let out = text2;
   for (const s of secrets) if (s && s.length >= 8) out = out.split(s).join("***");
@@ -34814,7 +34829,7 @@ var ConfirmRequired = class extends ArcGISError {
   hint;
 };
 function requireConfirm(confirm2, action, preview, hint) {
-  if (!confirm2) throw new ConfirmRequired(action, preview, hint);
+  if (!confirm2) throw new ConfirmRequired(action, redactSecrets(preview), hint);
 }
 function audit(props, record2) {
   console.log(JSON.stringify({ audit: {
@@ -36950,6 +36965,34 @@ function autoWidgets(info2, hasMap) {
   return out;
 }
 var sameUrl = (a, b) => String(a ?? "").replace(/\/+$/, "").toLowerCase() === String(b ?? "").replace(/\/+$/, "").toLowerCase();
+var DASHBOARD_VERSION = "5.1.0";
+async function portalDashboardsVersion(ctx) {
+  const root = `${ctx.props.portal.replace(/\/+$/, "")}/apps/dashboards/`;
+  const index = await readText(ctx, root);
+  const asset = /assets\/nickel-[A-Za-z0-9._-]+\.js/i.exec(index)?.[0] ?? /nickel-[A-Za-z0-9._-]+\.js/i.exec(index)?.[0];
+  if (asset) {
+    const url2 = new URL(asset, root).href;
+    const bundle = await readText(ctx, url2);
+    const m2 = /"?buildVersion"?\s*[:=]\s*"?(\d+\.\d+(?:\.\d+)?)"?/i.exec(bundle);
+    if (m2) return { version: m2[1], source: url2 };
+  }
+  const m = /"?buildVersion"?\s*[:=]\s*"?(\d+\.\d+(?:\.\d+)?)"?/i.exec(index);
+  if (m) return { version: m[1], source: root };
+  return { version: null, source: `${root} names no buildVersion` };
+}
+function chartConfigVersion(dashboardVersion) {
+  const major = Number(String(dashboardVersion ?? DASHBOARD_VERSION).split(".")[0]);
+  return Number.isFinite(major) && major < 5 ? "25.0.0" : "25.1.0";
+}
+async function readText(ctx, url2) {
+  try {
+    const body = await (ctx.publicGet ?? ctx.request)(url2);
+    return typeof body === "string" ? body : JSON.stringify(body);
+  } catch (e) {
+    if (e instanceof ArcGISError && typeof e.body === "string") return e.body;
+    return "";
+  }
+}
 async function createDashboard(ctx, args) {
   const map2 = args.webmap_id ? await ctx.request(`${base(ctx)}/content/items/${requireId(args.webmap_id)}`) : null;
   if (map2 && map2.type !== "Web Map") throw new ArcGISError(`webmap_id must be a Web Map; ${map2.id} is a ${map2.type}.`, "bad_argument");
@@ -37143,10 +37186,14 @@ async function createDashboard(ctx, args) {
     ...headerLook,
     menuContents: menu
   };
+  const dashboards = await portalDashboardsVersion(ctx);
+  const schema2 = dashboards.version ?? DASHBOARD_VERSION;
+  const chartVersion = chartConfigVersion(dashboards.version);
+  for (const w of widgets) if (w && typeof w === "object" && w.chartConfig) w.chartConfig.version = chartVersion;
   const data = {
-    version: "5.1.0",
+    version: schema2,
     authoringApp: "ArcGIS Dashboards",
-    authoringAppVersion: "5.1.0",
+    authoringAppVersion: schema2,
     maxPaginationRecords: 5e4,
     maxChartRecords: 1e4,
     timeZone: "system",
@@ -37217,6 +37264,7 @@ async function createDashboard(ctx, args) {
       theme: theme2,
       ...themeNote ? { theme_note: themeNote } : {},
       style: look.exec ? "executive" : "classic",
+      dashboard_version: { version: schema2, source: dashboards.source, chart_config: chartVersion },
       arrangement: args.layout !== void 0 ? "custom layout" : arrangement,
       interactive: wired ?? false,
       ...selected.length ? { selectors: { at, wired: selected } } : {},
@@ -37267,12 +37315,32 @@ async function registerExbDeveloper(ctx, args) {
 var EXB_THEMES = ["default", "master", "meadow", "velvet", "astro"];
 var EXB_VERSION = "1.17.0";
 async function portalExbVersion(ctx) {
-  const url2 = `${ctx.props.portal.replace(/\/+$/, "")}/apps/experiencebuilder/`;
-  const text2 = await readPage(ctx, url2);
-  const m = /"exbVersion"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text2) ?? /"(?:version|exbVersion)"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text2) ?? /experience[- ]?builder[^0-9]{0,24}(\d+\.\d+(?:\.\d+)?)/i.exec(text2);
-  if (!m) return { version: EXB_VERSION, source: `${url2} names no version` };
-  const parts = m[1].split(".");
-  return { version: `${parts[0]}.${parts[1]}.${parts[2] ?? "0"}`, source: url2 };
+  const root = `${ctx.props.portal.replace(/\/+$/, "")}/apps/experiencebuilder/`;
+  const candidates = [
+    root,
+    `${root}config.json`,
+    `${root}manifest.json`,
+    `${root}info/manifest.json`,
+    `${root}experience/`,
+    `${root}experience/config.json`
+  ];
+  const tried = [];
+  for (const url2 of candidates) {
+    const text2 = await readPage(ctx, url2);
+    tried.push(url2);
+    if (!text2) continue;
+    const m = /"exbVersion"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text2) ?? /"(?:version|exbVersion|experienceBuilderVersion)"\s*:\s*"(\d+\.\d+(?:\.\d+)?)"/i.exec(text2) ?? /experience[- ]?builder[^0-9]{0,24}(\d+\.\d+(?:\.\d+)?)/i.exec(text2);
+    if (m) {
+      const parts = m[1].split(".");
+      return { version: `${parts[0]}.${parts[1]}.${parts[2] ?? "0"}`, source: url2 };
+    }
+    const script = /(?:jimu|exb)[-._]?(\d+\.\d+(?:\.\d+)?)\.js/i.exec(text2);
+    if (script) {
+      const parts = script[1].split(".");
+      return { version: `${parts[0]}.${parts[1]}.${parts[2] ?? "0"}`, source: `${url2} (script name)` };
+    }
+  }
+  return { version: EXB_VERSION, source: `no version at ${tried.join(", ")}` };
 }
 async function readPage(ctx, url2) {
   try {

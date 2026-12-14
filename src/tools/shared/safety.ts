@@ -2,7 +2,7 @@
  * The same rails as the ArcGIS Pro Salah MCP: irreversible, bulk, public or credit-spending writes refuse with
  * code "confirm_required" and a preview until the call is repeated with confirm=true; every write is audited.
  */
-import { type ArcGISProps, ArcGISError } from "../../arcgis";
+import { type ArcGISProps, ArcGISError, redactSecrets } from "../../arcgis";
 
 export class ConfirmRequired extends ArcGISError {
 	constructor(action: string, readonly preview: unknown, readonly hint?: string) {
@@ -13,7 +13,9 @@ export class ConfirmRequired extends ArcGISError {
 }
 
 export function requireConfirm(confirm: boolean | undefined, action: string, preview: unknown, hint?: string): void {
-	if (!confirm) throw new ConfirmRequired(action, preview, hint);
+	// the preview is shown to the user and kept by the client, so it is scrubbed like an error: a POST to
+	// generateToken must not put the password in it
+	if (!confirm) throw new ConfirmRequired(action, redactSecrets(preview), hint);
 }
 
 /**
