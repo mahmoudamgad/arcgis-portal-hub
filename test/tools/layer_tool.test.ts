@@ -42,7 +42,7 @@ describe("portal_layer dispatch", () => {
 		const { ctx } = fakeCtx({ ...routes(), "/addToDefinition": () => ({ success: true }) }, P);
 		// add_field writes through addToDefinition: it is a schema write, so the handler's own rails still apply
 		const out: any = await call(ctx, { action: "add_field", target: LAYER, fields: [{ name: "NOTE", type: "TEXT" }] })
-			.catch((e) => e);
+			.catch((e: any) => e);
 		expect(JSON.stringify(out)).not.toContain("host_not_allowed"); // it reached the handler, not the allowlist
 		expect(out).toHaveProperty("layer");
 	});
@@ -51,7 +51,7 @@ describe("portal_layer dispatch", () => {
 		silence();
 		const { ctx } = fakeCtx({ ...routes(), "/calculate": () => ({ success: true, updatedFeatureCount: 4 }) }, P);
 		const refused: any = await call(ctx, { action: "calculate", target: LAYER, where: "1=1",
-			expressions: [{ field: "STATUS", value: "Done" }] }).catch((e) => e);
+			expressions: [{ field: "STATUS", value: "Done" }] }).catch((e: any) => e);
 		expect(refused.code).toBe("confirm_required");
 		expect(refused.preview).toMatchObject({ layer: "pts", where: "1=1" });
 	});
