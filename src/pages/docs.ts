@@ -44,6 +44,22 @@ export const TOOL_DOCS: ToolDoc[] = [
 		notes: ["Read-only: it changes nothing and asks for no confirmation."],
 	},
 	{
+		name: "portal_recipe", category: "power",
+		summary: "Save a named sequence of tool calls with {{placeholders}}, list and show what is saved, and run one with "
+			+ "parameters. The recipes live in the portal as one private item you own, so they follow the account. A run is "
+			+ "not a shortcut: every step is gated as if called directly, and a step that needs confirmation stops the run "
+			+ "until you approve that step.",
+		actions: [
+			{ name: "list", does: "The saved recipes, with their step count and placeholders" },
+			{ name: "show", does: "One recipe in full" },
+			{ name: "save", does: "Store a recipe: a name and the steps [{tool, args}]" },
+			{ name: "run", does: "Run it with params; a write step stops for approval, and confirm_steps resumes that step" },
+		],
+		examples: ["Save this as a recipe called weekly-publish", "Run the weekly-publish recipe with folder=Projects"],
+		notes: ["A recipe cannot call portal_recipe, so a saved plan cannot loop.",
+			"In a read-only deployment only list and show run."],
+	},
+	{
 		name: "portal_health", category: "safe",
 		summary: "The report a manager hands upward: public items that should not be (and which of them the public can "
 			+ "edit, decided by the service's own capabilities), items nobody opened in N days, broken items whose data "

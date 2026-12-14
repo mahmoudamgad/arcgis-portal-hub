@@ -25,6 +25,7 @@ import { readTool as portalLayerRead, writeTool as portalLayer } from "./portal_
 import { tool as portalMap } from "./portal_map";
 import { tool as portalProfileTool } from "./portal_profile";
 import { tool as portalPublish } from "./portal_publish";
+import { recipeTool } from "./portal_recipe";
 import { tool as portalRest } from "./portal_rest";
 import { tool as portalRoles } from "./portal_roles";
 import { tool as portalUsers } from "./portal_users";
@@ -45,7 +46,10 @@ const BATCHABLE = [portalWhoami, portalSearch, portalGeocode, portalGeometry, po
 	portalPublish, portalProfileTool, portalLayerRead, portalLayer, portalMap, portalApp, portalSolutions, portalSurvey123, portalGroups,
 	portalRest, portalUsers, portalRoles, portalServer, portalGeoprocessing] as ToolSpec[];
 
-export const TOOLS: ToolSpec[] = [...BATCHABLE, batchTool(new Map(BATCHABLE.map((t) => [t.name, t]))) as ToolSpec];
+const BY_NAME = new Map(BATCHABLE.map((t) => [t.name, t]));
+
+export const TOOLS: ToolSpec[] = [...BATCHABLE, recipeTool(BY_NAME) as ToolSpec,
+	batchTool(new Map(BATCHABLE.map((t) => [t.name, t]))) as ToolSpec];
 
 /** The batch tool's registry for one deployment: a call to a withheld tool is not reachable, not merely refused. */
 export function batchRegistry(policy: ToolPolicy): Map<string, ToolSpec> {

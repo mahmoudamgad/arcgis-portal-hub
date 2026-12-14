@@ -16267,8 +16267,8 @@ var contributors = {
 function aggregateChecks(schema2) {
   const agg = {};
   const def = schema2._zod.def;
-  const list = schema2._zod.traits.has("$ZodCheck") ? [schema2, ...def.checks ?? []] : def.checks ?? [];
-  for (const ch of list)
+  const list2 = schema2._zod.traits.has("$ZodCheck") ? [schema2, ...def.checks ?? []] : def.checks ?? [];
+  for (const ch of list2)
     contributors[ch._zod.def.check]?.(agg, ch._zod.def);
   const bag = schema2._zod.bag;
   if (bag.minimum !== void 0)
@@ -19565,7 +19565,7 @@ function visit(schema2, fnOrHandlers) {
     return h ? h(node2, rewritten) : node2;
   };
   const cache = /* @__PURE__ */ new Map();
-  function run(s) {
+  function run2(s) {
     const cached2 = cache.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -19591,21 +19591,21 @@ function visit(schema2, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k of keys2) {
-          const mapped = run(oldShape[k]);
+          const mapped = run2(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
           newShape[k] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
-          newCatchall = run(def.catchall);
+          newCatchall = run2(def.catchall);
           if (newCatchall !== def.catchall)
             changed = true;
         }
         return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
-        const mapped = run(def.element);
+        const mapped = run2(def.element);
         return mapped === def.element ? s : clone(s, { ...def, element: mapped });
       }
       case "tuple": {
@@ -19613,14 +19613,14 @@ function visit(schema2, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item2 of oldItems) {
-          const mapped = run(item2);
+          const mapped = run2(item2);
           if (mapped !== item2)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
-          newRest = run(def.rest);
+          newRest = run2(def.rest);
           if (newRest !== def.rest)
             changed = true;
         }
@@ -19628,12 +19628,12 @@ function visit(schema2, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run(def.keyType);
-        const newVal = run(def.valueType);
+        const newKey = run2(def.keyType);
+        const newVal = run2(def.valueType);
         return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run(def.valueType);
+        const newVal = run2(def.valueType);
         return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
       }
       case "union": {
@@ -19641,7 +19641,7 @@ function visit(schema2, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run(opt);
+          const mapped = run2(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -19649,8 +19649,8 @@ function visit(schema2, fnOrHandlers) {
         return changed ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
-        const newLeft = run(def.left);
-        const newRight = run(def.right);
+        const newLeft = run2(def.left);
+        const newRight = run2(def.right);
         return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
@@ -19662,23 +19662,23 @@ function visit(schema2, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run(def.innerType);
+        const newInner = run2(def.innerType);
         return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run(def.in);
-        const newOut = run(def.out);
+        const newIn = run2(def.in);
+        const newOut = run2(def.out);
         return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run(def.input);
-        const newOutput = run(def.output);
+        const newInput = run2(def.input);
+        const newOutput = run2(def.output);
         return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest2 } = def;
-        return clone(s, { ...rest2, getter: () => run(original()) });
+        return clone(s, { ...rest2, getter: () => run2(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -19709,7 +19709,7 @@ function visit(schema2, fnOrHandlers) {
       }
     }
   }
-  return run(schema2);
+  return run2(schema2);
 }
 
 // node_modules/zod/v4/classic/deep-partial.js
@@ -32345,11 +32345,11 @@ var require_dist = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     if (!f) throw new Error(`Unknown format "${name}"`);
     return f;
   };
-  function addFormats2(ajv, list, fs, exportName) {
+  function addFormats2(ajv, list2, fs, exportName) {
     var _a3;
     var _b;
     (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 || (_b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`);
-    for (const f of list) ajv.addFormat(f, fs[f]);
+    for (const f of list2) ajv.addFormat(f, fs[f]);
   }
   module.exports = exports = formatsPlugin;
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -35855,8 +35855,8 @@ function refuseHost(url2, trusted, portal) {
 var OPEN_POLICY = { readOnly: false, allow: null };
 function policyFromEnv(env2) {
   const readOnly = ["1", "true", "yes", "on"].includes(String(env2.MCP_READ_ONLY ?? "").trim().toLowerCase());
-  const list = String(env2.MCP_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
-  return { readOnly, allow: list.length ? list : null };
+  const list2 = String(env2.MCP_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  return { readOnly, allow: list2.length ? list2 : null };
 }
 function isReadOnly(tool28) {
   return tool28.annotations.readOnlyHint === true;
@@ -36317,12 +36317,12 @@ function parse3(raw, widgets, seen, depth, path, within) {
   const tab = typeof o.tab === "string" && o.tab.trim() ? o.tab.trim().slice(0, 40) : void 0;
   const kind = kinds[0];
   if (kind === "widget") return place(o.widget, size, tab);
-  const list = o[kind];
-  if (!Array.isArray(list) || !list.length) throw bad(`layout${path}.${kind}: a list of at least one entry.`);
+  const list2 = o[kind];
+  if (!Array.isArray(list2) || !list2.length) throw bad(`layout${path}.${kind}: a list of at least one entry.`);
   if (kind === "tabs") {
     if (within !== "stack") throw bad(`layout${path}: tabs cannot go inside ${within === "tabs" ? "other tabs" : "a group"}.`);
-    if (list.length < 2) throw bad(`layout${path}.tabs: a tabbed panel needs two or more entries.`);
-    return { kind, size, tab, group: false, children: list.map((c, i) => parse3(c, widgets, seen, depth + 1, `${path}.tabs[${i}]`, "tabs")) };
+    if (list2.length < 2) throw bad(`layout${path}.tabs: a tabbed panel needs two or more entries.`);
+    return { kind, size, tab, group: false, children: list2.map((c, i) => parse3(c, widgets, seen, depth + 1, `${path}.tabs[${i}]`, "tabs")) };
   }
   const group = o.group === true || within !== "stack";
   return {
@@ -36330,7 +36330,7 @@ function parse3(raw, widgets, seen, depth, path, within) {
     size,
     tab,
     group,
-    children: list.map((c, i) => parse3(c, widgets, seen, depth + 1, `${path}.${kind}[${i}]`, group ? "group" : "stack"))
+    children: list2.map((c, i) => parse3(c, widgets, seen, depth + 1, `${path}.${kind}[${i}]`, group ? "group" : "stack"))
   };
 }
 function shares(sizes) {
@@ -36376,10 +36376,10 @@ function layoutFrom(spec, widgets) {
 var NUMBERS = /* @__PURE__ */ new Set(["indicator", "gauge"]);
 var CHARTS = /* @__PURE__ */ new Set(["pie", "bar", "line"]);
 var STRIP_HEIGHT = 13;
-var chunks = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
-var stacked = (kind, list, size) => {
-  if (list.length === 1) return size === void 0 ? list[0] : typeof list[0] === "number" ? { widget: list[0], size } : { ...list[0], size };
-  return { [kind]: list, ...size === void 0 ? {} : { size } };
+var chunks = (list2, size) => Array.from({ length: Math.ceil(list2.length / size) }, (_, i) => list2.slice(i * size, (i + 1) * size));
+var stacked = (kind, list2, size) => {
+  if (list2.length === 1) return size === void 0 ? list2[0] : typeof list2[0] === "number" ? { widget: list2[0], size } : { ...list2[0], size };
+  return { [kind]: list2, ...size === void 0 ? {} : { size } };
 };
 function hierarchy(widgets) {
   const all = widgets.map((_, i) => i);
@@ -36413,8 +36413,8 @@ function arrange(kind, widgets) {
     const size = Math.max(40, 100 - STRIP_HEIGHT * strips.length);
     return stacked("rows", [...strips, typeof body === "number" ? { widget: body, size } : { ...body, size }]);
   };
-  const side = (list) => !list.length ? null : list.length <= 3 ? stacked("rows", list) : { rows: [{ widget: list[0], size: 45 }, { tabs: list.slice(1), size: 55 }] };
-  const grid = (list) => list.length ? stacked("rows", chunks(list, 2).map((row) => stacked("columns", row))) : null;
+  const side = (list2) => !list2.length ? null : list2.length <= 3 ? stacked("rows", list2) : { rows: [{ widget: list2[0], size: 45 }, { tabs: list2.slice(1), size: 55 }] };
+  const grid = (list2) => list2.length ? stacked("rows", chunks(list2, 2).map((row) => stacked("columns", row))) : null;
   if (kind === "map_focus" && map2 !== void 0) {
     const lines = chunks(numbers, 2).map((line) => stacked("columns", line, 14));
     const panel = rest2.length ? [stacked("tabs", rest2, Math.max(30, 100 - 14 * lines.length))] : [];
@@ -36667,14 +36667,14 @@ function filterRule(info2, name, condition2) {
     }
     return String(code);
   };
-  const list = (Array.isArray(c.value) ? c.value : c.value === void 0 ? [] : [c.value]).map(cast);
-  if (!list.length) throw new ArcGISError(`filter: no value for '${field.name}'.`, "bad_argument");
+  const list2 = (Array.isArray(c.value) ? c.value : c.value === void 0 ? [] : [c.value]).map(cast);
+  if (!list2.length) throw new ArcGISError(`filter: no value for '${field.name}'.`, "bad_argument");
   if (c.op === "in" || c.op === "not_in" || c.op === "!=") {
-    if (c.op === "in" && list.length === 1) return { ...rule({ type: "value", value: list[0] }), operator: "equal" };
-    return rule({ type: "values", values: list });
+    if (c.op === "in" && list2.length === 1) return { ...rule({ type: "value", value: list2[0] }), operator: "equal" };
+    return rule({ type: "values", values: list2 });
   }
-  if (list.length > 1) throw new ArcGISError(`filter '${c.op}' takes one value.`, "bad_argument");
-  return rule({ type: "value", value: list[0] });
+  if (list2.length > 1) throw new ArcGISError(`filter '${c.op}' takes one value.`, "bad_argument");
+  return rule({ type: "value", value: list2[0] });
 }
 function widgetFilter(info2, filter) {
   const entries = Object.entries(filter ?? {});
@@ -37700,9 +37700,9 @@ async function buildExperience(ctx, args, map2, home) {
         w = numberWidget(app2, await lyr(), root, s);
         break;
       case "details": {
-        const list = s.layer === void 0 ? await Promise.all(available.map((a) => layerFor(a.title))) : [await lyr()];
-        w = featureInfo(app2, list, root, s);
-        layer3 = list[0];
+        const list2 = s.layer === void 0 ? await Promise.all(available.map((a) => layerFor(a.title))) : [await lyr()];
+        w = featureInfo(app2, list2, root, s);
+        layer3 = list2[0];
         break;
       }
       case "text":
@@ -38772,14 +38772,14 @@ function tableFormatting(info2, spec) {
   if (!hs.length) return {};
   const byField = /* @__PURE__ */ new Map();
   for (const h of hs) byField.set(h.field, [...byField.get(h.field) ?? [], h]);
-  const pick3 = (list, key) => list.filter((h) => h[key]).reduceRight((other, h) => `IIf(${h.test}, '${h[key]}', ${other})`, "''");
-  const cells = [...byField].map(([field, list]) => {
+  const pick3 = (list2, key) => list2.filter((h) => h[key]).reduceRight((other, h) => `IIf(${h.test}, '${h[key]}', ${other})`, "''");
+  const cells = [...byField].map(([field, list2]) => {
     const f = (info2.fields ?? []).find((x) => x.name === field);
     const shown = f?.domain?.codedValues ? `DomainName($datapoint, '${field}')` : DATE_TYPES.has(f?.type) ? `Text($datapoint[${JSON.stringify(field)}], 'D MMM Y')` : `$datapoint[${JSON.stringify(field)}]`;
     return `    ${JSON.stringify(field)}: {
       displayText: ${shown},
-      textColor: ${pick3(list, "color")},
-      backgroundColor: ${pick3(list, "background")},
+      textColor: ${pick3(list2, "color")},
+      backgroundColor: ${pick3(list2, "background")},
       textAlign: 'left',
       iconName: '',
       iconAlign: '',
@@ -38846,7 +38846,7 @@ function groupedListWidget(l, spec, home, look = CLASSIC) {
   const arcade2 = { type: "arcadeItem", itemId: uuid5(), name: title, script, refreshInterval: 0 };
   const name = look.exec ? "color:#FFFFFF;font-size:13px;font-weight:500;" : "font-size:13px;font-weight:500;";
   const text2 = `<div style="align-items:center;display:flex;justify-content:space-between;padding:6px 5px;"><div style="${name}">{field/${group}}</div><div style="align-items:center;display:flex;gap:15px;">${stats.map((s) => `<div><span style="color:${s.color};font-size:14px;"><strong>{field/${s.name}}</strong></span> <span style="color:#A0AEC0;font-size:10px;"><span style="margin-left:2px;">${esc2(s.label)}</span></span></div>`).join("")}</div></div>`;
-  const list = {
+  const list2 = {
     ...widget("listWidget", title),
     ...spec.title ? { topCaption: caption(spec.title) } : {},
     datasets: [{
@@ -38867,7 +38867,7 @@ function groupedListWidget(l, spec, home, look = CLASSIC) {
     showFilter: false,
     text: text2
   };
-  return { list, arcade: arcade2, group };
+  return { list: list2, arcade: arcade2, group };
 }
 function tableWidget2(l, spec) {
   const fields = usefulFields(l.info, spec.fields);
@@ -39418,8 +39418,8 @@ function unknownLayoutKeys(spec, path = "layout") {
   }
   const o = spec;
   for (const kind of ["rows", "columns", "tabs"]) {
-    const list = o[kind];
-    if (Array.isArray(list)) list.forEach((child, i) => out.push(...unknownLayoutKeys(child, `${path}.${kind}[${i}]`)));
+    const list2 = o[kind];
+    if (Array.isArray(list2)) list2.forEach((child, i) => out.push(...unknownLayoutKeys(child, `${path}.${kind}[${i}]`)));
   }
   return out;
 }
@@ -40642,13 +40642,13 @@ async function pollJob(ctx, opts) {
 function stillRunning(status, job) {
   return { status: `still ${status} (check it with portal_item action=job_status, item_id + job_id + job_type)`, job };
 }
-async function mapLimit(list, limit, fn) {
-  const out = new Array(list.length);
+async function mapLimit(list2, limit, fn) {
+  const out = new Array(list2.length);
   let next = 0;
   const worker = async () => {
-    for (let i = next++; i < list.length; i = next++) out[i] = await fn(list[i], i);
+    for (let i = next++; i < list2.length; i = next++) out[i] = await fn(list2[i], i);
   };
-  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), list.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), list2.length) }, worker));
   return out;
 }
 
@@ -42524,13 +42524,13 @@ async function app(ctx, rawArgs, known) {
   if ((args.action ?? "create") === "templates") {
     const guide = KIND_GUIDE[kind];
     if (kind === "instant") {
-      const list = (await instantTemplates(ctx)).map(({ typeKeywords: _, ...t }) => t);
+      const list2 = (await instantTemplates(ctx)).map(({ typeKeywords: _, ...t }) => t);
       if (!args.template) {
-        return { kind, guide, templates: list, settings: "Give template to list that template's settings (the options create takes)." };
+        return { kind, guide, templates: list2, settings: "Give template to list that template's settings (the options create takes)." };
       }
       const wanted = args.template.toLowerCase().trim();
-      const tpl = list.find((t) => t.id === wanted || t.name === wanted || t.title.toLowerCase() === wanted);
-      if (!tpl) throw new ArcGISError(`No Instant Apps template '${args.template}'. Available: ${list.map((t) => t.name).join(", ")}`, "not_found");
+      const tpl = list2.find((t) => t.id === wanted || t.name === wanted || t.title.toLowerCase() === wanted);
+      if (!tpl) throw new ArcGISError(`No Instant Apps template '${args.template}'. Available: ${list2.map((t) => t.name).join(", ")}`, "not_found");
       return { kind, template: tpl, settings: await templateSettings(ctx, { ...tpl, typeKeywords: [] }) };
     }
     if (kind === "experience") return { kind, guide, templates: experienceTemplates(), build_from_widgets: EXB_WIDGET_HELP };
@@ -42917,8 +42917,8 @@ function findReferences(document, needles, maxDepth = 30) {
 }
 async function dependents(ctx, itemId) {
   const res = await ctx.request(`${base(ctx)}/content/items/${itemId}/dependencies/listDependentsTo`).catch(() => null);
-  const list = res?.list ?? [];
-  return list.map((d) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null, owner: d.owner ?? null }));
+  const list2 = res?.list ?? [];
+  return list2.map((d) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null, owner: d.owner ?? null }));
 }
 async function dataOf(ctx, id) {
   try {
@@ -42979,9 +42979,9 @@ async function impact(ctx, args) {
         references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
       }
     }
-    const list = await dependents(ctx, itemId);
-    truncated = list.length > maxItems;
-    for (const dependent of list.slice(0, maxItems)) {
+    const list2 = await dependents(ctx, itemId);
+    truncated = list2.length > maxItems;
+    for (const dependent of list2.slice(0, maxItems)) {
       const key = dependent.id;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -43531,7 +43531,7 @@ var scannedCount = (items) => items.length;
 var tool4 = defineTool({
   name: "portal_health",
   title: "Portal health report",
-  description: "A report a manager can hand upward: public items that should not be (including publicly editable layers, checked against the service's own capabilities), items nobody opened in N days, broken items whose data source is gone, items that spend credits or storage, duplicates, and items whose owner left the org. Each area is scored, and the report carries a written summary. Read-only.",
+  description: "The report a manager hands upward: public items that should not be (publicly editable layers checked against the service's own capabilities), stale, broken, credit-spending, duplicate, and items whose owner left. Scored per area, with a summary.",
   schema: external_exports.object({
     stale_days: external_exports.number().int().min(1).max(3650).optional().describe("Days without a view to count as stale; default 365"),
     max_items: external_exports.number().int().min(1).max(2e3).optional().describe("Items to scan; default 200"),
@@ -43546,7 +43546,7 @@ var tool4 = defineTool({
 var tool5 = defineTool({
   name: "portal_impact",
   title: "What breaks if this changes",
-  description: "Before you change or delete something: everything that references this item, layer or field, with the JSON path or dependency record that proves each link and a severity (will_break / will_degrade / informational), plus a summary a person can read. Give item_id, or layer_url (\u2026/FeatureServer/0) with an optional field name.",
+  description: "What breaks if this changes: every item that references this item, layer or field, with the JSON path or dependency record that proves each link, a severity (will_break / will_degrade / informational), and a readable summary.",
   schema: external_exports.object({
     item_id: external_exports.string().optional().describe("The item to measure (32-character id)"),
     layer_url: external_exports.string().optional().describe("A layer to measure: \u2026/FeatureServer or \u2026/FeatureServer/0"),
@@ -44138,13 +44138,13 @@ function projectGeometry(geometry2, from, to2) {
     return [lon, lat];
   };
   const round = (n) => Math.round(n * 1e6) / 1e6;
-  const walk = (list) => Array.isArray(list) ? list.map((pt) => {
+  const walk = (list2) => Array.isArray(list2) ? list2.map((pt) => {
     if (Array.isArray(pt) && pt.length >= 2) {
       const [x, y] = move(Number(pt[0]), Number(pt[1]));
       return [round(x), round(y), ...pt.slice(2)];
     }
     return walk(pt);
-  }) : list;
+  }) : list2;
   const out = { ...geometry2 };
   if ("points" in out) out.points = walk(out.points);
   if ("paths" in out) out.paths = walk(out.paths);
@@ -44289,9 +44289,9 @@ async function attachments(ctx, url2, args) {
     }));
     return { layer: p.name, features: groups3.length, groups: groups3, download: "Each url needs your sign-in (token)." };
   }
-  let list = ids;
-  if (!list.length) list = (await ctx.request(`${url2}/query`, { where: args.where, returnIdsOnly: true })).objectIds ?? [];
-  const capped2 = list.slice(0, MAX_PER_FEATURE_CALLS);
+  let list2 = ids;
+  if (!list2.length) list2 = (await ctx.request(`${url2}/query`, { where: args.where, returnIdsOnly: true })).objectIds ?? [];
+  const capped2 = list2.slice(0, MAX_PER_FEATURE_CALLS);
   const groups2 = await Promise.all(capped2.map(async (oid2) => {
     const res = await ctx.request(`${url2}/${oid2}/attachments`);
     return { object_id: oid2, attachments: (res.attachmentInfos ?? []).map((a) => attachmentCard(url2, oid2, a)) };
@@ -44300,7 +44300,7 @@ async function attachments(ctx, url2, args) {
     layer: p.name,
     features: groups2.length,
     groups: groups2,
-    truncated: list.length > capped2.length ? `only the first ${capped2.length} of ${list.length} features` : null
+    truncated: list2.length > capped2.length ? `only the first ${capped2.length} of ${list2.length} features` : null
   };
 }
 async function related(ctx, url2, args) {
@@ -44570,10 +44570,10 @@ function ringOf(g) {
   return { rings: [[[xmin, ymin], [xmin, ymax], [xmax, ymax], [xmax, ymin], [xmin, ymin]]] };
 }
 function read(args, boxesAsPolygons) {
-  const list = args.geometries ?? [];
-  if (!list.length) throw new ArcGISError("geometries is required, e.g. [[31.24, 30.04]] for a point.", "bad_argument");
-  if (list.length > MAX_GEOMETRIES) throw new ArcGISError(`At most ${MAX_GEOMETRIES} geometries per call.`, "too_many");
-  const parsed = list.map((g) => {
+  const list2 = args.geometries ?? [];
+  if (!list2.length) throw new ArcGISError("geometries is required, e.g. [[31.24, 30.04]] for a point.", "bad_argument");
+  if (list2.length > MAX_GEOMETRIES) throw new ArcGISError(`At most ${MAX_GEOMETRIES} geometries per call.`, "too_many");
+  const parsed = list2.map((g) => {
     const { geometry: geometry2, geometryType } = esriGeometry(g);
     return boxesAsPolygons && geometryType === "esriGeometryEnvelope" ? { geometry: ringOf(geometry2), geometryType: "esriGeometryPolygon" } : { geometry: geometry2, geometryType };
   });
@@ -44808,7 +44808,7 @@ async function members2(ctx, action, id, title, args) {
   if (!users.length) throw new ArcGISError("users (usernames) is required.", "bad_argument");
   if (users.length > MAX_USERS) throw new ArcGISError(`At most ${MAX_USERS} users per call.`, "too_many");
   const path = `${base(ctx)}/community/groups/${id}`;
-  const list = users.join(",");
+  const list2 = users.join(",");
   if (action === "remove_users") {
     requireConfirm(
       args.confirm,
@@ -44816,7 +44816,7 @@ async function members2(ctx, action, id, title, args) {
       { group: title, users },
       "They lose access to what is shared only with this group."
     );
-    const res2 = await ctx.request(`${path}/removeUsers`, { users: list });
+    const res2 = await ctx.request(`${path}/removeUsers`, { users: list2 });
     const notRemoved = res2.notRemoved ?? [];
     audit(ctx.props, { tool: "portal_groups", action, target: id, ok: !notRemoved.length, details: { users } });
     return {
@@ -44829,7 +44829,7 @@ async function members2(ctx, action, id, title, args) {
   }
   if (action === "invite_users") {
     const res2 = await ctx.request(`${path}/invite`, {
-      users: list,
+      users: list2,
       role: args.as_managers ? "group_admin" : "group_member",
       expiration: 20160
     });
@@ -44844,7 +44844,7 @@ async function members2(ctx, action, id, title, args) {
       next: "They see the invitation in ArcGIS (Groups > My invitations) and accept it."
     };
   }
-  const res = await ctx.request(`${path}/addUsers`, args.as_managers ? { admins: list } : { users: list });
+  const res = await ctx.request(`${path}/addUsers`, args.as_managers ? { admins: list2 } : { users: list2 });
   const notAdded = res.notAdded ?? [];
   audit(ctx.props, { tool: "portal_groups", action, target: id, ok: !notAdded.length, details: { users } });
   return {
@@ -46071,9 +46071,9 @@ function requireValid(expression, context, fields) {
 async function arcade(ctx, args) {
   const action = args.action ?? "check";
   if (action === "templates") {
-    const list = TEMPLATES.filter((t) => !args.context || t.context === args.context);
+    const list2 = TEMPLATES.filter((t) => !args.context || t.context === args.context);
     return {
-      templates: list.map((t) => ({ ...t, expression: fillTemplate(t.expression, args.values) })),
+      templates: list2.map((t) => ({ ...t, expression: fillTemplate(t.expression, args.values) })),
       placeholders: 'Fill {FIELD}-style placeholders with values, e.g. {"FIELD": "POP_2020"}.'
     };
   }
@@ -46147,9 +46147,9 @@ var MAX_BATCHES = 30;
 function asFeatures(rows) {
   return (rows ?? []).map((r) => r && typeof r === "object" && ("attributes" in r || "geometry" in r) ? r : { attributes: r });
 }
-function chunks2(list, size) {
+function chunks2(list2, size) {
   const out = [];
-  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  for (let i = 0; i < list2.length; i += size) out.push(list2.slice(i, i + size));
   return out;
 }
 var MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -47505,6 +47505,275 @@ var tool18 = defineTool({
   }
 });
 
+// src/tools/portal_recipe/handler.ts
+var RECIPES_TITLE = "MCP recipes";
+var RECIPES_KEYWORD = "arcgis-web-mcp-recipes";
+function recipeName(name) {
+  const clean = String(name ?? "").trim();
+  if (!/^[a-z0-9][a-z0-9 _-]{1,60}$/i.test(clean)) {
+    throw new ArcGISError("name must be 2-60 characters: letters, digits, spaces, - and _.", "bad_argument");
+  }
+  return clean.replace(/\s+/g, "-").toLowerCase();
+}
+async function recipeStore(ctx) {
+  const found = await ctx.request(`${base(ctx)}/search`, {
+    q: `owner:${ctx.props.username} title:"${RECIPES_TITLE}" typekeywords:"${RECIPES_KEYWORD}"`,
+    num: 5,
+    f: "json"
+  }).catch(() => null);
+  const hit = (found?.results ?? [])[0];
+  if (hit?.id) return String(hit.id);
+  const created = await ctx.request(`${base(ctx)}/content/users/${encodeURIComponent(ctx.props.username)}/addItem`, {
+    title: RECIPES_TITLE,
+    type: "Application",
+    typeKeywords: RECIPES_KEYWORD,
+    access: "private",
+    snippet: "Recipes saved by the ArcGIS Web MCP server: named sequences of tool calls.",
+    description: "Saved by portal_recipe. Each resource is one recipe. Private: only you can see it."
+  });
+  if (!created?.success || !created?.id) {
+    throw new ArcGISError(`Could not create the recipe item: ${JSON.stringify(created).slice(0, 300)}`, "recipe_store_failed");
+  }
+  return String(created.id);
+}
+function placeholdersIn(value, out = /* @__PURE__ */ new Set()) {
+  if (typeof value === "string") {
+    for (const m of value.matchAll(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g)) out.add(m[1]);
+  } else if (Array.isArray(value)) {
+    for (const one of value) placeholdersIn(one, out);
+  } else if (value && typeof value === "object") {
+    for (const one of Object.values(value)) placeholdersIn(one, out);
+  }
+  return out;
+}
+function substitute(value, params, missing) {
+  if (typeof value === "string") {
+    return value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (whole, key) => {
+      if (!(key in params)) {
+        missing.add(key);
+        return whole;
+      }
+      const given = params[key];
+      return typeof given === "string" ? given : JSON.stringify(given);
+    });
+  }
+  if (Array.isArray(value)) return value.map((one) => substitute(one, params, missing));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, params, missing)]));
+  }
+  return value;
+}
+async function readRecipe(ctx, storeId, name) {
+  const resource = await ctx.request(`${base(ctx)}/content/items/${storeId}/resources/${encodeURIComponent(recipeName(name))}.json`).catch(() => null);
+  const recipe2 = typeof resource === "string" ? (() => {
+    try {
+      return JSON.parse(resource);
+    } catch {
+      return null;
+    }
+  })() : resource;
+  if (!recipe2?.steps?.length) throw new ArcGISError(`No recipe named "${name}". Save it first, or list what is saved.`, "not_found");
+  return recipe2;
+}
+async function save(ctx, args) {
+  const name = recipeName(args.name);
+  const steps = args.steps ?? [];
+  if (!steps.length) throw new ArcGISError("steps is required: [{tool, args}] in the order they should run.", "bad_argument");
+  for (const [i, step] of steps.entries()) {
+    if (!step?.tool) throw new ArcGISError(`step ${i} has no tool name.`, "bad_argument");
+    if (step.tool === "portal_recipe") throw new ArcGISError(`step ${i} calls portal_recipe: a recipe cannot run recipes.`, "bad_argument");
+  }
+  const storeId = await recipeStore(ctx);
+  const recipe2 = {
+    name,
+    description: args.description ?? null,
+    steps,
+    updated: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  await addResource(ctx, storeId, `${name}.json`, JSON.stringify(recipe2, null, 2), "private");
+  audit(ctx.props, { tool: "portal_recipe", action: "save", target: name, ok: true, details: { steps: steps.length, store: storeId } });
+  const needed = [...placeholdersIn(steps)];
+  return {
+    saved: true,
+    name,
+    steps: steps.length,
+    store_item: storeId,
+    placeholders: needed,
+    next: needed.length ? `portal_recipe action=run name=${name} params={${needed.map((p) => `"${p}": ...`).join(", ")}}` : void 0
+  };
+}
+async function list(ctx, args) {
+  void args;
+  const storeId = await recipeStore(ctx);
+  const res = await ctx.request(`${base(ctx)}/content/items/${storeId}/resources`, { f: "json" }).catch(() => ({ resources: [] }));
+  const names = (res?.resources ?? []).map((r) => String(r.resource)).filter((n) => n.endsWith(".json"));
+  const recipes = [];
+  for (const file2 of names.slice(0, 50)) {
+    const stored = await ctx.request(`${base(ctx)}/content/items/${storeId}/resources/${encodeURIComponent(file2)}`).catch(() => null);
+    const recipe2 = typeof stored === "string" ? (() => {
+      try {
+        return JSON.parse(stored);
+      } catch {
+        return null;
+      }
+    })() : stored;
+    if (recipe2) recipes.push({
+      name: recipe2.name,
+      description: recipe2.description ?? null,
+      steps: recipe2.steps?.length ?? 0,
+      placeholders: [...placeholdersIn(recipe2.steps ?? [])],
+      updated: recipe2.updated ?? null
+    });
+  }
+  return { store_item: storeId, count: recipes.length, recipes };
+}
+async function show(ctx, args) {
+  const storeId = await recipeStore(ctx);
+  const recipe2 = await readRecipe(ctx, storeId, args.name ?? "");
+  return { store_item: storeId, ...recipe2, placeholders: [...placeholdersIn(recipe2.steps)] };
+}
+async function runStep(ctx, tool28, args, approved) {
+  try {
+    return await tool28.handle(ctx, args);
+  } catch (error62) {
+    if (!approved || error62?.code !== "confirm_required") throw error62;
+    return tool28.handle(ctx, { ...args, confirm: true });
+  }
+}
+async function run(ctx, args, tools) {
+  const storeId = await recipeStore(ctx);
+  const recipe2 = await readRecipe(ctx, storeId, args.name ?? "");
+  const params = args.params ?? {};
+  const approved = new Set(args.confirm_steps ?? []);
+  const limit = Math.max(1, Math.min(args.max_steps ?? recipe2.steps.length, recipe2.steps.length));
+  const results = [];
+  let stopped = null;
+  for (const [i, step] of recipe2.steps.slice(0, limit).entries()) {
+    const tool28 = tools.get(step.tool);
+    if (!tool28) {
+      results.push({
+        step: i,
+        tool: step.tool,
+        ok: false,
+        code: "tool_not_allowed",
+        error: `this deployment does not expose ${step.tool}`
+      });
+      stopped = { step: i, tool: step.tool, code: "tool_not_allowed" };
+      break;
+    }
+    const missing = /* @__PURE__ */ new Set();
+    const stepArgs = substitute(step.args ?? {}, params, missing);
+    if (missing.size) {
+      results.push({
+        step: i,
+        tool: step.tool,
+        ok: false,
+        code: "missing_param",
+        error: `no value for ${[...missing].join(", ")}`
+      });
+      stopped = { step: i, tool: step.tool, code: "missing_param" };
+      break;
+    }
+    try {
+      assertExposed(tool28, ctx.policy, stepArgs);
+    } catch (error62) {
+      const code = error62 instanceof ArcGISError ? error62.code : "exception";
+      results.push({
+        step: i,
+        tool: step.tool,
+        ok: false,
+        code,
+        error: error62 instanceof Error ? error62.message : String(error62)
+      });
+      stopped = { step: i, tool: step.tool, code };
+      break;
+    }
+    const started = Date.now();
+    try {
+      const data = await runStep(ctx, tool28, stepArgs, approved.has(i));
+      results.push({
+        step: i,
+        tool: step.tool,
+        label: step.label ?? null,
+        ok: true,
+        duration_ms: Date.now() - started,
+        data
+      });
+    } catch (error62) {
+      const code = error62 instanceof ArcGISError ? error62.code : "exception";
+      const preview = error62?.preview;
+      const confirmable = code === "confirm_required" && !approved.has(i);
+      results.push({
+        step: i,
+        tool: step.tool,
+        label: step.label ?? null,
+        ok: false,
+        code,
+        error: error62 instanceof Error ? error62.message : String(error62),
+        ...preview ? { preview } : {}
+      });
+      if (confirmable || code !== "confirm_required") {
+        stopped = { step: i, tool: step.tool, code, ...preview ? { preview } : {} };
+        break;
+      }
+      stopped = { step: i, tool: step.tool, code, ...preview ? { preview } : {} };
+      break;
+    }
+  }
+  const done = results.filter((r) => r.ok).length;
+  audit(ctx.props, {
+    tool: "portal_recipe",
+    action: "run",
+    target: recipe2.name,
+    ok: !stopped,
+    details: { steps_run: results.length, steps_ok: done, stopped_at: stopped?.step ?? null, store: storeId }
+  });
+  return {
+    name: recipe2.name,
+    store_item: storeId,
+    steps_total: recipe2.steps.length,
+    steps_run: results.length,
+    steps_ok: done,
+    completed: !stopped,
+    stopped_at: stopped?.step ?? null,
+    results,
+    ...stopped ? { stop: stopped, resume: `portal_recipe action=run name=${recipe2.name} confirm_steps=[${stopped.step}]` } : {}
+  };
+}
+async function recipe(ctx, args, tools) {
+  const action = args.action ?? "list";
+  if (action === "list") return list(ctx, args);
+  if (action === "show") return show(ctx, args);
+  if (action === "save") return save(ctx, args);
+  return run(ctx, args, tools);
+}
+
+// src/tools/portal_recipe/index.ts
+function recipeTool(tools) {
+  return defineTool({
+    name: "portal_recipe",
+    title: "Repeatable recipes",
+    description: "Save a named sequence of tool calls with {{placeholders}}, list and show what is saved, and run one with params. Every step is gated as if called directly, and a step that needs confirmation stops the run until you approve it.",
+    schema: external_exports.object({
+      action: external_exports.enum(["list", "show", "save", "run"]).optional().describe("Default list"),
+      name: external_exports.string().optional().describe("save/show/run: the recipe name"),
+      description: external_exports.string().optional().describe("save: what the recipe is for"),
+      steps: external_exports.array(external_exports.object({
+        tool: external_exports.string().describe("A portal_* tool name"),
+        args: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("Its arguments; may contain {{placeholder}}"),
+        label: external_exports.string().optional().describe("What this step is for, shown in the report")
+      })).optional().describe("save: the steps, in order"),
+      params: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("run: values for the placeholders"),
+      confirm_steps: external_exports.array(external_exports.number().int().min(0)).optional().describe("run: steps the user approved"),
+      max_steps: external_exports.number().int().min(1).max(50).optional().describe("run: stop after this many steps")
+    }),
+    annotations: WRITES,
+    readActions: ["list", "show"],
+    defaultAction: "list",
+    handle: (ctx, args) => recipe(ctx, args, tools)
+  });
+}
+
 // src/tools/portal_rest/handler.ts
 var READ_ONLY_POST = /* @__PURE__ */ new Set([
   "query",
@@ -48479,15 +48748,15 @@ function xlsformRows(title, specs, opts = {}) {
     let fullType = type;
     const named = [];
     if (LISTED.has(type)) {
-      const list = `${name}_list`;
-      fullType = `${type} ${list}`;
+      const list2 = `${name}_list`;
+      fullType = `${type} ${list2}`;
       if (!s.choices?.length) throw new ArcGISError(`${what} (${s.type}) needs choices.`, "bad_argument");
       const taken = /* @__PURE__ */ new Set();
       for (const c of s.choices) {
         const { value, label: text2, filter } = typeof c === "string" ? { value: c, label: c, filter: void 0 } : c;
         const choice = { name: choiceName(String(value), taken), label: String(text2 ?? value) };
         named.push(choice);
-        choices.push(filtered ? [list, choice.name, choice.label, filter] : [list, choice.name, choice.label]);
+        choices.push(filtered ? [list2, choice.name, choice.label, filter] : [list2, choice.name, choice.label]);
       }
     }
     questions.push({ spec: s, name, label, choices: named });
@@ -48983,7 +49252,12 @@ var BATCHABLE = [
   tool23,
   tool8
 ];
-var TOOLS = [...BATCHABLE, batchTool(new Map(BATCHABLE.map((t) => [t.name, t])))];
+var BY_NAME = new Map(BATCHABLE.map((t) => [t.name, t]));
+var TOOLS = [
+  ...BATCHABLE,
+  recipeTool(BY_NAME),
+  batchTool(new Map(BATCHABLE.map((t) => [t.name, t])))
+];
 function progressTo(extra) {
   const token = extra?.mcpReq?._meta?.progressToken;
   const notify = extra?.mcpReq?.notify;

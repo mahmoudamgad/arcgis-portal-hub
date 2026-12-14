@@ -5,10 +5,7 @@ import { health } from "./handler";
 export const tool = defineTool({
 	name: "portal_health",
 	title: "Portal health report",
-	description: "A report a manager can hand upward: public items that should not be (including publicly editable layers, "
-		+ "checked against the service's own capabilities), items nobody opened in N days, broken items whose data source is "
-		+ "gone, items that spend credits or storage, duplicates, and items whose owner left the org. Each area is scored, "
-		+ "and the report carries a written summary. Read-only.",
+		description: "The report a manager hands upward: public items that should not be (publicly editable layers checked against the service's own capabilities), stale, broken, credit-spending, duplicate, and items whose owner left. Scored per area, with a summary.",
 	schema: z.object({
 		stale_days: z.number().int().min(1).max(3650).optional().describe("Days without a view to count as stale; default 365"),
 		max_items: z.number().int().min(1).max(2000).optional().describe("Items to scan; default 200"),

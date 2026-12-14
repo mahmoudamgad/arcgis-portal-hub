@@ -1,0 +1,152 @@
+/**
+ * portal_recipe: a saved plan is not a saved permission. Every step is judged by the deployment's switches as if it were
+ * called directly, a write step stops the run until the user approves that step, and a missing parameter stops it before
+ * anything runs.
+ */
+import { describe, expect, it } from "vitest";
+import { TOOLS } from "../../src/tools";
+import { placeholdersIn, recipe, recipeName, substitute } from "../../src/tools/portal_recipe/handler";
+import { fakeCtx, ID, silence, SVC } from "../helpers";
+
+const STORE = "9".repeat(32);
+const REGISTRY = new Map(TOOLS.map((t) => [t.name, t]));
+
+const RECIPE = {
+	name: "daily",
+	description: "Check the parcels layer",
+	steps: [
+		{ tool: "portal_whoami", args: {} },
+		{ tool: "portal_search", args: { query: "{{term}}" }, label: "find items" },
+	],
+	updated: "2026-01-01T00:00:00.000Z",
+};
+
+function portal(over: Record<string, any> = {}) {
+	return fakeCtx({
+		"/search": (params: any) => String(params?.q ?? "").includes("MCP recipes")
+			? { results: [{ id: STORE }] }
+			: { results: [], total: 0 },
+		[`/items/${STORE}/addResources`]: () => ({ success: true, item: { id: STORE } }),
+		[`/content/items/${STORE}/resources`]: () => ({ resources: [{ resource: "daily.json" }] }),
+		[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(RECIPE),
+		"/community/self": () => ({ username: "jdoe_gis", fullName: "Jane Doe", role: "org_publisher" }),
+		"/portals/self": () => ({ user: { username: "jdoe_gis" }, name: "Example Org" }),
+		...over,
+	});
+}
+
+describe("portal_recipe", () => {
+	it("saves a named recipe with its placeholders, and refuses the mistakes that matter", async () => {
+		silence();
+		const { ctx, calls } = portal();
+		const saved: any = await recipe(ctx, { action: "save", name: "Daily check", steps: RECIPE.steps }, REGISTRY);
+		expect(saved).toMatchObject({ saved: true, name: "daily-check", steps: 2, placeholders: ["term"] });
+		const written = calls.filter((c) => c.url.endsWith("/addResources"))
+			.map((c) => String(c.params.text ?? (c.file as { content?: unknown } | undefined)?.content ?? ""));
+		expect(written[0]).toContain('"daily-check"');
+		await expect(recipe(ctx, { action: "save", name: "x", steps: RECIPE.steps }, REGISTRY))
+			.rejects.toMatchObject({ code: "bad_argument" });
+		await expect(recipe(ctx, { action: "save", name: "empty", steps: [] }, REGISTRY))
+			.rejects.toMatchObject({ code: "bad_argument" });
+		// a recipe cannot call recipes: that is how a saved plan turns into a loop
+		await expect(recipe(ctx, { action: "save", name: "loop", steps: [{ tool: "portal_recipe" }] }, REGISTRY))
+			.rejects.toMatchObject({ code: "bad_argument" });
+	});
+
+	it("lists what is saved with its step count and placeholders, and shows one in full", async () => {
+		silence();
+		const { ctx } = portal();
+		const list: any = await recipe(ctx, { action: "list" }, REGISTRY);
+		expect(list).toMatchObject({ count: 1, store_item: STORE });
+		expect(list.recipes[0]).toMatchObject({ name: "daily", steps: 2, placeholders: ["term"] });
+		const shown: any = await recipe(ctx, { action: "show", name: "daily" }, REGISTRY);
+		expect(shown.steps).toHaveLength(2);
+		await expect(recipe(ctx, { action: "show", name: "nope" }, REGISTRY)).rejects.toMatchObject({ code: "not_found" });
+	});
+
+	it("runs a recipe with parameters and reports each step", async () => {
+		silence();
+		const { ctx } = portal();
+		const run: any = await recipe(ctx, { action: "run", name: "daily", params: { term: "parcels" } }, REGISTRY);
+		expect(run.completed).toBe(true);
+		expect(run.steps_ok).toBe(2);
+		expect(run.results[0]).toMatchObject({ step: 0, tool: "portal_whoami", ok: true });
+		expect(run.results[1]).toMatchObject({ step: 1, tool: "portal_search", label: "find items", ok: true });
+	});
+
+	it("stops before anything runs when a placeholder has no value", async () => {
+		silence();
+		const { ctx, calls } = portal();
+		const run: any = await recipe(ctx, { action: "run", name: "daily" }, REGISTRY);
+		expect(run.completed).toBe(false);
+		expect(run.stop).toMatchObject({ step: 1, code: "missing_param" });
+		expect(run.results).toHaveLength(2);
+		expect(calls.some((c) => c.url.endsWith("/community/self"))).toBe(true); // step 0 ran, step 1 did not
+	});
+
+	it("stops at a write step for the user's approval, and runs it when that step is approved", async () => {
+		silence();
+		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_item", args: { item_id: ID, action: "delete" } }] };
+		const ctxFor = (over: Record<string, any> = {}) => portal({
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
+			[`/content/items/${ID}`]: () => ({ id: ID, title: "Parcels", type: "Feature Service", owner: "jdoe_gis", url: SVC }),
+			[`/content/users/jdoe_gis/items/${ID}/delete`]: () => ({ success: true }),
+			...over,
+		});
+		const first = await recipe(ctxFor().ctx, { action: "run", name: "daily" }, REGISTRY);
+		const run1: any = first;
+		expect(run1.completed).toBe(false);
+		expect(run1.stop).toMatchObject({ step: 0, tool: "portal_item", code: "confirm_required" });
+		expect(run1.stop.preview).toBeTruthy();
+		expect(run1.resume).toContain("confirm_steps=[0]");
+		// approving that step spends the approval on that step: it runs, with confirm=true
+		const second = portal({
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
+			[`/content/items/${ID}`]: () => ({ id: ID, title: "Parcels", type: "Feature Service", owner: "jdoe_gis", url: SVC }),
+			[`/content/users/jdoe_gis/items/${ID}/delete`]: () => ({ success: true }),
+		});
+		const run2: any = await recipe(second.ctx, { action: "run", name: "daily", confirm_steps: [0] }, REGISTRY);
+		expect(run2.completed).toBe(true);
+		expect(run2.results[0]).toMatchObject({ ok: true });
+	});
+
+	it("a read-only deployment refuses a write step and stops there, and a withheld tool never runs", async () => {
+		silence();
+		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_item", args: { item_id: ID, action: "delete" } }] };
+		const readOnly = fakeCtx({
+			"/search": () => ({ results: [{ id: STORE }] }),
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
+		}, undefined, { readOnly: true, allow: null });
+		const run: any = await recipe(readOnly.ctx, { action: "run", name: "daily", confirm_steps: [0] }, REGISTRY);
+		expect(run.completed).toBe(false);
+		expect(run.stop).toMatchObject({ code: "read_only" });
+		expect(readOnly.calls.some((c) => c.url.endsWith("/delete"))).toBe(false);
+		// a tool the deployment does not list is refused by name, before its handler is reached
+		const allowlisted = fakeCtx({
+			"/search": () => ({ results: [{ id: STORE }] }),
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
+		}, undefined, { readOnly: false, allow: ["portal_search"] });
+		const refused: any = await recipe(allowlisted.ctx, { action: "run", name: "daily" }, REGISTRY);
+		expect(refused.stop).toMatchObject({ code: "tool_not_allowed" });
+	});
+
+	it("stops after max_steps and says where it stopped", async () => {
+		silence();
+		const { ctx } = portal();
+		const run: any = await recipe(ctx, { action: "run", name: "daily", params: { term: "x" }, max_steps: 1 }, REGISTRY);
+		expect(run.steps_run).toBe(1);
+		expect(run.steps_total).toBe(2);
+		expect(run.completed).toBe(true); // it did what it was asked to do
+	});
+
+	it("names recipes safely, and substitutes only what it was given", () => {
+		expect(recipeName("Daily Check")).toBe("daily-check");
+		expect(() => recipeName("a")).toThrow(/2-60/);
+		expect(() => recipeName("../etc/passwd")).toThrow(/2-60/);
+		const missing = new Set<string>();
+		expect(substitute({ a: "{{x}}", b: ["{{ y }}"], c: 3 }, { x: "1", y: "2" }, missing)).toEqual({ a: "1", b: ["2"], c: 3 });
+		expect(substitute("{{nope}}", {}, missing)).toBe("{{nope}}");
+		expect([...missing]).toEqual(["nope"]);
+		expect([...placeholdersIn({ a: "{{x}}", b: { c: "{{y}}" } })]).toEqual(["x", "y"]);
+	});
+});

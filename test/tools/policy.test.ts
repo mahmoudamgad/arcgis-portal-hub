@@ -159,7 +159,7 @@ describe("the deployment switches", () => {
 		expect(hidden).toEqual(["portal_item_clone", "portal_item_create", "portal_item_data_update", "portal_layer",
 			"portal_publish", "portal_share"]);
 		expect(listed).toContain("portal_batch"); // reads in one request still work
-		expect(listed).toHaveLength(24);
+		expect(listed).toHaveLength(25);
 		await close();
 	});
 
