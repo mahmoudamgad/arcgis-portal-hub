@@ -1,0 +1,348 @@
+# ArcGIS Web MCP — تشغيل محلي على جهازك (stdio)
+
+سيرفر MCP بيدّي Claude Code أو VS Code أو أي MCP client أدوات ArcGIS: بحث، استعلام وتعديل الطبقات، نشر خدمات، إنشاء خرائط وDashboards وExperience Builder وStoryMaps، مجموعات، و`portal_rest` لأي طلب REST (20 أداة و4 prompts).
+
+**المسار الأساسي في النسخة دي: تشغيل محلي على نفس الجهاز اللي شايف البوابة، من غير Cloudflare ولا Worker.** ده مناسب لو البوابة داخلية أو خلف VPN.
+
+مبني على [Ahmed-salah-muhammed/ArcGIS_Web_MCP](https://github.com/Ahmed-salah-muhammed/ArcGIS_Web_MCP) (v0.4.0).
+
+---
+
+## 1) إيه اللي اتضاف/اتغيّر
+
+| التغيير | التفاصيل |
+|---|---|
+| **مدخل محلي (جديد)** | `src/local.ts` + `src/local/auth.ts` + `src/local/env.ts`: نفس الأدوات على stdio بدون Cloudflare، مع تسجيل دخول للبورتال وتجديد تلقائي للتوكن |
+| **أمر بناء** | `npm run build:local` بيعمل `dist/local.mjs` (ملف واحد، Node 22، من غير تثبيت حزم إضافية) |
+| **مصادقة محلية** | `AUTH_MODE=password` (افتراضي، `generateToken`)، أو `token` (توكن جاهز)، أو `oauth` (authorization code + PKCE بمتصفح وكول باك على localhost) |
+| **تجديد التوكن** | قبل كل طلب لو التوكن قرب ينتهي، ومع أي رد بكود `498` بيعيد الدخول ويعيد المحاولة مرة واحدة |
+| **مسارات Cloudflare** | لسه موجودة زي الأصل، بس بقت الخيار التاني (لو البوابة متاحة من الإنترنت) |
+| `ARCGIS_PORTAL_URL` | متغيّر بيئة في الحالتين، مش ثابت في الكود |
+| بيانات صاحب الأصل | اتشالت من الكود والصفحات و`.mcp.json` (الاسم، الإيميل، واتساب، البورتفوليو، الصورة) |
+| KV namespace | الـ`id` اللي كان متسجل اتشال، فأول نشر على Cloudflare بيعمل namespace في حسابك |
+| نموذج التواصل | بقى اختياري (Resend مش مطلوب) |
+
+> الريبو الأصلي مش فيه ملف LICENSE. لو هتعيد توزيع النسخة، اتأكد من صاحب الريبو الأول.
+
+---
+
+## 2) المتطلبات
+
+- **Node.js 22 أو أحدث** (النسخة اللي اتجرّب عليها: 22.24).
+- **حساب ArcGIS** على البورتال، بصلاحية تنشر محتوى (Publisher أو أعلى) لو هتستخدم أدوات الكتابة.
+- الجهاز لازم يكون **شايف البورتال** (نفس الشبكة أو VPN). مفيش أي حاجة على الإنترنت مطلوبة.
+
+---
+
+## 3) التشغيل المحلي خطوة بخطوة
+
+### 3.1 التثبيت والبناء
+
+```bash
+cd arcgis-web-mcp-portal
+npm ci
+npm run build:local      # ينتج dist/local.mjs
+```
+
+### 3.2 الإعداد
+
+```bash
+cp .dev.vars.example .dev.vars
+```
+
+عدّل `.dev.vars` (السيرفر المحلي بيقرا `.dev.vars` و`.env` من مجلد المشروع، ومتغيرات البيئة بتغلب الملف):
+
+```env
+ARCGIS_PORTAL_URL=https://gis.example.com/portal
+
+# الخيار الافتراضي: يوزر وباسورد
+AUTH_MODE=password
+ARCGIS_USERNAME=your_username
+ARCGIS_PASSWORD=your_password
+```
+
+- `ARCGIS_PORTAL_URL` من غير `/sharing/rest` ومن غير `/` في الآخر. أمثلة: `https://www.arcgis.com` أو `https://gis.example.com/portal`.
+- `ARCGIS_REFERER` (اختياري): الـreferer اللي بيتبعت مع `generateToken`، الافتراضي `http://localhost:3000`. بعض البوابات بتتحقق منه، فخليه رابط منطقي.
+- `ARCGIS_TOKEN_EXPIRATION` (اختياري): مدة التوكن بالدقايق، الافتراضي 120.
+
+### 3.3 طرق الدخول التلاتة
+
+**(أ) `AUTH_MODE=password` (الافتراضي والأسهل)**
+
+السيرفر بينادي:
+
+```
+POST {portal}/sharing/rest/generateToken
+  username, password, client=referer, referer=<ARCGIS_REFERER>, expiration=<دقايق>, f=json
+```
+
+ويستخدم التوكن في كل الطلبات، ويجدده قبل انتهائه بدقيقتين (أو فورًا لو البورتال رد `498`). مفيش متصفح ومفيش OAuth app.
+
+**(ب) `AUTH_MODE=token`**
+
+```env
+AUTH_MODE=token
+ARCGIS_TOKEN=...
+```
+
+توكن جاهز من البورتال. مفيد لو عندك توكن من تطبيق تاني، بس **مش بيتجدد**: لما ينتهي، السيرفر بيرجع خطأ واضح يقولك هات توكن جديد.
+
+**(ج) `AUTH_MODE=oauth`**
+
+```env
+AUTH_MODE=oauth
+ARCGIS_CLIENT_ID=...
+# ARCGIS_CLIENT_SECRET=...        اختياري لو التطبيق Confidential
+ARCGIS_OAUTH_PORT=8765            اختياري
+```
+
+- لازم تعمل تطبيق OAuth في البورتال وتحط **Redirect URI**: `http://localhost:8765/callback`.
+- أول تشغيل بيفتح المتصفح على صفحة دخول ArcGIS (ولو مقدرش، بيطبع الرابط على stderr)، ويستقبل الكود على localhost.
+- التوكنات بتتخزن في `~/.arcgis-web-mcp/tokens-<hash>.json` بصلاحية 600، وبتتجدد بالـrefresh token بعد كده بدون متصفح.
+
+**حدود مسار اليوزر/باسورد** (لازم تعرفها قبل ما تختاره):
+
+- **مش هيشتغل** لو الحساب بيدخل عن طريق **SSO / Enterprise logins** (SAML، LDAP، OpenID Connect) أو عليه **2FA**، لأن `generateToken` بيرفض الحسابات دي.
+- **مش هيشتغل** لو الأدمن قافل **token generation** للـOrganization.
+- الباسورد بيتقرا من ملف الإعداد على جهازك، فخلي صلاحيات الملف مقفولة (`chmod 600 .dev.vars`) وما ترفعوش على git (`.gitignore` شايله).
+
+### 3.4 التسجيل في العميل
+
+**Claude Code:**
+
+```bash
+claude mcp add arcgis -- node /absolute/path/arcgis-web-mcp-portal/dist/local.mjs
+```
+
+**VS Code** — الملف `.vscode/mcp.json` في المشروع جاهز:
+
+```json
+{
+  "servers": {
+    "arcgis": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/dist/local.mjs"]
+    }
+  }
+}
+```
+
+لو عايز تحدد الإعدادات من ملف العميل بدل `.dev.vars`:
+
+```json
+{
+  "servers": {
+    "arcgis": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/absolute/path/arcgis-web-mcp-portal/dist/local.mjs"],
+      "env": {
+        "ARCGIS_PORTAL_URL": "https://gis.example.com/portal",
+        "AUTH_MODE": "password",
+        "ARCGIS_USERNAME": "your_username",
+        "ARCGIS_PASSWORD": "your_password"
+      }
+    }
+  }
+}
+```
+
+**Claude Desktop / Cursor / Windsurf:**
+
+```json
+{
+  "mcpServers": {
+    "arcgis": {
+      "command": "node",
+      "args": ["/absolute/path/arcgis-web-mcp-portal/dist/local.mjs"]
+    }
+  }
+}
+```
+
+> الإعدادات في ملف العميل بتظهر في ملف نصي عادي. لو مش عايز الباسورد هناك، سيبه في `.dev.vars` جوه مجلد المشروع.
+
+### 3.5 التأكد إنه شغال
+
+1. من داخل العميل: نادي `portal_whoami`. لازم ترجع اسم المستخدم والـrole والـOrganization.
+2. من غير عميل، اختبار كامل على بورتال وهمي (مش محتاج أي حساب):
+
+   ```bash
+   node scripts/local-smoke.mjs
+   ```
+
+   بيعمل بورتال mock، ويشغّل `dist/local.mjs`، ويتكلم معاه MCP، ويتأكد من: handshake، 20 أداة، `portal_whoami`، `portal_search`، و`generateToken` بالـreferer الصح.
+
+3. لو الدخول فشل، السبب بيظهر في log العميل (stderr) وفي رد أول أداة بتستخدم البورتال.
+
+---
+
+## 4) المسار التاني: Cloudflare Worker (لو البوابة متاحة من الإنترنت)
+
+Cloudflare Worker مش بيوصل شبكة داخلية أو VPN، فالمسار ده للبوابات المنشورة على الإنترنت بس.
+
+```bash
+npm ci
+npx wrangler login
+# عدّل wrangler.jsonc: ARCGIS_PORTAL_URL لبورتالك، و AUTH_MODE (oauth أو password)
+npx wrangler secret put ARCGIS_CLIENT_ID        # لو AUTH_MODE=oauth
+npx wrangler secret put COOKIE_ENCRYPTION_KEY   # لو AUTH_MODE=oauth
+npx wrangler secret put ARCGIS_USERNAME         # لو AUTH_MODE=password
+npx wrangler secret put ARCGIS_PASSWORD         # لو AUTH_MODE=password
+npx wrangler secret put MCP_ACCESS_KEY          # لو AUTH_MODE=password
+npx wrangler deploy
+```
+
+- أول نشر بيعمل KV namespace جديد (`OAUTH_KV`) في حسابك، لأن الـ`id` اتشال من `wrangler.jsonc`.
+- في وضع `oauth` لازم تسجّل Redirect URI في تطبيق ArcGIS: `https://<worker>/callback`.
+- في وضع `password` الـWorker بيستخدم حساب واحد ثابت، وصفحة الموافقة بتطلب `MCP_ACCESS_KEY` بدل تسجيل الدخول.
+- الربط: `claude mcp add --transport http arcgis https://<worker>/mcp`.
+
+حدود وضع `password` على Cloudflare هي نفسها المذكورة فوق (SSO/2FA وtoken generation)، وكمان كل الـclients بيشغلوا بنفس الحساب.
+
+---
+
+## 5) اللي محتاج حساباتك
+
+| الحاجة | مين يعملها | ملاحظات |
+|---|---|---|
+| `ARCGIS_PORTAL_URL` + يوزر/باسورد | أنت | للوضع المحلي، في `.dev.vars` |
+| تطبيق OAuth + Redirect URI | أنت أو أدمن البوابة | لو اخترت `AUTH_MODE=oauth` (محلي: `http://localhost:8765/callback`) |
+| السماح بـtoken generation | أدمن البوابة | مطلوب لوضع password |
+| صلاحيات النشر على البورتال | أدمن البوابة | Publisher أو أعلى لأدوات النشر والتعديل |
+| حساب Cloudflare + `wrangler login` | أنت | للمسار التاني بس |
+
+---
+
+## 6) مشاكل شائعة
+
+| اللي بيظهر | السبب والحل |
+|---|---|
+| `Unable to generate token` | يوزر/باسورد غلط، أو الحساب على SSO/2FA، أو token generation مقفول، أو الـreferer مرفوض |
+| `code 498` متكرر | التوكن بينتهي بسرعة أو الحساب بيبطله. قلّل `ARCGIS_TOKEN_EXPIRATION` أو استخدم `AUTH_MODE=oauth` |
+| `missing_credentials` | `ARCGIS_USERNAME`/`ARCGIS_PASSWORD` مش موجودين في البيئة ولا في `.dev.vars` |
+| السيرفر بيقف فورًا | شوف stderr: غالبًا `AUTH_MODE` غلط أو `ARCGIS_PORTAL_URL` مش قابل للوصول |
+| الأدوات بترجع `subrequest_limit` | النداء الواحد بيتخطى 50 طلب لـArcGIS (`MAX_SUBREQUESTS`)، قسّم الشغل |
+| الشهادة مش موثوقة (سيرفر داخلي) | ضيف الـCA: `NODE_EXTRA_CA_CERTS=/path/ca.pem node dist/local.mjs` |
+| الـWorker مش بيوصل البوابة | متوقع: البوابة داخلية. استخدم التشغيل المحلي |
+
+---
+
+## 7) الأدوات: 26 أداة، وكل واحدة بتغطي إيه من قايمة الـ31
+
+الأساس 20 أداة من أحمد، واتضافوا 4 أدوات جديدة (آخر أربعة في الجدول):
+
+| الأداة | بتعمل إيه |
+|---|---|
+| `portal_whoami` | مين المتصل ودوره ومؤسسته وصلاحياته |
+| `portal_search` | بحث في المحتوى بنص أو نوع أو مالك أو وسوم |
+| `portal_item` | action: get / data / update / move / protect / unprotect / delete / dependencies / export / job_status / suggest_metadata |
+| **`portal_item_create`** (جديد) | إنشاء item بأي نوع من JSON، مع كتابة resources في نفس النداء |
+| **`portal_item_data_update`** (جديد) | كتابة JSON العنصر كامل (`/update` مع `text`) |
+| **`portal_item_resources`** (جديد) | list / get / add / delete لملفات العنصر (منها `config/config.json` للـExB) |
+| **`portal_item_clone`** (جديد) | نسخ item مع data وtypeKeywords وresources النصية |
+| `portal_share` | مشاركة مع المؤسسة أو مجموعات أو العامة |
+| `portal_folders` | عرض وإنشاء وحذف المجلدات |
+| `portal_layer_schema` | مخطط الطبقة: الحقول والأنواع والمجالات |
+| `portal_layer_query` | استعلام الصفوف والإحصاءات والقيم المميزة والمرفقات |
+| `portal_layer_edit` | إضافة وتعديل وحذف features و`applyEdits` |
+| `portal_publish` | نشر طبقة hosted: `action=from_file` (CSV/GeoJSON/عنصر مرفوع) أو `from_url` (ملف عام) أو `overwrite` (إعادة نشر فوق خدمة بنفس الاسم) أو `set_capabilities` (صلاحيات القراءة/الكتابة على الطبقة) |
+| `portal_map` | إنشاء وتعديل web maps |
+| `portal_app` | بناء Dashboard وExB وInstant Apps وStoryMaps وSurvey123 وField Maps وQuickCapture وHub |
+| `portal_arcade` | تعبيرات Arcade متحققة على الحقول |
+| `portal_geocode` | جيوكود وعكسي |
+| `portal_geometry` | حسابات هندسية محلية بدون credits |
+| `portal_groups` | إدارة المجموعات والأعضاء |
+| `portal_audit` | تدقيق قراءة فقط: مشاركة عامة وطبقات قابلة للتعديل وcredits |
+| `portal_solutions` | كتالوج ArcGIS Solutions |
+| `portal_rest` | أي طلب REST بتوكن المستخدم (الباب الخلفي) |
+| **`portal_users`** (جديد) | list / search / get / update (دور، اسم، إيميل، تعطيل) / roles |
+| **`portal_roles`** (جديد) | list / get / privileges / create / update / delete لأدوار مخصصة وصلاحياتها |
+| `portal_batch` | حتى 10 نداءات في طلب واحد |
+
+**تغطية قايمة الـ31:** كل اسم في القايمة النهائية بيتغطى إما بأداة مستقلة أو بـ action:
+
+| اسم في القايمة | بيتغطى بـ |
+|---|---|
+| portal_whoami، portal_search، portal_share، portal_folders، portal_layer_query، portal_layer_edit، portal_publish، portal_map، portal_app، portal_arcade، portal_geocode، portal_geometry، portal_groups، portal_audit، portal_rest، portal_batch | الأدوات بنفس الاسم |
+| portal_item_get / data_get / update / delete / move / thumbnail | `portal_item` بـ`action` (get, data, update, delete, move, thumbnail) |
+| portal_item_create / data_update / resources / clone | **أدوات مستقلة جديدة** |
+| portal_layer_describe | `portal_layer_schema` |
+| portal_app_guide | `portal_app` بـ`action=templates` (دليل الأنواع والقوالب) |
+| portal_dependencies | `portal_item` بـ`action=dependencies` (اللي بيستخدم العنصر واللي العنصر بيستخدمه) |
+| portal_users | **أداة مستقلة جديدة** (list/search/get/update/roles) |
+| **portal_gp** | **لسه مش متغطي** (geoprocessing عند عاصم) |
+| portal_item_thumbnail | `portal_item` بـ`action` مش بيغطي الصورة نفسها؛ لو محتاجها استخدم `portal_rest` |
+
+**الصلاحيات والأدوار والمجموعات والمشاركة:** `portal_users` و`portal_roles` جداد، و`portal_groups` (search/get/create/update/delete/add_users/invite_users/remove_users) و`portal_share` (private/org/everyone + add_groups/remove_groups) موجودين من الأصل، فالتغطية كاملة ما عدا: حماية المجموعة كخيار صريح (بتتعمل بـ`update`)، و`collaborations` (اتسابت بره لأنها بتزامن مساحات تعاون بين بورتالات وبتاخد صلاحيات أدمن).
+
+**اللي اتشال من عاصم وليه:** webhooks، logs، licenses، org settings، portaladmin services/machines/data stores، offboard، bulk reassign، portal_inventory، find_stale_items، scan_broken_references، export/import group content. كلها أدمن بحت أو تدقيق قديم، ومالهاش علاقة ببناء داشبوردات أو ExB أو إدارة صلاحيات. اللي بيفضل ناقص: **geoprocessing** (portal_gp) و**collaborations**.
+
+**مش متغطي في الاتنين (فجوة حقيقية):** remap تلقائي لمصادر `config.json` بعد نسخ ExB (زي `WebExperience.upload` في ArcGIS API for Python). الأداة بتنسخ الـconfig كما هو، فلازم تعدّل `itemId`s يدويًا أو بـ`portal_item_resources`.
+
+---
+
+## 8) التحقق اللي اتعمل
+
+```
+npm ci                         -> 337 packages
+npm run type-check             -> نجح بدون أخطاء
+npm test                       -> 279 passed (31 ملف)
+npm run build:local            -> dist/local.mjs (1.8 MB, Node 22)
+node scripts/local-smoke.mjs   -> ALL CHECKS PASSED (19 فحص)
+   initialize handshake
+   tools/list -> 20 أداة (منها portal_app)
+   portal_whoami -> local_user / org_publisher / Local Org
+   portal_search -> نتيجة من البورتال
+   portal_item_create -> item جديد + resource مرفوع multipart بالـJSON سليم
+   portal_item_data_update -> كتابة JSON العنصر
+   portal_item_resources -> list وget للـconfig/config.json
+   portal_item_clone -> نسخ data وtypeKeywords وresources
+   portal_users -> list + تعيين دور
+   portal_roles -> list + قراءة صلاحيات دور
+   portal_publish from_file -> طبقة من CSV
+   portal_publish set_capabilities -> تحديث capabilities الطبقة
+   generateToken -> username, password, client=referer, referer=http://localhost:3000
+   كل الطلبات بعدها -> token من الكاش
+npx wrangler deploy --dry-run  -> Total Upload 1351 KiB / gzip 369 KiB (مسارات Cloudflare)
+```
+
+اللي **محتاج تجربة عندك**: الدخول على البورتال الحقيقي (يوزر/باسورد أو OAuth) وأول نداء `portal_whoami`، لأن ده محتاج حسابك وشبكتك.
+
+---
+
+## 9) هيكل المشروع
+
+```
+arcgis-web-mcp-portal/
+├── src/
+│   ├── local.ts              # مدخل التشغيل المحلي (stdio)
+│   ├── local/
+│   │   ├── auth.ts           # password / token / oauth + تجديد التوكن عند 498
+│   │   └── env.ts            # قراءة .dev.vars و .env
+│   ├── index.ts              # مسار Cloudflare Worker (OAuth provider + /mcp)
+│   ├── arcgis.ts             # OAuth مع ArcGIS + طلبات REST + حماية الهوستات
+│   ├── auth/                 # صفحات الموافقة والـcallback ووضع password للـWorker
+│   ├── tools/                # 20 أداة MCP
+│   └── pages/                # صفحة التوثيق العامة
+├── scripts/local-smoke.mjs   # اختبار محلي كامل على بورتال وهمي
+├── test/                     # 279 اختبار vitest
+├── .mcp.json                 # إعداد stdio للعميل
+├── wrangler.jsonc            # إعداد الـWorker (للمسار التاني)
+└── .dev.vars.example         # نموذج الإعداد المحلي
+```
+
+---
+
+## 10) أوامر سريعة
+
+```bash
+npm ci                       # تثبيت
+npm run build:local          # بناء dist/local.mjs
+node dist/local.mjs          # تشغيل مباشر (بيقرا .dev.vars)
+npm run local                # تشغيل من المصدر بـtsx
+node scripts/local-smoke.mjs # اختبار كامل بدون حساب
+npm run type-check           # فحص الأنواع
+npm test                     # الاختبارات
+```

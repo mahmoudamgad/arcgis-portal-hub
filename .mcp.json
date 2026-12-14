@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "arcgis": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/dist/local.mjs"]
+    }
+  }
+}
