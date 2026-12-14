@@ -23,7 +23,9 @@ export const tool = defineTool({
 	annotations: WRITES,
 	handle: async (ctx, args) => {
 		const sourceId = requireId(args.item_id);
-		const source = await ctx.request(`${userPath(ctx)}/items/${sourceId}`);
+		const raw = await ctx.request(`${userPath(ctx)}/items/${sourceId}`);
+		// the user-content endpoint answers {item:{...}}; older responses wrap nothing, so accept both
+		const source = raw?.item ?? raw;
 		if (!source?.id) throw new ArcGISError("The item to copy was not found.", "not_found");
 		let data: unknown;
 		try {
