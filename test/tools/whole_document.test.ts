@@ -1,7 +1,7 @@
 /** A4 + A9: a whole-document write is backed up and confirmed; a service-wide change confirms with a diff. */
 import { describe, expect, it } from "vitest";
 import { tool as dataUpdate } from "../../src/tools/portal_item_data_update";
-import { tool as layerSchema } from "../../src/tools/portal_layer_schema";
+import { tool as layerSchema } from "../../src/tools/portal_layer";
 import { setCapabilities } from "../../src/tools/portal_publish/handler";
 import { fakeCtx, ID, props } from "../helpers";
 

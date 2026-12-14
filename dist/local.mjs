@@ -5294,14 +5294,14 @@ var memo = {
     var _a3;
     (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
     inst._zod.deferred.push(() => {
-      const base2 = inst._zod.parse;
+      const base3 = inst._zod.parse;
       const wrapped = (payload, ctx) => {
         if (ctx.direction !== "backward" && isBackEdge(ctx, payload.value))
           throw new $ZodCyclicError();
-        return base2(payload, ctx);
+        return base3(payload, ctx);
       };
       inst._zod.parse = wrapped;
-      if (inst._zod.run === base2)
+      if (inst._zod.run === base3)
         inst._zod.run = wrapped;
     });
   },
@@ -5313,15 +5313,15 @@ var memo = {
     let lastBucket;
     (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
     inst._zod.deferred.push(() => {
-      const base2 = inst._zod.parse;
+      const base3 = inst._zod.parse;
       const wrapped = (payload, ctx) => {
         if (isRecursiveInst === void 0) {
           const walked = isRecursive(inst, /* @__PURE__ */ new Set(), false);
           if (walked === NONE) {
-            inst._zod.parse = base2;
+            inst._zod.parse = base3;
             if (inst._zod.run === wrapped)
-              inst._zod.run = base2;
-            return base2(payload, ctx);
+              inst._zod.run = base3;
+            return base3(payload, ctx);
           }
           if (walked === PROVEN || rechecked)
             isRecursiveInst = true;
@@ -5330,7 +5330,7 @@ var memo = {
         }
         const input2 = payload.value;
         if (!isRef(input2))
-          return base2(payload, ctx);
+          return base3(payload, ctx);
         let state = ctx[STATE];
         if (!state) {
           state = { buckets: /* @__PURE__ */ new WeakMap(), backEdges: void 0 };
@@ -5359,7 +5359,7 @@ var memo = {
         }
         handoff = bucket;
         const depth = open.length;
-        const result = base2(payload, ctx);
+        const result = base3(payload, ctx);
         handoff = void 0;
         const entry = open.length > depth ? open.pop() : void 0;
         if (result instanceof Promise) {
@@ -5374,7 +5374,7 @@ var memo = {
         return result;
       };
       inst._zod.parse = wrapped;
-      if (inst._zod.run === base2)
+      if (inst._zod.run === base3)
         inst._zod.run = wrapped;
     });
   }
@@ -23315,9 +23315,9 @@ function enforceDeletedFields(method, result) {
     return next;
   };
   const tools = result.tools;
-  if (method === "tools/list" && Array.isArray(tools) && tools.some((tool29) => isPlainObject$4(tool29) && "execution" in tool29)) copy().tools = tools.map((tool29) => {
-    if (!isPlainObject$4(tool29) || !("execution" in tool29)) return tool29;
-    const rest2 = { ...tool29 };
+  if (method === "tools/list" && Array.isArray(tools) && tools.some((tool25) => isPlainObject$4(tool25) && "execution" in tool25)) copy().tools = tools.map((tool25) => {
+    if (!isPlainObject$4(tool25) || !("execution" in tool25)) return tool25;
+    const rest2 = { ...tool25 };
     delete rest2["execution"];
     return rest2;
   });
@@ -25187,8 +25187,8 @@ var Protocol = class {
 function isPlainObject$1(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function mergeCapabilities(base2, additional) {
-  const result = { ...base2 };
+function mergeCapabilities(base3, additional) {
+  const result = { ...base3 };
   for (const key in additional) {
     const k = key;
     const addValue = additional[k];
@@ -28434,10 +28434,10 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     schemelessOptions.skipEscape = true;
     return serialize(resolved, schemelessOptions);
   }
-  function resolveComponent(base2, relative, options, skipNormalization) {
+  function resolveComponent(base3, relative, options, skipNormalization) {
     const target2 = {};
     if (!skipNormalization) {
-      base2 = parse4(serialize(base2, options), options);
+      base3 = parse4(serialize(base3, options), options);
       relative = parse4(serialize(relative, options), options);
     }
     options = options || {};
@@ -28457,24 +28457,24 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
         target2.query = relative.query;
       } else {
         if (!relative.path) {
-          target2.path = base2.path;
+          target2.path = base3.path;
           if (relative.query !== void 0) target2.query = relative.query;
-          else target2.query = base2.query;
+          else target2.query = base3.query;
         } else {
           if (relative.path[0] === "/") target2.path = removeDotSegments(relative.path);
           else {
-            if ((base2.userinfo !== void 0 || base2.host !== void 0 || base2.port !== void 0) && !base2.path) target2.path = "/" + relative.path;
-            else if (!base2.path) target2.path = relative.path;
-            else target2.path = base2.path.slice(0, base2.path.lastIndexOf("/") + 1) + relative.path;
+            if ((base3.userinfo !== void 0 || base3.host !== void 0 || base3.port !== void 0) && !base3.path) target2.path = "/" + relative.path;
+            else if (!base3.path) target2.path = relative.path;
+            else target2.path = base3.path.slice(0, base3.path.lastIndexOf("/") + 1) + relative.path;
             target2.path = removeDotSegments(target2.path);
           }
           target2.query = relative.query;
         }
-        target2.userinfo = base2.userinfo;
-        target2.host = base2.host;
-        target2.port = base2.port;
+        target2.userinfo = base3.userinfo;
+        target2.host = base3.host;
+        target2.port = base3.port;
       }
-      target2.scheme = base2.scheme;
+      target2.scheme = base3.scheme;
     }
     target2.fragment = relative.fragment;
     return target2;
@@ -33392,12 +33392,12 @@ var McpServer = class {
   * @internal
   */
   toolInputSchemaJson(name) {
-    const tool29 = this._registeredTools[name];
-    if (tool29 === void 0 || !tool29.enabled) return void 0;
+    const tool25 = this._registeredTools[name];
+    if (tool25 === void 0 || !tool25.enabled) return void 0;
     if (Object.hasOwn(this._toolInputSchemaJson, name)) return this._toolInputSchemaJson[name];
-    if (tool29.inputSchema === void 0) return EMPTY_OBJECT_JSON_SCHEMA;
+    if (tool25.inputSchema === void 0) return EMPTY_OBJECT_JSON_SCHEMA;
     try {
-      const json2 = standardSchemaToJsonSchema(tool29.inputSchema, "input");
+      const json2 = standardSchemaToJsonSchema(tool25.inputSchema, "input");
       this._toolInputSchemaJson[name] = json2;
       return json2;
     } catch {
@@ -33439,9 +33439,9 @@ var McpServer = class {
       case "tools/call": {
         const toolName = context.request.params?.name;
         if (typeof toolName !== "string") return;
-        const tool29 = this._registeredTools[toolName];
-        if (tool29 === void 0 || !tool29.enabled) return;
-        return tool29.scopeChallenge?.(context);
+        const tool25 = this._registeredTools[toolName];
+        if (tool25 === void 0 || !tool25.enabled) return;
+        return tool25.scopeChallenge?.(context);
       }
       case "resources/read": {
         const resourceUri = context.request.params?.uri;
@@ -33474,30 +33474,30 @@ var McpServer = class {
     this.server.assertCanSetRequestHandler("tools/list");
     this.server.assertCanSetRequestHandler("tools/call");
     this.server.registerCapabilities({ tools: { listChanged: this.server.getCapabilities().tools?.listChanged ?? true } });
-    this.server.setRequestHandler("tools/list", () => ({ tools: Object.entries(this._registeredTools).filter(([, tool29]) => tool29.enabled).map(([name, tool29]) => {
+    this.server.setRequestHandler("tools/list", () => ({ tools: Object.entries(this._registeredTools).filter(([, tool25]) => tool25.enabled).map(([name, tool25]) => {
       const toolDefinition = {
         name,
-        title: tool29.title,
-        description: tool29.description,
-        inputSchema: tool29.inputSchema ? convertListedInputSchema(name, tool29.inputSchema) : EMPTY_OBJECT_JSON_SCHEMA,
-        annotations: tool29.annotations,
-        icons: tool29.icons,
-        execution: tool29.execution,
-        _meta: tool29._meta
+        title: tool25.title,
+        description: tool25.description,
+        inputSchema: tool25.inputSchema ? convertListedInputSchema(name, tool25.inputSchema) : EMPTY_OBJECT_JSON_SCHEMA,
+        annotations: tool25.annotations,
+        icons: tool25.icons,
+        execution: tool25.execution,
+        _meta: tool25._meta
       };
-      if (tool29.outputSchema) toolDefinition.outputSchema = standardSchemaToJsonSchema(tool29.outputSchema, "output");
+      if (tool25.outputSchema) toolDefinition.outputSchema = standardSchemaToJsonSchema(tool25.outputSchema, "output");
       return toolDefinition;
     }) }));
     this.server.setRequestHandler("tools/call", async (request, ctx) => {
-      const tool29 = this._registeredTools[request.params.name];
-      if (!tool29) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);
-      if (!tool29.enabled) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);
+      const tool25 = this._registeredTools[request.params.name];
+      if (!tool25) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} not found`);
+      if (!tool25.enabled) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${request.params.name} disabled`);
       try {
-        const args = await this.validateToolInput(tool29, request.params.arguments, request.params.name);
-        const result = await this.executeToolHandler(tool29, args, ctx);
-        await this.validateToolOutput(tool29, result, request.params.name);
+        const args = await this.validateToolInput(tool25, request.params.arguments, request.params.name);
+        const result = await this.executeToolHandler(tool25, args, ctx);
+        await this.validateToolOutput(tool25, result, request.params.name);
         if (isInputRequiredResult(result)) return result;
-        return this.server.projectCallToolResult(result, tool29.outputSchemaJson);
+        return this.server.projectCallToolResult(result, tool25.outputSchemaJson);
       } catch (error62) {
         if (error62 instanceof ProtocolError && error62.code === ProtocolErrorCode.UrlElicitationRequired) throw error62;
         return this.createToolError(error62 instanceof Error ? error62.message : String(error62));
@@ -33523,29 +33523,29 @@ var McpServer = class {
   /**
   * Validates tool input arguments against the tool's input schema.
   */
-  async validateToolInput(tool29, args, toolName) {
+  async validateToolInput(tool25, args, toolName) {
     if (this._maxToolInputElements !== void 0 && toolInputElementCount(args, this._maxToolInputElements) > this._maxToolInputElements) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Invalid arguments for tool ${toolName}: arguments contain more than the maximum of ${this._maxToolInputElements} elements`);
-    if (!tool29.inputSchema) return;
-    const parseResult = await validateStandardSchema(tool29.inputSchema, args ?? {});
+    if (!tool25.inputSchema) return;
+    const parseResult = await validateStandardSchema(tool25.inputSchema, args ?? {});
     if (!parseResult.success) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Input validation error: Invalid arguments for tool ${toolName}: ${parseResult.error}`);
     return parseResult.data;
   }
   /**
   * Validates tool output against the tool's output schema.
   */
-  async validateToolOutput(tool29, result, toolName) {
-    if (!tool29.outputSchema) return;
+  async validateToolOutput(tool25, result, toolName) {
+    if (!tool25.outputSchema) return;
     if (isInputRequiredResult(result)) return;
     if (result.isError) return;
     if (result.structuredContent === void 0) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Output validation error: Tool ${toolName} has an output schema but no structured content was provided`);
-    const parseResult = await validateStandardSchema(tool29.outputSchema, result.structuredContent);
+    const parseResult = await validateStandardSchema(tool25.outputSchema, result.structuredContent);
     if (!parseResult.success) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Output validation error: Invalid structured content for tool ${toolName}: ${parseResult.error}`);
   }
   /**
   * Executes a tool handler.
   */
-  async executeToolHandler(tool29, args, ctx) {
-    return tool29.executor(args, ctx);
+  async executeToolHandler(tool25, args, ctx) {
+    return tool25.executor(args, ctx);
   }
   _completionHandlerInitialized = false;
   setCompletionRequestHandler() {
@@ -34530,7 +34530,7 @@ Data: ${a.source}
 
 1. portal_whoami: check that I can publish.
 2. portal_publish: one source only (csv_text, geojson_text, url or item_id). For a CSV with coordinates pass latitude_field and longitude_field; geocoding by address spends credits, so ask me first.
-3. portal_layer_query action=describe on the new layer: tell me its fields and how many features it has.
+3. portal_layer_read action=describe on the new layer: tell me its fields and how many features it has.
 4. portal_map action=create with the layer; pick a renderer that suits the fields (unique values for a category, class breaks for a number).
 5. Give me the links to the layer and the map. ${RULES}`
   },
@@ -34546,7 +34546,7 @@ Data: ${a.source}
 Audience: ${a.audience}` : ""}
 
 1. If that is not an item id, portal_search for it and ask me which item when several match.
-2. portal_layer_query action=describe, then action=distinct or stats on the fields that look useful, so the widgets are chosen from the real data.
+2. portal_layer_read action=describe, then action=distinct or stats on the fields that look useful, so the widgets are chosen from the real data.
 3. portal_app action=templates kind=dashboard: read the guide before choosing widgets.
 4. Propose the layout (indicators, charts, a list or table, selectors) in a few lines and wait for my go-ahead.
 5. portal_app action=create kind=dashboard, then give me the link. ${RULES}`
@@ -34559,7 +34559,7 @@ Audience: ${a.audience}` : ""}
     text: (a) => `Profile this layer for me: ${a.target}
 
 1. If that is not an item id or URL, portal_search for it and ask me which item when several match.
-2. portal_layer_query action=describe: fields, types, domains, count, relationships, attachments.
+2. portal_layer_read action=describe: fields, types, domains, count, relationships, attachments.
 3. action=extent for where the data is; action=distinct on the category fields (few values); action=stats (min, max, avg, count) on the numeric ones. portal_batch can run these together with parallel=true.
 4. action=query with a small limit to show a sample.
 5. Summarize: what the layer holds, anything that looks wrong (empty fields, odd values, a suspicious extent), and three maps or charts worth building from it. Read only: change nothing.`
@@ -35223,7 +35223,7 @@ async function serviceLayers(ctx, serviceUrl) {
   }));
   return { service: svc, candidates: [...layers, ...tables] };
 }
-async function resolveLayer(ctx, target2, layer2 = 0) {
+async function resolveLayer(ctx, target2, layer3 = 0) {
   const t = String(target2 ?? "").trim();
   if (LAYER_URL_RE.test(t)) {
     await requireAllowed(ctx, t);
@@ -35244,8 +35244,8 @@ async function resolveLayer(ctx, target2, layer2 = 0) {
   }
   const { candidates } = await serviceLayers(ctx, serviceUrl);
   if (!candidates.length) throw new ArcGISError("The service has no layers or tables.", "bad_argument");
-  if (typeof layer2 === "number" || /^\d+$/.test(String(layer2))) {
-    const wanted = Number(layer2);
+  if (typeof layer3 === "number" || /^\d+$/.test(String(layer3))) {
+    const wanted = Number(layer3);
     const byId = candidates.find((c) => Number(c.id) === wanted);
     if (byId) return { url: byId.url, id: byId.id, matched: "id", warning: null };
     const byPosition = candidates[wanted];
@@ -35259,12 +35259,12 @@ async function resolveLayer(ctx, target2, layer2 = 0) {
       warning: `layer ${wanted} is not a layer id in this service: it was read as position ${wanted}, which is layer id ${byPosition.id} ("${byPosition.name}"). Pass layer: ${byPosition.id}, or the full layer URL ${byPosition.url}, to be unambiguous.`
     };
   }
-  const named = candidates.find((c) => String(c.name).toLowerCase() === String(layer2).toLowerCase());
-  if (!named) throw new ArcGISError(`No layer named '${layer2}'.`, "bad_argument");
+  const named = candidates.find((c) => String(c.name).toLowerCase() === String(layer3).toLowerCase());
+  if (!named) throw new ArcGISError(`No layer named '${layer3}'.`, "bad_argument");
   return { url: named.url, id: named.id, matched: "name", warning: null };
 }
-async function resolveLayerUrl(ctx, target2, layer2 = 0) {
-  return (await resolveLayer(ctx, target2, layer2)).url;
+async function resolveLayerUrl(ctx, target2, layer3 = 0) {
+  return (await resolveLayer(ctx, target2, layer3)).url;
 }
 function layerNote(res) {
   if (!res.warning) return {};
@@ -35593,17 +35593,17 @@ function customTheme(c) {
   const surface = given.panel ?? given.background;
   const mode = c.mode ?? (surface ? lightness(surface) < 0.5 ? "dark" : "light" : "light");
   if (mode !== "light" && mode !== "dark") throw bad("colors.mode must be light | dark.");
-  const base2 = mode === "dark" ? DARK : LIGHT;
+  const base3 = mode === "dark" ? DARK : LIGHT;
   const dark = mode === "dark";
-  const brand = given.brand ?? base2.brand;
-  const panel = given.panel ?? (given.background ? mix(given.background, dark ? "#000000" : "#ffffff", dark ? 0.25 : 0.6) : base2.panel);
-  const background = given.background ?? (given.panel ? mix(given.panel, dark ? "#ffffff" : "#000000", dark ? 0.06 : 0.04) : base2.background);
+  const brand = given.brand ?? base3.brand;
+  const panel = given.panel ?? (given.background ? mix(given.background, dark ? "#000000" : "#ffffff", dark ? 0.25 : 0.6) : base3.panel);
+  const background = given.background ?? (given.panel ? mix(given.panel, dark ? "#ffffff" : "#000000", dark ? 0.06 : 0.04) : base3.background);
   const text2 = given.text ?? readableOn(panel);
   const [step2, step3] = dark ? [0.4, 0.8] : [0.05, 0.09];
   const deeper = (amount) => mix(panel, "#000000", amount);
   const edge = (amount) => mix(panel, text2, amount);
   const shade = (hex4, amount) => mix(hex4, dark ? "#ffffff" : "#000000", amount);
-  const info2 = given.brand ? brand : base2.info;
+  const info2 = given.brand ? brand : base3.info;
   return {
     colorScheme: {
       id: "custom-theme",
@@ -35620,7 +35620,7 @@ function customTheme(c) {
       textColor2: mix(text2, panel, 0.25),
       textColor3: mix(text2, panel, 0.42),
       textInverseColor: readableOn(text2),
-      textLinkColor: given.brand ? shade(brand, dark ? 0.15 : 0.2) : base2.info,
+      textLinkColor: given.brand ? shade(brand, dark ? 0.15 : 0.2) : base3.info,
       borderColor1: edge(0.22),
       borderColor2: edge(0.17),
       borderColor3: edge(0.12),
@@ -35628,15 +35628,15 @@ function customTheme(c) {
       statusInfoColor: info2,
       statusInfoHoverColor: shade(info2, 0.2),
       statusInfoPressColor: shade(info2, 0.4),
-      statusSuccessColor: base2.success,
-      statusSuccessHoverColor: base2.successHover,
-      statusSuccessPressColor: base2.successPress,
-      statusWarningColor: base2.warning,
-      statusWarningHoverColor: base2.warningHover,
-      statusWarningPressColor: base2.warningPress,
-      statusDangerColor: base2.danger,
-      statusDangerHoverColor: base2.dangerHover,
-      statusDangerPressColor: base2.dangerPress,
+      statusSuccessColor: base3.success,
+      statusSuccessHoverColor: base3.successHover,
+      statusSuccessPressColor: base3.successPress,
+      statusWarningColor: base3.warning,
+      statusWarningHoverColor: base3.warningHover,
+      statusWarningPressColor: base3.warningPress,
+      statusDangerColor: base3.danger,
+      statusDangerHoverColor: base3.dangerHover,
+      statusDangerPressColor: base3.dangerPress,
       panelHeaderBackgroundColor: panel,
       panelHeadingTextColor: text2,
       panelHeaderActionTextColor: mix(text2, panel, 0.42),
@@ -36752,8 +36752,8 @@ async function buildExperience(ctx, args, map2, home) {
   const users = [];
   for (const s of specs) {
     let w;
-    let layer2;
-    const lyr = async () => layer2 = await layerFor(s.layer);
+    let layer3;
+    const lyr = async () => layer3 = await layerFor(s.layer);
     switch (s.type) {
       case "map":
         if (mapW) throw new ArcGISError("One map widget per experience here.", "bad_argument");
@@ -36773,13 +36773,13 @@ async function buildExperience(ctx, args, map2, home) {
         break;
       case "table":
         w = tableWidget(app2, await lyr(), root, s);
-        users.push({ widget: w, layer: layer2, filterable: true });
-        pickers.push({ widget: w, layer: layer2 });
+        users.push({ widget: w, layer: layer3, filterable: true });
+        pickers.push({ widget: w, layer: layer3 });
         break;
       case "list":
         w = listWidget(app2, await lyr(), root, s);
-        users.push({ widget: w, layer: layer2, filterable: true });
-        pickers.push({ widget: w, layer: layer2 });
+        users.push({ widget: w, layer: layer3, filterable: true });
+        pickers.push({ widget: w, layer: layer3 });
         break;
       case "bar":
       case "line":
@@ -36801,7 +36801,7 @@ async function buildExperience(ctx, args, map2, home) {
       case "details": {
         const list = s.layer === void 0 ? await Promise.all(available.map((a) => layerFor(a.title))) : [await lyr()];
         w = featureInfo(app2, list, root, s);
-        layer2 = list[0];
+        layer3 = list[0];
         break;
       }
       case "text":
@@ -36824,7 +36824,7 @@ async function buildExperience(ctx, args, map2, home) {
     const col = s.column ?? COLUMN_OF[s.type] ?? "left";
     if (!columns[col]) throw new ArcGISError(`column must be left | center | right | bottom, not '${s.column}'.`, "bad_argument");
     columns[col].push({ id: w.id, tab: s.tab?.trim() || void 0, title: w.label, header: WITH_HEADER.has(s.type) });
-    built.push({ type: w.uri.split("/").slice(-2)[0], label: w.label, ...layer2 ? { layer: layer2.title } : {} });
+    built.push({ type: w.uri.split("/").slice(-2)[0], label: w.label, ...layer3 ? { layer: layer3.title } : {} });
   }
   for (const w of Object.values(app2.widgets)) {
     if (Array.isArray(w.useMapWidgetIds)) {
@@ -38285,15 +38285,15 @@ function wireSelectors(selectors, widgets, map2, meta3 = /* @__PURE__ */ new Map
   const layerOf = (w) => meta3.get(w.id)?.layer;
   const data = widgets.filter((w) => DATA_TYPES.has(w.type) && !meta3.get(w.id)?.groupedBy);
   const lists = widgets.filter((w) => meta3.get(w.id)?.groupedBy);
-  return selectors.map(({ widget: s, field, layer: layer2 }) => {
+  return selectors.map(({ widget: s, field, layer: layer3 }) => {
     const category = s.type === "categorySelectorWidget";
-    const there = (l) => l && layer2 ? correspondingField(layer2, field, l, links) : field;
+    const there = (l) => l && layer3 ? correspondingField(layer3, field, l, links) : field;
     const reached = data.filter((o) => there(layerOf(o)));
     const listsReached = lists.filter((g) => category && there(layerOf(g)) === meta3.get(g.id)?.groupedBy);
     const targets = [
       ...reached.flatMap((o) => {
         const tf = there(layerOf(o));
-        const sameLayer = !layer2 || !layerOf(o) || keyOf(layer2) === keyOf(layerOf(o));
+        const sameLayer = !layer3 || !layerOf(o) || keyOf(layer3) === keyOf(layerOf(o));
         return category ? sameLayer ? datasetsOf(o, "whereClause") : datasetsOf(o, "whereClause", tf, field) : datasetsOf(o, "whereClause", tf, "filterField");
       }),
       ...listsReached.map((g) => to(`${g.id}#main`, "whereClause", meta3.get(g.id).groupedBy, field)),
@@ -38385,26 +38385,26 @@ function copyWithIds(elements, ids) {
   for (const [from, to2] of ids) text2 = text2.split(from).join(to2);
   return JSON.parse(text2);
 }
-function mapOp(mapData, layer2) {
+function mapOp(mapData, layer3) {
   const ops = (mapData?.operationalLayers ?? []).filter((o) => o.url && /\/(FeatureServer|MapServer)\/\d+$/i.test(o.url));
-  const ref2 = String(layer2 ?? "").toLowerCase();
-  const op = layer2 === void 0 ? ops[0] : typeof layer2 === "number" || /^\d+$/.test(ref2) ? ops[Number(layer2)] : ops.find((o) => [o.title, o.id].map((v) => String(v).toLowerCase()).includes(ref2));
-  if (!op) throw new ArcGISError(`No feature layer '${layer2 ?? 0}' in the map: ${ops.map((o) => o.title).join(", ") || "none"}`, "not_found");
+  const ref2 = String(layer3 ?? "").toLowerCase();
+  const op = layer3 === void 0 ? ops[0] : typeof layer3 === "number" || /^\d+$/.test(ref2) ? ops[Number(layer3)] : ops.find((o) => [o.title, o.id].map((v) => String(v).toLowerCase()).includes(ref2));
+  if (!op) throw new ArcGISError(`No feature layer '${layer3 ?? 0}' in the map: ${ops.map((o) => o.title).join(", ") || "none"}`, "not_found");
   return op;
 }
 async function dataLayer(ctx, args, map2, mapData) {
   if (args.target) {
     const id = requireId(args.target);
     const url2 = await resolveLayerUrl(ctx, id, args.layer ?? 0);
-    const layer2 = Number(url2.split("/").pop());
+    const layer3 = Number(url2.split("/").pop());
     const op2 = (mapData?.operationalLayers ?? []).find((o) => o.url && sameUrl(o.url, url2));
     return {
       url: url2,
-      source: { type: "layerDataSource", itemId: id, layerId: layer2 },
+      source: { type: "layerDataSource", itemId: id, layerId: layer3 },
       info: await ctx.request(url2),
       mapId: null,
       renderer: op2?.layerDefinition?.drawingInfo?.renderer ?? op2?.drawingInfo?.renderer,
-      item: { id, layer: layer2 }
+      item: { id, layer: layer3 }
     };
   }
   if (!map2) throw new ArcGISError("A dashboard needs data: target (a feature layer item id) and/or webmap_id.", "bad_argument");
@@ -38581,8 +38581,8 @@ async function createDashboard(ctx, args) {
     } })) : [])
   ];
   const stats = {};
-  for (const layer2 of [...new Set(statDefs.map((d) => d.layer))]) {
-    Object.assign(stats, await layerStats(ctx, layer2, statDefs.filter((d) => d.layer === layer2).map((d) => d.def)));
+  for (const layer3 of [...new Set(statDefs.map((d) => d.layer))]) {
+    Object.assign(stats, await layerStats(ctx, layer3, statDefs.filter((d) => d.layer === layer3).map((d) => d.def)));
   }
   const title = args.title ?? `${l.info.name ?? "Layer"} dashboard`;
   const self = await portalSelf(ctx);
@@ -40710,15 +40710,15 @@ function card(spec, width, what, known) {
       });
     case "stat": {
       const { item: item2, layers } = known.get(`${spec.target}|${spec.layer ?? 0}`);
-      const layer2 = layers[0];
-      const info2 = layer2.info;
+      const layer3 = layers[0];
+      const info2 = layer3.info;
       const statistic2 = spec.statistic ?? "count";
       if (!STATISTICS2.includes(statistic2)) throw bad3(`${what}: statistic must be ${STATISTICS2.join(" | ")}.`);
       const name = spec.field ?? (statistic2 === "count" ? info2.objectIdField : void 0);
       const field = (info2.fields ?? []).find((f) => String(f.name).toLowerCase() === String(name ?? "").toLowerCase());
       if (!field) throw bad3(`${what}: ${name ? `'${info2.name}' has no field '${name}'` : `field is required for ${statistic2}`}.`);
       return wrap("summary-statistic-card", {
-        url: layer2.url,
+        url: layer3.url,
         statFieldName: field.name,
         statFieldType: field.type,
         statType: statistic2,
@@ -40736,7 +40736,7 @@ function card(spec, width, what, known) {
         timeout: 30,
         itemId: item2.id,
         itemTitle: item2.title,
-        layerId: layer2.id,
+        layerId: layer3.id,
         layerName: info2.name,
         where: String(spec.where ?? ""),
         hideSource: true
@@ -41258,15 +41258,15 @@ function userInput(id, field) {
     mode: "button"
   };
 }
-function button(spec, layer2, index, inputIds) {
+function button(spec, layer3, index, inputIds) {
   const label = String(spec.label ?? "").trim();
   if (!label) throw bad4(`buttons[${index}]: label is required.`);
   const values = /* @__PURE__ */ new Map();
   for (const [name, value] of Object.entries(spec.values ?? {})) {
-    const f = fieldNamed2(layer2.info, name);
+    const f = fieldNamed2(layer3.info, name);
     if (!f)
       throw bad4(
-        `buttons[${index}] ("${label}"): '${layer2.info.name}' has no field '${name}'.`
+        `buttons[${index}] ("${label}"): '${layer3.info.name}' has no field '${name}'.`
       );
     const coded = f.domain?.codedValues;
     if (coded && !coded.some((c) => String(c.code) === String(value))) {
@@ -41278,34 +41278,34 @@ function button(spec, layer2, index, inputIds) {
   }
   const asked = /* @__PURE__ */ new Map();
   for (const name of spec.ask ?? []) {
-    const f = fieldNamed2(layer2.info, name);
+    const f = fieldNamed2(layer3.info, name);
     if (!f)
       throw bad4(
-        `buttons[${index}] ("${label}"): ask: '${layer2.info.name}' has no field '${name}'.`
+        `buttons[${index}] ("${label}"): ask: '${layer3.info.name}' has no field '${name}'.`
       );
     if (values.has(f.name))
       throw bad4(
         `buttons[${index}] ("${label}"): ${f.name} is both set by values and asked for.`
       );
-    asked.set(f.name, inputIds.get(`${layer2.dataSourceId}|${f.name}`));
+    asked.set(f.name, inputIds.get(`${layer3.dataSourceId}|${f.name}`));
   }
   const photo = oneOf3(spec.photo, PHOTO, `buttons[${index}].photo`, "none");
-  if (photo !== "none" && !layer2.info.hasAttachments) {
+  if (photo !== "none" && !layer3.info.hasAttachments) {
     throw bad4(
-      `buttons[${index}] ("${label}"): '${layer2.info.name}' has no attachments, so it cannot keep photos (portal_layer_schema action=enable_attachments turns them on).`
+      `buttons[${index}] ("${label}"): '${layer3.info.name}' has no attachments, so it cannot keep photos (portal_layer_schema action=enable_attachments turns them on).`
     );
   }
   const fill2 = spec.color === void 0 ? PALETTE3[index % PALETTE3.length] : color(spec.color, `buttons[${index}].color`);
-  const line = layer2.info.geometryType !== "esriGeometryPoint";
+  const line = layer3.info.geometryType !== "esriGeometryPoint";
   return {
     cameraInfo: cameraInfo(photo),
     // a line or an area is captured by walking it: the button stays on until pressed again
     captureInfo: {
       continuous: line,
       exclusivityGroup: null,
-      dataSourceId: layer2.dataSourceId,
+      dataSourceId: layer3.dataSourceId,
       inputMode: "locationSensor",
-      type: layer2.info.geometryType,
+      type: layer3.info.geometryType,
       usePhotoXY: false,
       editMap: {
         showAfterCapture: spec.map_after === true,
@@ -41327,7 +41327,7 @@ function button(spec, layer2, index, inputIds) {
       image: null,
       mapSymbol: "default"
     },
-    fieldInfos: (layer2.info.fields ?? []).filter((f) => f.editable !== false && !SYSTEM3.test(f.name)).map((f) => ({
+    fieldInfos: (layer3.info.fields ?? []).filter((f) => f.editable !== false && !SYSTEM3.test(f.name)).map((f) => ({
       fieldName: f.name,
       value: values.has(f.name) ? values.get(f.name) : asked.has(f.name) ? `\${userInput:${asked.get(f.name)}}` : DEVICE_VARIABLES[String(f.name).toLowerCase()] ?? null
     })),
@@ -41822,397 +41822,6 @@ var tool = defineTool({
   handle: (ctx, args) => app(ctx, args, new Set(Object.keys(APP_SCHEMA.shape)))
 });
 
-// src/tools/shared/labels.ts
-function labelClass(geometryType, expression) {
-  return {
-    labelExpressionInfo: { expression },
-    symbol: { type: "esriTS", color: [0, 0, 0, 255], haloColor: [255, 255, 255, 255], haloSize: 1, font: { size: 10, family: "Arial" } },
-    labelPlacement: geometryType === "esriGeometryPolyline" ? "esriServerLinePlacementAboveAlong" : geometryType === "esriGeometryPolygon" ? "esriServerPolygonPlacementAlwaysHorizontal" : "esriServerPointLabelPlacementAboveRight"
-  };
-}
-
-// src/tools/portal_arcade/library.ts
-var CONTEXTS = ["popup", "label", "form", "style", "dashboard"];
-var PROFILE_VARIABLES = {
-  popup: ["$feature", "$layer", "$map", "$datastore", "$view"],
-  label: ["$feature", "$view"],
-  form: ["$feature", "$originalfeature", "$editcontext", "$layer", "$map", "$datastore", "$featureset"],
-  style: ["$feature", "$view"],
-  dashboard: ["$datapoint", "$rowindex", "$reference"]
-};
-var NO_FEATURESETS = ["label", "style"];
-var TEMPLATES = [
-  {
-    id: "percent",
-    context: "popup",
-    title: "Percentage of two fields",
-    returns: "string",
-    expression: 'var part = $feature.{PART};\nvar total = $feature.{TOTAL};\nif (IsEmpty(part) || IsEmpty(total) || total == 0) { return "No data" }\nreturn Text(part / total * 100, "#.0") + "%";'
-  },
-  {
-    id: "date_text",
-    context: "popup",
-    title: "A date written out",
-    returns: "string",
-    expression: 'IIf(IsEmpty($feature.{DATE}), "Unknown", Text($feature.{DATE}, "D MMMM Y"))'
-  },
-  {
-    id: "days_since",
-    context: "popup",
-    title: "Days since a date",
-    returns: "number",
-    expression: 'Round(DateDiff(Now(), $feature.{DATE}, "days"))'
-  },
-  {
-    id: "domain_name",
-    context: "popup",
-    title: "The description of a coded value",
-    returns: "string",
-    expression: 'DomainName($feature, "{FIELD}")'
-  },
-  {
-    id: "join_fields",
-    context: "popup",
-    title: "Several fields in one line",
-    returns: "string",
-    expression: 'Concatenate([$feature.{A}, $feature.{B}], ", ")'
-  },
-  {
-    id: "classes",
-    context: "popup",
-    title: "High / medium / low from a number",
-    returns: "string",
-    expression: 'var v = $feature.{FIELD};\nWhen(IsEmpty(v), "No data", v >= {HIGH}, "High", v >= {MEDIUM}, "Medium", "Low")'
-  },
-  {
-    id: "area_km2",
-    context: "popup",
-    title: "Polygon area in km\xB2",
-    returns: "string",
-    expression: 'Text(AreaGeodetic($feature, "square-kilometers"), "#,###.##") + " km\xB2"'
-  },
-  {
-    id: "length_km",
-    context: "popup",
-    title: "Line length in km",
-    returns: "string",
-    expression: 'Text(LengthGeodetic($feature, "kilometers"), "#,###.##") + " km"'
-  },
-  {
-    id: "count_inside",
-    context: "popup",
-    title: "How many features of another map layer fall inside",
-    returns: "number",
-    expression: 'var others = FeatureSetByName($map, "{OTHER_LAYER}");\nCount(Intersects(others, $feature))'
-  },
-  {
-    id: "name_value",
-    context: "label",
-    title: "Name over a formatted number",
-    returns: "string",
-    expression: '$feature.{NAME} + TextFormatting.NewLine + Text($feature.{VALUE}, "#,###")'
-  },
-  { id: "upper", context: "label", title: "Name in capitals", returns: "string", expression: "Upper($feature.{NAME})" },
-  {
-    id: "short_name",
-    context: "label",
-    title: "First 20 characters",
-    returns: "string",
-    expression: 'var n = $feature.{NAME};\nIIf(Count(n) > 20, Left(n, 20) + "\u2026", n)'
-  },
-  {
-    id: "area_m2",
-    context: "form",
-    title: "Calculated: area in m\xB2",
-    returns: "number",
-    expression: 'Round(AreaGeodetic($feature, "square-meters"), 1)'
-  },
-  { id: "now", context: "form", title: "Calculated: the current date and time", returns: "date", expression: "Now()" },
-  { id: "editor", context: "form", title: "Calculated: who is editing", returns: "string", expression: "GetUser($layer).username" },
-  {
-    id: "show_if_value",
-    context: "form",
-    title: "Visible only when another field has a value",
-    returns: "boolean",
-    expression: '$feature.{FIELD} == "{VALUE}"'
-  },
-  {
-    id: "show_if_coded",
-    context: "form",
-    title: "Visible only when a coded field shows a description",
-    returns: "boolean",
-    expression: 'DomainName($feature, "{FIELD}") == "{VALUE}"'
-  },
-  {
-    id: "required_if_other",
-    context: "form",
-    title: "Required when another field is Other",
-    returns: "boolean",
-    expression: '$feature.{FIELD} == "Other"'
-  },
-  {
-    id: "ratio",
-    context: "style",
-    title: "Style by the ratio of two fields",
-    returns: "number",
-    expression: "IIf(IsEmpty($feature.{B}) || $feature.{B} == 0, null, $feature.{A} / $feature.{B})"
-  },
-  {
-    id: "list_highlight",
-    context: "dashboard",
-    title: "List: colour rows above a threshold",
-    returns: "dictionary",
-    expression: 'var v = $datapoint.{FIELD};\nreturn {\n  textColor: IIf(v > {LIMIT}, "#d73027", ""),\n  backgroundColor: "",\n  separatorColor: "",\n  selectionColor: "",\n  selectionTextColor: ""\n};'
-  }
-];
-var FUNCTIONS = new Set(`abs acos asin atan atan2 average ceil constrain cos exp floor hash log max mean min pow random round
-sin sqrt stdev sum tan variance concatenate find fromcharcode fromcodepoint guid left lower mid proper replace right split
-standardizeguid tocharcode tocodepoint tohex trim upper text number boolean date dateadd datediff dateonly day hour isomonth
-isoweek isoweekday isoyear millisecond minute month now second time timestamp today tolocal toutc week weekday year
-changetimezone timezone timezoneoffset decode defaultvalue iif isempty isnan when equals typeof back count distinct erase filter
-first front indexof insert map none any all pop push reduce resize reverse slice sort splice top includes dictionary haskey
-hasvalue fromjson feature expects domainname domaincode domain schema subtypes subtypename subtypecode gdbversion attachments
-getuser getfeatureset getfeaturesetinfo featureset featuresetbyassociation featuresetbyid featuresetbyname featuresetbyportalitem
-featuresetbyrelationshipname featuresetbyrelationshipclass groupby orderby intersects contains crosses disjoint
-envelopeintersects overlaps relate touches within portal angle area areageodetic bearing boundary buffer buffergeodetic centroid
-clip convexhull cut densify densifygeodetic difference distance distancegeodetic envelope extent generalize geometry
-intersection isselfintersecting issimple length length3d lengthgeodetic multiparttosinglepart nearestcoordinate nearestvertex
-offset point polygon polyline ringisclockwise rotate setgeometry simplify symmetricdifference union console convertdirection
-convexhull measuretocoordinate pointtocoordinate distancetocoordinate knowledgegraphbyportalitem querygraph`.split(/\s+/));
-function fillTemplate(expression, values = {}) {
-  return expression.replace(/\{([A-Z_]+)\}/g, (m, key) => values[key] ?? values[key.toLowerCase()] ?? m);
-}
-
-// src/tools/portal_arcade/check.ts
-var KEYWORDS = /* @__PURE__ */ new Set(["if", "else", "for", "while", "function", "return", "var", "in", "break", "continue", "import", "export"]);
-function scan(expr) {
-  let code = "";
-  const strings = [];
-  let i = 0;
-  while (i < expr.length) {
-    const c = expr[i];
-    const next = expr[i + 1];
-    if (c === "/" && next === "/") {
-      while (i < expr.length && expr[i] !== "\n") {
-        code += " ";
-        i++;
-      }
-    } else if (c === "/" && next === "*") {
-      const end = expr.indexOf("*/", i + 2);
-      if (end < 0) return { code, strings, error: "A /* comment is never closed." };
-      code += " ".repeat(end + 2 - i);
-      i = end + 2;
-    } else if (c === '"' || c === "'" || c === "`") {
-      let j = i + 1;
-      let text2 = "";
-      while (j < expr.length && expr[j] !== c) {
-        if (expr[j] === "\\") {
-          text2 += expr[j + 1] ?? "";
-          j += 2;
-          continue;
-        }
-        if (c !== "`" && expr[j] === "\n") break;
-        text2 += expr[j];
-        j++;
-      }
-      if (expr[j] !== c) return { code, strings, error: `A string starting with ${c} is never closed (line ${expr.slice(0, i).split("\n").length}).` };
-      strings.push(text2);
-      code += c + " ".repeat(j - i - 1) + c;
-      i = j + 1;
-    } else {
-      code += c;
-      i++;
-    }
-  }
-  return { code, strings, error: null };
-}
-function brackets(code) {
-  const pairs = { ")": "(", "]": "[", "}": "{" };
-  const stack = [];
-  let line = 1;
-  for (const ch of code) {
-    if (ch === "\n") line++;
-    if ("([{".includes(ch)) stack.push({ ch, line });
-    else if (ch in pairs) {
-      const open2 = stack.pop();
-      if (!open2 || open2.ch !== pairs[ch]) return `Unexpected '${ch}' on line ${line}.`;
-    }
-  }
-  const left = stack.pop();
-  return left ? `'${left.ch}' opened on line ${left.line} is never closed.` : null;
-}
-function checkArcade(expression, context, fields) {
-  const errors = [];
-  const warnings = [];
-  const expr = String(expression ?? "");
-  if (!expr.trim()) return { valid: false, errors: ["The expression is empty."], warnings, fields_used: [], variables: [] };
-  const { code, error: error62 } = scan(expr);
-  if (error62) errors.push(error62);
-  const unbalanced = error62 ? null : brackets(code);
-  if (unbalanced) errors.push(unbalanced);
-  const variables = [...new Set([...code.matchAll(/\$[A-Za-z_]\w*/g)].map((m) => m[0].toLowerCase()))];
-  for (const v of variables) {
-    if (!PROFILE_VARIABLES[context].includes(v)) {
-      errors.push(`${v} is not available in a ${context} expression (available: ${PROFILE_VARIABLES[context].join(", ")}).`);
-    }
-  }
-  if (/\b(AND|OR|NOT)\b/.test(code)) errors.push("Arcade uses && (and), || (or) and ! (not), not AND / OR / NOT.");
-  if (/<>/.test(code)) errors.push("Arcade uses != for 'not equal', not <>.");
-  if (/\bif\s*\([^()]*[^=!<>]=[^=][^()]*\)/.test(code)) warnings.push("An if (...) uses a single '='; comparisons need '=='.");
-  const declared = new Set([...code.matchAll(/\bfunction\s+([A-Za-z_]\w*)/g)].map((m) => m[1].toLowerCase()));
-  for (const m of code.matchAll(/(?<![.$\w])([A-Za-z_]\w*)\s*\(/g)) {
-    const name = m[1].toLowerCase();
-    if (KEYWORDS.has(name) || declared.has(name)) continue;
-    if (NO_FEATURESETS.includes(context) && /^(featureset|filter|intersects|groupby|orderby|getfeatureset)/.test(name)) {
-      errors.push(`${m[1]}() reads other data, which ${context} expressions cannot do.`);
-    } else if (!FUNCTIONS.has(name)) {
-      warnings.push(`${m[1]}() is not an Arcade function I know; check the spelling (it may also be newer than this list).`);
-    }
-  }
-  const stripped = expr.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-  const used = /* @__PURE__ */ new Set();
-  for (const m of stripped.matchAll(/\$(?:feature|originalfeature|datapoint)\s*\.\s*([A-Za-z_]\w*)/gi)) used.add(m[1]);
-  for (const m of stripped.matchAll(/\$(?:feature|originalfeature|datapoint)\s*\[\s*["']([^"']+)["']\s*\]/gi)) used.add(m[1]);
-  for (const m of stripped.matchAll(/\b(?:DomainName|DomainCode|Domain)\s*\(\s*\$feature\s*,\s*["']([^"']+)["']/gi)) used.add(m[1]);
-  for (const m of stripped.matchAll(/\bExpects\s*\(\s*\$feature\s*((?:,\s*["'][^"']+["']\s*)+)\)/gi)) {
-    for (const f of m[1].matchAll(/["']([^"']+)["']/g)) if (f[1] !== "*") used.add(f[1]);
-  }
-  const fieldsUsed = [...used];
-  if (fields?.length) {
-    const known = new Set(fields.map((f) => f.toLowerCase()));
-    for (const f of fieldsUsed) {
-      if (!known.has(f.toLowerCase())) errors.push(`The layer has no field '${f}'. Fields: ${fields.join(", ")}`);
-    }
-  }
-  if (/\{[A-Z_]+\}/.test(code)) errors.push("A {PLACEHOLDER} from a template was not filled in.");
-  return { valid: errors.length === 0, errors, warnings: [...new Set(warnings)], fields_used: fieldsUsed, variables };
-}
-
-// src/tools/portal_arcade/handler.ts
-var FORM_ROLES = {
-  calculated: "valueExpression",
-  visible: "visibilityExpression",
-  required: "requiredExpression",
-  editable: "editableExpression"
-};
-var slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "expr";
-function mapLayer(ops, ref2) {
-  const feature = ops.filter((o) => o.url && /\/(FeatureServer|MapServer)\/\d+$/i.test(o.url));
-  if (ref2 === void 0) {
-    if (feature.length === 1) return feature[0];
-    throw new ArcGISError(`layer is required: ${feature.map((o) => o.title).join(", ")}`, "bad_argument");
-  }
-  const key = String(ref2).toLowerCase();
-  const hit = /^\d+$/.test(key) ? feature[Number(key)] : feature.find((o) => [o.title, o.id].map((v) => String(v).toLowerCase()).includes(key));
-  if (!hit) throw new ArcGISError(`No layer '${ref2}' in the map: ${feature.map((o) => o.title).join(", ")}`, "not_found");
-  return hit;
-}
-function requireValid(expression, context, fields) {
-  if (!expression) throw new ArcGISError("expression is required.", "bad_argument");
-  const check2 = checkArcade(expression, context, fields);
-  if (!check2.valid) {
-    const err = new ArcGISError(`The expression has errors, so nothing was saved: ${check2.errors.join(" ")}`, "arcade_invalid");
-    err.check = check2;
-    throw err;
-  }
-  return check2;
-}
-async function arcade(ctx, args) {
-  const action = args.action ?? "check";
-  if (action === "templates") {
-    const list = TEMPLATES.filter((t) => !args.context || t.context === args.context);
-    return {
-      templates: list.map((t) => ({ ...t, expression: fillTemplate(t.expression, args.values) })),
-      placeholders: 'Fill {FIELD}-style placeholders with values, e.g. {"FIELD": "POP_2020"}.'
-    };
-  }
-  if (action === "check") {
-    const context = args.context ?? "popup";
-    if (!CONTEXTS.includes(context)) throw new ArcGISError(`context must be ${CONTEXTS.join(" | ")}.`, "bad_argument");
-    let fields2;
-    if (args.target) fields2 = ((await ctx.request(await resolveLayerUrl(ctx, args.target, args.layer ?? 0))).fields ?? []).map((f) => f.name);
-    else if (args.webmap_id) {
-      const data2 = await ctx.request(`${base(ctx)}/content/items/${(await requireItemOfType(ctx, args.webmap_id, ["Web Map"], "webmap_id")).id}/data`);
-      fields2 = ((await ctx.request(mapLayer(data2.operationalLayers ?? [], args.layer).url)).fields ?? []).map((f) => f.name);
-    }
-    return { context, ...checkArcade(String(args.expression ?? ""), context, fields2), fields_checked: Boolean(fields2) };
-  }
-  if (!["popup", "label", "form"].includes(action)) throw new ArcGISError("action must be templates | check | popup | label | form.", "bad_action");
-  const map2 = await requireItemOfType(ctx, args.webmap_id, ["Web Map"], "webmap_id");
-  if (map2.owner !== ctx.props.username) throw new ArcGISError(`Only the map's owner (${map2.owner}) can change it.`, "forbidden");
-  const data = await ctx.request(`${base(ctx)}/content/items/${map2.id}/data`);
-  const op = mapLayer(data.operationalLayers ?? [], args.layer);
-  const info2 = await ctx.request(op.url);
-  const fields = (info2.fields ?? []).map((f) => f.name);
-  let result;
-  if (action === "popup") {
-    const check2 = requireValid(args.expression, "popup", fields);
-    const title = args.title ?? "Expression";
-    const popup = op.popupInfo ??= { title: `{${info2.displayField ?? fields[0]}}`, fieldInfos: [], popupElements: [{ type: "fields" }] };
-    popup.expressionInfos ??= [];
-    let name = slug(title);
-    while (popup.expressionInfos.some((e) => e.name === name)) name = `${name}_2`;
-    popup.expressionInfos.push({ name, title, expression: args.expression, returnType: args.return_type ?? "string" });
-    (popup.fieldInfos ??= []).push({ fieldName: `expression/${name}`, label: title, visible: true });
-    delete op.disablePopup;
-    result = { layer: op.title, popup_field: `expression/${name}`, warnings: check2.warnings };
-  } else if (action === "label") {
-    const check2 = requireValid(args.expression, "label", fields);
-    op.layerDefinition ??= {};
-    op.layerDefinition.drawingInfo = { ...op.layerDefinition.drawingInfo ?? {}, labelingInfo: [labelClass(info2.geometryType, String(args.expression))] };
-    op.showLabels = true;
-    result = { layer: op.title, labels: args.expression, warnings: check2.warnings };
-  } else {
-    const role = args.role ?? "calculated";
-    if (!(role in FORM_ROLES)) throw new ArcGISError(`role must be ${Object.keys(FORM_ROLES).join(" | ")}.`, "bad_argument");
-    if (!args.field) throw new ArcGISError("field (the form field the expression is for) is required.", "bad_argument");
-    const check2 = requireValid(args.expression, "form", fields);
-    op.formInfo ??= formFor(op.title, info2).form;
-    const element = (op.formInfo.formElements ?? []).flatMap((e) => e.type === "group" ? e.formElements ?? [] : [e]).find((e) => e.fieldName?.toLowerCase() === args.field.toLowerCase());
-    if (!element) throw new ArcGISError(`The form has no field '${args.field}'.`, "not_found");
-    const infos = op.formInfo.expressionInfos ??= [];
-    let name = `expr/${slug(`${role}_${element.fieldName}`)}`;
-    while (infos.some((e) => e.name === name)) name = `${name}_2`;
-    infos.push({
-      name,
-      title: args.title ?? `${role} ${element.fieldName}`,
-      expression: args.expression,
-      returnType: role === "calculated" ? args.return_type ?? "string" : "boolean"
-    });
-    element[FORM_ROLES[role]] = name;
-    if (role === "calculated") {
-      if (!infos.some((e) => e.name === "expr/system/false")) infos.push({ expression: "false", name: "expr/system/false", returnType: "boolean", title: "False" });
-      element.editableExpression = "expr/system/false";
-    }
-    result = { layer: op.title, field: element.fieldName, role, expression_name: name, warnings: check2.warnings };
-  }
-  await updateItem(ctx, map2.id, { text: JSON.stringify(data) }, map2.owner);
-  audit(ctx.props, { tool: "portal_arcade", action, target: map2.id, ok: true });
-  return { map: itemCard(map2, ctx.props.portal), ...result };
-}
-
-// src/tools/portal_arcade/index.ts
-var tool2 = defineTool({
-  name: "portal_arcade",
-  title: "Arcade expressions",
-  description: "Arcade, ArcGIS's expression language: templates (ready-made per context; values fill {FIELD} placeholders) | check (expression + context popup|label|form|style|dashboard; with target or webmap_id + layer its fields are checked too) | popup (webmap_id + layer + expression + title: a computed popup field) | label (webmap_id + layer + expression) | form (Field Maps: webmap_id + layer + field + role calculated|visible|required|editable + expression). Saving checks the expression first and saves nothing if it has errors.",
-  schema: external_exports.object({
-    action: external_exports.enum(["templates", "check", "popup", "label", "form"]).optional().describe("Default check"),
-    context: external_exports.enum(CONTEXTS).optional(),
-    expression: external_exports.string().max(2e4).optional(),
-    values: external_exports.record(external_exports.string(), external_exports.string()).optional().describe("templates: placeholder values"),
-    webmap_id: external_exports.string().optional(),
-    target: external_exports.string().optional().describe("check: a feature layer item id or URL"),
-    layer: external_exports.union([external_exports.string(), external_exports.number()]).optional().describe("The map layer (title, id or index) or the layer of target"),
-    title: external_exports.string().optional(),
-    field: external_exports.string().optional().describe("form: the field the expression is for"),
-    role: external_exports.enum(Object.keys(FORM_ROLES)).optional(),
-    return_type: external_exports.enum(["string", "number", "boolean", "date"]).optional()
-  }),
-  annotations: WRITES,
-  handle: (ctx, args) => arcade(ctx, args)
-});
-
 // src/tools/portal_audit/handler.ts
 var LEVELS = ["private", "shared", "org", "public"];
 var SEARCH_CAP = 1e4;
@@ -42311,7 +41920,7 @@ async function contentAudit(ctx, args) {
 }
 
 // src/tools/portal_audit/index.ts
-var tool3 = defineTool({
+var tool2 = defineTool({
   name: "portal_audit",
   title: "Audit content",
   description: "A read-only review of content, yours (scope=me, default) or everything you can see in your organization (scope=org): summary (how many items at each sharing level) | public (what everyone can see, most viewed first, and which public layers anyone can edit) | stale (items not modified for days, default 365, oldest first) | credits (the organization's credits and subscription, your credit budget and storage). It changes nothing.",
@@ -42500,7 +42109,7 @@ async function folders(ctx, args) {
 }
 
 // src/tools/portal_folders/index.ts
-var tool4 = defineTool({
+var tool3 = defineTool({
   name: "portal_folders",
   title: "Folders",
   description: "Your folders: list | create (no-op if it exists) | delete (confirm; items inside are deleted too).",
@@ -42577,7 +42186,7 @@ async function geocode(ctx, args) {
 
 // src/tools/portal_geocode/index.ts
 var lonLat3 = external_exports.array(external_exports.number()).length(2);
-var tool5 = defineTool({
+var tool4 = defineTool({
   name: "portal_geocode",
   title: "Find places",
   description: "Your org's geocoder: find (address -> places with [lon, lat] and a match score; country = ISO code, near = [lon, lat] to prefer places close to it) | reverse (location [lon, lat] -> its address). For looking up only: free, nothing saved. To geocode a whole table into a layer use portal_publish with address_fields (spends credits).",
@@ -42607,8 +42216,8 @@ function serverRoots(input2) {
   }
   const path = url2.pathname.replace(/\/+$/, "");
   const cut = path.search(/\/rest(\/|$)/i);
-  const base2 = cut >= 0 ? path.slice(0, cut) : path;
-  const root = `${url2.origin}${base2}`;
+  const base3 = cut >= 0 ? path.slice(0, cut) : path;
+  const root = `${url2.origin}${base3}`;
   return { root, rest: `${root}/rest/services`, admin: `${root}/rest/admin/services` };
 }
 function servicePath(service) {
@@ -42782,7 +42391,7 @@ async function geoprocessing(ctx, args, auth) {
 }
 
 // src/tools/portal_gp/index.ts
-var tool6 = defineTool({
+var tool5 = defineTool({
   name: "portal_geoprocessing",
   title: "ArcGIS Server: geoprocessing",
   description: "Geoprocessing: services | describe | task | submit (confirms first, answers with the job id) | status | result. Same server, mode and host rules as portal_server. See the Geoprocessing page.",
@@ -43455,7 +43064,7 @@ async function geometry(ctx, args) {
 
 // src/tools/portal_geometry/index.ts
 var keys = (o) => Object.keys(o);
-var tool7 = defineTool({
+var tool6 = defineTool({
   name: "portal_geometry",
   title: "Geometry: project, buffer, measure",
   description: "Geometry work that needs no layer, on your organization's geometry service (no credits): project (geometries from in_sr to out_sr) | buffer (distance + units around each geometry, geodesic; union merges them; the polygons work as geometry in portal_layer_query) | measure (polygons or boxes: area + perimeter; lines: length; geodesic) | distance (between exactly two geometries). A geometry is a [lon, lat] point, a [xmin, ymin, xmax, ymax] box or Esri geometry JSON (rings, paths, points); longitude/latitude unless in_sr says otherwise.",
@@ -43616,7 +43225,7 @@ async function members2(ctx, action, id, title, args) {
 }
 
 // src/tools/portal_groups/index.ts
-var tool8 = defineTool({
+var tool7 = defineTool({
   name: "portal_groups",
   title: "Groups",
   description: "Groups (group = id or exact title): search | get (members and items) | create (title, access private|org|public - public needs confirm) | update | delete (confirm; items stay) | add_users (users = usernames in your org, as_managers) | invite_users (they accept it) | remove_users (confirm).",
@@ -44247,7 +43856,7 @@ async function suggestMetadata(ctx, args) {
 }
 
 // src/tools/portal_item/index.ts
-var tool9 = defineTool({
+var tool8 = defineTool({
   name: "portal_item",
   title: "Item: read and manage",
   description: "One item by id: get (card, sharing level, tags, is_hosted/is_view, every layer/table of a service) | data (its JSON) | update (properties: title, snippet, description, tags...; and/or data JSON) | move (folder name/id; omit for root) | protect | unprotect | delete (confirm; refuses protected items; delete views before their source layer) | dependencies (what it uses / what uses it) | export (a feature layer to csv|geojson|shapefile|fgdb|excel|geopackage|kml as a new item, with a download link; wait=false returns at once with a job) | job_status (job_id + job_type publish|export: where a publish or export job stands; item_id = the published service or exported file) | suggest_metadata (summary, description and tags inferred from its layers, fields and geometry; apply=true writes them).",
@@ -44292,7 +43901,7 @@ var tool9 = defineTool({
 });
 
 // src/tools/portal_item_clone/index.ts
-var tool10 = defineTool({
+var tool9 = defineTool({
   name: "portal_item_clone",
   title: "Item: clone as a template",
   description: "Copy an item into a new one: its JSON data, typeKeywords (so an Experience Builder app or a Dashboard opens in the right editor) and its text/JSON file resources (config/config.json for ExB), up to max_resources. Binary resources are skipped and reported. Use it to start a dashboard or an app from a template you built by hand, then point its layers at other data.",
@@ -44369,7 +43978,7 @@ var TYPE_KEYWORDS = {
   "Web Experience": "ExB Experience",
   "Feature Collection": "Feature Collection"
 };
-var tool11 = defineTool({
+var tool10 = defineTool({
   name: "portal_item_create",
   title: "Item: create",
   description: "Create an item of any type from JSON, with optional file resources written in the same call: type (e.g. 'Dashboard', 'Web Map', 'Web Mapping Application' for Experience Builder, 'Feature Collection'), title, text (the item's JSON), tags, snippet, description, type_keywords, folder, access, and resources [{name: 'config/config.json', text: <object or string>}]. Resources are uploaded as files (multipart addResources), which is what keeps an Experience Builder config intact. If a resource fails, the new item is deleted again.",
@@ -44425,7 +44034,7 @@ var tool11 = defineTool({
 });
 
 // src/tools/portal_item_data_update/index.ts
-var tool12 = defineTool({
+var tool11 = defineTool({
   name: "portal_item_data_update",
   title: "Item: write its JSON",
   description: "Replace an item's data document (the JSON a Dashboard, Web Map, Experience Builder app, Web Scene or Feature Collection is made of). ArcGIS has no separate updateData operation: the JSON goes through the update operation's `text` parameter. The whole document is replaced, so read it first (portal_item action=data), change what you need and send it back. For an Experience Builder app the config in resources config/config.json is separate: write that with portal_item_resources.",
@@ -44465,7 +44074,7 @@ var tool12 = defineTool({
 function read2(ctx, url2, params = {}) {
   return (ctx.get ?? ctx.request)(url2, params);
 }
-var tool13 = defineTool({
+var tool12 = defineTool({
   name: "portal_item_resources",
   title: "Item: file resources",
   description: "The files an item carries: list (names, sizes, dates) | get (one resource, parsed as JSON when it is JSON) | add (write or replace a resource: 'config/config.json' for an Experience Builder app, an app config, a template, an image path under /resources) | delete (one resource). Writes are uploaded as files (multipart addResources), because ArcGIS sanitizes a resource sent as plain text like HTML and can break the JSON, which left Experience Builder apps the builder could not open.",
@@ -44520,6 +44129,375 @@ var tool13 = defineTool({
     return { item_id: id, name, deleted: true, result };
   }
 });
+
+// src/tools/shared/labels.ts
+function labelClass(geometryType, expression) {
+  return {
+    labelExpressionInfo: { expression },
+    symbol: { type: "esriTS", color: [0, 0, 0, 255], haloColor: [255, 255, 255, 255], haloSize: 1, font: { size: 10, family: "Arial" } },
+    labelPlacement: geometryType === "esriGeometryPolyline" ? "esriServerLinePlacementAboveAlong" : geometryType === "esriGeometryPolygon" ? "esriServerPolygonPlacementAlwaysHorizontal" : "esriServerPointLabelPlacementAboveRight"
+  };
+}
+
+// src/tools/portal_arcade/library.ts
+var CONTEXTS = ["popup", "label", "form", "style", "dashboard"];
+var PROFILE_VARIABLES = {
+  popup: ["$feature", "$layer", "$map", "$datastore", "$view"],
+  label: ["$feature", "$view"],
+  form: ["$feature", "$originalfeature", "$editcontext", "$layer", "$map", "$datastore", "$featureset"],
+  style: ["$feature", "$view"],
+  dashboard: ["$datapoint", "$rowindex", "$reference"]
+};
+var NO_FEATURESETS = ["label", "style"];
+var TEMPLATES = [
+  {
+    id: "percent",
+    context: "popup",
+    title: "Percentage of two fields",
+    returns: "string",
+    expression: 'var part = $feature.{PART};\nvar total = $feature.{TOTAL};\nif (IsEmpty(part) || IsEmpty(total) || total == 0) { return "No data" }\nreturn Text(part / total * 100, "#.0") + "%";'
+  },
+  {
+    id: "date_text",
+    context: "popup",
+    title: "A date written out",
+    returns: "string",
+    expression: 'IIf(IsEmpty($feature.{DATE}), "Unknown", Text($feature.{DATE}, "D MMMM Y"))'
+  },
+  {
+    id: "days_since",
+    context: "popup",
+    title: "Days since a date",
+    returns: "number",
+    expression: 'Round(DateDiff(Now(), $feature.{DATE}, "days"))'
+  },
+  {
+    id: "domain_name",
+    context: "popup",
+    title: "The description of a coded value",
+    returns: "string",
+    expression: 'DomainName($feature, "{FIELD}")'
+  },
+  {
+    id: "join_fields",
+    context: "popup",
+    title: "Several fields in one line",
+    returns: "string",
+    expression: 'Concatenate([$feature.{A}, $feature.{B}], ", ")'
+  },
+  {
+    id: "classes",
+    context: "popup",
+    title: "High / medium / low from a number",
+    returns: "string",
+    expression: 'var v = $feature.{FIELD};\nWhen(IsEmpty(v), "No data", v >= {HIGH}, "High", v >= {MEDIUM}, "Medium", "Low")'
+  },
+  {
+    id: "area_km2",
+    context: "popup",
+    title: "Polygon area in km\xB2",
+    returns: "string",
+    expression: 'Text(AreaGeodetic($feature, "square-kilometers"), "#,###.##") + " km\xB2"'
+  },
+  {
+    id: "length_km",
+    context: "popup",
+    title: "Line length in km",
+    returns: "string",
+    expression: 'Text(LengthGeodetic($feature, "kilometers"), "#,###.##") + " km"'
+  },
+  {
+    id: "count_inside",
+    context: "popup",
+    title: "How many features of another map layer fall inside",
+    returns: "number",
+    expression: 'var others = FeatureSetByName($map, "{OTHER_LAYER}");\nCount(Intersects(others, $feature))'
+  },
+  {
+    id: "name_value",
+    context: "label",
+    title: "Name over a formatted number",
+    returns: "string",
+    expression: '$feature.{NAME} + TextFormatting.NewLine + Text($feature.{VALUE}, "#,###")'
+  },
+  { id: "upper", context: "label", title: "Name in capitals", returns: "string", expression: "Upper($feature.{NAME})" },
+  {
+    id: "short_name",
+    context: "label",
+    title: "First 20 characters",
+    returns: "string",
+    expression: 'var n = $feature.{NAME};\nIIf(Count(n) > 20, Left(n, 20) + "\u2026", n)'
+  },
+  {
+    id: "area_m2",
+    context: "form",
+    title: "Calculated: area in m\xB2",
+    returns: "number",
+    expression: 'Round(AreaGeodetic($feature, "square-meters"), 1)'
+  },
+  { id: "now", context: "form", title: "Calculated: the current date and time", returns: "date", expression: "Now()" },
+  { id: "editor", context: "form", title: "Calculated: who is editing", returns: "string", expression: "GetUser($layer).username" },
+  {
+    id: "show_if_value",
+    context: "form",
+    title: "Visible only when another field has a value",
+    returns: "boolean",
+    expression: '$feature.{FIELD} == "{VALUE}"'
+  },
+  {
+    id: "show_if_coded",
+    context: "form",
+    title: "Visible only when a coded field shows a description",
+    returns: "boolean",
+    expression: 'DomainName($feature, "{FIELD}") == "{VALUE}"'
+  },
+  {
+    id: "required_if_other",
+    context: "form",
+    title: "Required when another field is Other",
+    returns: "boolean",
+    expression: '$feature.{FIELD} == "Other"'
+  },
+  {
+    id: "ratio",
+    context: "style",
+    title: "Style by the ratio of two fields",
+    returns: "number",
+    expression: "IIf(IsEmpty($feature.{B}) || $feature.{B} == 0, null, $feature.{A} / $feature.{B})"
+  },
+  {
+    id: "list_highlight",
+    context: "dashboard",
+    title: "List: colour rows above a threshold",
+    returns: "dictionary",
+    expression: 'var v = $datapoint.{FIELD};\nreturn {\n  textColor: IIf(v > {LIMIT}, "#d73027", ""),\n  backgroundColor: "",\n  separatorColor: "",\n  selectionColor: "",\n  selectionTextColor: ""\n};'
+  }
+];
+var FUNCTIONS = new Set(`abs acos asin atan atan2 average ceil constrain cos exp floor hash log max mean min pow random round
+sin sqrt stdev sum tan variance concatenate find fromcharcode fromcodepoint guid left lower mid proper replace right split
+standardizeguid tocharcode tocodepoint tohex trim upper text number boolean date dateadd datediff dateonly day hour isomonth
+isoweek isoweekday isoyear millisecond minute month now second time timestamp today tolocal toutc week weekday year
+changetimezone timezone timezoneoffset decode defaultvalue iif isempty isnan when equals typeof back count distinct erase filter
+first front indexof insert map none any all pop push reduce resize reverse slice sort splice top includes dictionary haskey
+hasvalue fromjson feature expects domainname domaincode domain schema subtypes subtypename subtypecode gdbversion attachments
+getuser getfeatureset getfeaturesetinfo featureset featuresetbyassociation featuresetbyid featuresetbyname featuresetbyportalitem
+featuresetbyrelationshipname featuresetbyrelationshipclass groupby orderby intersects contains crosses disjoint
+envelopeintersects overlaps relate touches within portal angle area areageodetic bearing boundary buffer buffergeodetic centroid
+clip convexhull cut densify densifygeodetic difference distance distancegeodetic envelope extent generalize geometry
+intersection isselfintersecting issimple length length3d lengthgeodetic multiparttosinglepart nearestcoordinate nearestvertex
+offset point polygon polyline ringisclockwise rotate setgeometry simplify symmetricdifference union console convertdirection
+convexhull measuretocoordinate pointtocoordinate distancetocoordinate knowledgegraphbyportalitem querygraph`.split(/\s+/));
+function fillTemplate(expression, values = {}) {
+  return expression.replace(/\{([A-Z_]+)\}/g, (m, key) => values[key] ?? values[key.toLowerCase()] ?? m);
+}
+
+// src/tools/portal_arcade/check.ts
+var KEYWORDS = /* @__PURE__ */ new Set(["if", "else", "for", "while", "function", "return", "var", "in", "break", "continue", "import", "export"]);
+function scan(expr) {
+  let code = "";
+  const strings = [];
+  let i = 0;
+  while (i < expr.length) {
+    const c = expr[i];
+    const next = expr[i + 1];
+    if (c === "/" && next === "/") {
+      while (i < expr.length && expr[i] !== "\n") {
+        code += " ";
+        i++;
+      }
+    } else if (c === "/" && next === "*") {
+      const end = expr.indexOf("*/", i + 2);
+      if (end < 0) return { code, strings, error: "A /* comment is never closed." };
+      code += " ".repeat(end + 2 - i);
+      i = end + 2;
+    } else if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      let text2 = "";
+      while (j < expr.length && expr[j] !== c) {
+        if (expr[j] === "\\") {
+          text2 += expr[j + 1] ?? "";
+          j += 2;
+          continue;
+        }
+        if (c !== "`" && expr[j] === "\n") break;
+        text2 += expr[j];
+        j++;
+      }
+      if (expr[j] !== c) return { code, strings, error: `A string starting with ${c} is never closed (line ${expr.slice(0, i).split("\n").length}).` };
+      strings.push(text2);
+      code += c + " ".repeat(j - i - 1) + c;
+      i = j + 1;
+    } else {
+      code += c;
+      i++;
+    }
+  }
+  return { code, strings, error: null };
+}
+function brackets(code) {
+  const pairs = { ")": "(", "]": "[", "}": "{" };
+  const stack = [];
+  let line = 1;
+  for (const ch of code) {
+    if (ch === "\n") line++;
+    if ("([{".includes(ch)) stack.push({ ch, line });
+    else if (ch in pairs) {
+      const open2 = stack.pop();
+      if (!open2 || open2.ch !== pairs[ch]) return `Unexpected '${ch}' on line ${line}.`;
+    }
+  }
+  const left = stack.pop();
+  return left ? `'${left.ch}' opened on line ${left.line} is never closed.` : null;
+}
+function checkArcade(expression, context, fields) {
+  const errors = [];
+  const warnings = [];
+  const expr = String(expression ?? "");
+  if (!expr.trim()) return { valid: false, errors: ["The expression is empty."], warnings, fields_used: [], variables: [] };
+  const { code, error: error62 } = scan(expr);
+  if (error62) errors.push(error62);
+  const unbalanced = error62 ? null : brackets(code);
+  if (unbalanced) errors.push(unbalanced);
+  const variables = [...new Set([...code.matchAll(/\$[A-Za-z_]\w*/g)].map((m) => m[0].toLowerCase()))];
+  for (const v of variables) {
+    if (!PROFILE_VARIABLES[context].includes(v)) {
+      errors.push(`${v} is not available in a ${context} expression (available: ${PROFILE_VARIABLES[context].join(", ")}).`);
+    }
+  }
+  if (/\b(AND|OR|NOT)\b/.test(code)) errors.push("Arcade uses && (and), || (or) and ! (not), not AND / OR / NOT.");
+  if (/<>/.test(code)) errors.push("Arcade uses != for 'not equal', not <>.");
+  if (/\bif\s*\([^()]*[^=!<>]=[^=][^()]*\)/.test(code)) warnings.push("An if (...) uses a single '='; comparisons need '=='.");
+  const declared = new Set([...code.matchAll(/\bfunction\s+([A-Za-z_]\w*)/g)].map((m) => m[1].toLowerCase()));
+  for (const m of code.matchAll(/(?<![.$\w])([A-Za-z_]\w*)\s*\(/g)) {
+    const name = m[1].toLowerCase();
+    if (KEYWORDS.has(name) || declared.has(name)) continue;
+    if (NO_FEATURESETS.includes(context) && /^(featureset|filter|intersects|groupby|orderby|getfeatureset)/.test(name)) {
+      errors.push(`${m[1]}() reads other data, which ${context} expressions cannot do.`);
+    } else if (!FUNCTIONS.has(name)) {
+      warnings.push(`${m[1]}() is not an Arcade function I know; check the spelling (it may also be newer than this list).`);
+    }
+  }
+  const stripped = expr.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  const used = /* @__PURE__ */ new Set();
+  for (const m of stripped.matchAll(/\$(?:feature|originalfeature|datapoint)\s*\.\s*([A-Za-z_]\w*)/gi)) used.add(m[1]);
+  for (const m of stripped.matchAll(/\$(?:feature|originalfeature|datapoint)\s*\[\s*["']([^"']+)["']\s*\]/gi)) used.add(m[1]);
+  for (const m of stripped.matchAll(/\b(?:DomainName|DomainCode|Domain)\s*\(\s*\$feature\s*,\s*["']([^"']+)["']/gi)) used.add(m[1]);
+  for (const m of stripped.matchAll(/\bExpects\s*\(\s*\$feature\s*((?:,\s*["'][^"']+["']\s*)+)\)/gi)) {
+    for (const f of m[1].matchAll(/["']([^"']+)["']/g)) if (f[1] !== "*") used.add(f[1]);
+  }
+  const fieldsUsed = [...used];
+  if (fields?.length) {
+    const known = new Set(fields.map((f) => f.toLowerCase()));
+    for (const f of fieldsUsed) {
+      if (!known.has(f.toLowerCase())) errors.push(`The layer has no field '${f}'. Fields: ${fields.join(", ")}`);
+    }
+  }
+  if (/\{[A-Z_]+\}/.test(code)) errors.push("A {PLACEHOLDER} from a template was not filled in.");
+  return { valid: errors.length === 0, errors, warnings: [...new Set(warnings)], fields_used: fieldsUsed, variables };
+}
+
+// src/tools/portal_arcade/handler.ts
+var FORM_ROLES = {
+  calculated: "valueExpression",
+  visible: "visibilityExpression",
+  required: "requiredExpression",
+  editable: "editableExpression"
+};
+var slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "expr";
+function mapLayer(ops, ref2) {
+  const feature = ops.filter((o) => o.url && /\/(FeatureServer|MapServer)\/\d+$/i.test(o.url));
+  if (ref2 === void 0) {
+    if (feature.length === 1) return feature[0];
+    throw new ArcGISError(`layer is required: ${feature.map((o) => o.title).join(", ")}`, "bad_argument");
+  }
+  const key = String(ref2).toLowerCase();
+  const hit = /^\d+$/.test(key) ? feature[Number(key)] : feature.find((o) => [o.title, o.id].map((v) => String(v).toLowerCase()).includes(key));
+  if (!hit) throw new ArcGISError(`No layer '${ref2}' in the map: ${feature.map((o) => o.title).join(", ")}`, "not_found");
+  return hit;
+}
+function requireValid(expression, context, fields) {
+  if (!expression) throw new ArcGISError("expression is required.", "bad_argument");
+  const check2 = checkArcade(expression, context, fields);
+  if (!check2.valid) {
+    const err = new ArcGISError(`The expression has errors, so nothing was saved: ${check2.errors.join(" ")}`, "arcade_invalid");
+    err.check = check2;
+    throw err;
+  }
+  return check2;
+}
+async function arcade(ctx, args) {
+  const action = args.action ?? "check";
+  if (action === "templates") {
+    const list = TEMPLATES.filter((t) => !args.context || t.context === args.context);
+    return {
+      templates: list.map((t) => ({ ...t, expression: fillTemplate(t.expression, args.values) })),
+      placeholders: 'Fill {FIELD}-style placeholders with values, e.g. {"FIELD": "POP_2020"}.'
+    };
+  }
+  if (action === "check") {
+    const context = args.context ?? "popup";
+    if (!CONTEXTS.includes(context)) throw new ArcGISError(`context must be ${CONTEXTS.join(" | ")}.`, "bad_argument");
+    let fields2;
+    if (args.target) fields2 = ((await ctx.request(await resolveLayerUrl(ctx, args.target, args.layer ?? 0))).fields ?? []).map((f) => f.name);
+    else if (args.webmap_id) {
+      const data2 = await ctx.request(`${base(ctx)}/content/items/${(await requireItemOfType(ctx, args.webmap_id, ["Web Map"], "webmap_id")).id}/data`);
+      fields2 = ((await ctx.request(mapLayer(data2.operationalLayers ?? [], args.layer).url)).fields ?? []).map((f) => f.name);
+    }
+    return { context, ...checkArcade(String(args.expression ?? ""), context, fields2), fields_checked: Boolean(fields2) };
+  }
+  if (!["popup", "label", "form"].includes(action)) throw new ArcGISError("action must be templates | check | popup | label | form.", "bad_action");
+  const map2 = await requireItemOfType(ctx, args.webmap_id, ["Web Map"], "webmap_id");
+  if (map2.owner !== ctx.props.username) throw new ArcGISError(`Only the map's owner (${map2.owner}) can change it.`, "forbidden");
+  const data = await ctx.request(`${base(ctx)}/content/items/${map2.id}/data`);
+  const op = mapLayer(data.operationalLayers ?? [], args.layer);
+  const info2 = await ctx.request(op.url);
+  const fields = (info2.fields ?? []).map((f) => f.name);
+  let result;
+  if (action === "popup") {
+    const check2 = requireValid(args.expression, "popup", fields);
+    const title = args.title ?? "Expression";
+    const popup = op.popupInfo ??= { title: `{${info2.displayField ?? fields[0]}}`, fieldInfos: [], popupElements: [{ type: "fields" }] };
+    popup.expressionInfos ??= [];
+    let name = slug(title);
+    while (popup.expressionInfos.some((e) => e.name === name)) name = `${name}_2`;
+    popup.expressionInfos.push({ name, title, expression: args.expression, returnType: args.return_type ?? "string" });
+    (popup.fieldInfos ??= []).push({ fieldName: `expression/${name}`, label: title, visible: true });
+    delete op.disablePopup;
+    result = { layer: op.title, popup_field: `expression/${name}`, warnings: check2.warnings };
+  } else if (action === "label") {
+    const check2 = requireValid(args.expression, "label", fields);
+    op.layerDefinition ??= {};
+    op.layerDefinition.drawingInfo = { ...op.layerDefinition.drawingInfo ?? {}, labelingInfo: [labelClass(info2.geometryType, String(args.expression))] };
+    op.showLabels = true;
+    result = { layer: op.title, labels: args.expression, warnings: check2.warnings };
+  } else {
+    const role = args.role ?? "calculated";
+    if (!(role in FORM_ROLES)) throw new ArcGISError(`role must be ${Object.keys(FORM_ROLES).join(" | ")}.`, "bad_argument");
+    if (!args.field) throw new ArcGISError("field (the form field the expression is for) is required.", "bad_argument");
+    const check2 = requireValid(args.expression, "form", fields);
+    op.formInfo ??= formFor(op.title, info2).form;
+    const element = (op.formInfo.formElements ?? []).flatMap((e) => e.type === "group" ? e.formElements ?? [] : [e]).find((e) => e.fieldName?.toLowerCase() === args.field.toLowerCase());
+    if (!element) throw new ArcGISError(`The form has no field '${args.field}'.`, "not_found");
+    const infos = op.formInfo.expressionInfos ??= [];
+    let name = `expr/${slug(`${role}_${element.fieldName}`)}`;
+    while (infos.some((e) => e.name === name)) name = `${name}_2`;
+    infos.push({
+      name,
+      title: args.title ?? `${role} ${element.fieldName}`,
+      expression: args.expression,
+      returnType: role === "calculated" ? args.return_type ?? "string" : "boolean"
+    });
+    element[FORM_ROLES[role]] = name;
+    if (role === "calculated") {
+      if (!infos.some((e) => e.name === "expr/system/false")) infos.push({ expression: "false", name: "expr/system/false", returnType: "boolean", title: "False" });
+      element.editableExpression = "expr/system/false";
+    }
+    result = { layer: op.title, field: element.fieldName, role, expression_name: name, warnings: check2.warnings };
+  }
+  await updateItem(ctx, map2.id, { text: JSON.stringify(data) }, map2.owner);
+  audit(ctx.props, { tool: "portal_arcade", action, target: map2.id, ok: true });
+  return { map: itemCard(map2, ctx.props.portal), ...result };
+}
 
 // src/tools/portal_layer_edit/handler.ts
 var MAX_BATCHES = 30;
@@ -44832,73 +44810,6 @@ async function editBody(ctx, args, url2) {
   return { layer: name, result: summary2, all_ok: allOk, failures: failures.length ? failures : null };
 }
 
-// src/tools/portal_layer_edit/index.ts
-var tool14 = defineTool({
-  name: "portal_layer_edit",
-  title: "Edit layer data",
-  description: 'Change layer data: edit (adds/updates as attribute dicts or features - updates need the object id field; deletes = ids or where (confirm); batched, each result checked; dry_run previews a before/after diff; max 5000 edits) | calculate (where + expressions [{"field","value"} | {"field","sqlExpression"}]; confirm) | truncate (all rows of a hosted layer; confirm) | append (source_item_id = an uploaded CSV / Excel / GeoJSON / Shapefile / File Geodatabase item: its rows are added by a server job, for loads past the edit limit; upsert + match_field updates rows that already exist; dry_run previews; confirm) | add_attachment (object_id, file_name, content_base64 or content_text, content_type; up to 10 MB) | delete_attachments (object_id, attachment_ids; confirm).',
-  schema: external_exports.object({
-    target,
-    action: external_exports.enum(["edit", "calculate", "truncate", "append", "add_attachment", "delete_attachments"]).optional().describe("Default edit"),
-    layer,
-    adds: external_exports.array(external_exports.unknown()).optional(),
-    updates: external_exports.array(external_exports.unknown()).optional(),
-    deletes: external_exports.array(external_exports.union([external_exports.number(), external_exports.string()])).optional().describe("Object ids to delete"),
-    where: external_exports.string().optional().describe("calculate: rows to change; edit: delete what matches"),
-    expressions: external_exports.union([external_exports.array(external_exports.record(external_exports.string(), external_exports.unknown())), external_exports.record(external_exports.string(), external_exports.unknown())]).optional(),
-    use_global_ids: external_exports.boolean().optional(),
-    rollback_on_failure: external_exports.boolean().optional(),
-    batch_size: external_exports.number().int().min(1).max(2e3).optional().describe("Default 500"),
-    dry_run: external_exports.boolean().optional(),
-    object_id: external_exports.number().int().optional().describe("For attachments: the feature"),
-    file_name: external_exports.string().optional(),
-    content_base64: external_exports.string().optional().describe("The file, base64 (data: URLs accepted)"),
-    content_text: external_exports.string().optional().describe("Or the file as plain text"),
-    content_type: external_exports.string().optional().describe("e.g. image/jpeg, application/pdf"),
-    attachment_ids: external_exports.array(external_exports.number().int()).optional(),
-    source_item_id: external_exports.string().optional().describe("append: the uploaded file item whose rows are added"),
-    upsert: external_exports.boolean().optional().describe("append: update rows whose match_field value already exists, insert the rest"),
-    match_field: external_exports.string().optional().describe("append with upsert: a uniquely indexed field; default the global id field"),
-    update_geometry: external_exports.boolean().optional().describe("append with upsert: also replace geometry; default true"),
-    wait: external_exports.boolean().optional().describe("append: default true, wait for the job (up to a minute)"),
-    confirm
-  }),
-  annotations: DESTRUCTIVE,
-  handle: (ctx, args) => edit(ctx, args)
-});
-
-// src/tools/portal_layer_query/index.ts
-var tool15 = defineTool({
-  name: "portal_layer_query",
-  title: "Query a feature layer",
-  description: 'Read a feature layer or table: describe (fields + domains, capabilities, count, view filter, relationships) | query (paged rows: limit <= 1000, offset/next_offset; dates as ISO UTC; geometry only if return_geometry; format=geojson returns a GeoJSON FeatureCollection) | count | stats (["sum:POP","avg:INCOME"], group_by) | distinct (fields: their distinct values) | extent (count + bounding box of what matches) | attachments (object_ids or where: names, types, sizes, URLs) | related (object_ids + relationship_id or name: the related records). query/count/stats/distinct/extent filter by place too: geometry = [lon, lat] point, [xmin, ymin, xmax, ymax] box or Esri geometry JSON (WGS84 unless geometry_sr), spatial_rel, and distance + units for "within N km of". Rows are also capped by size (max_chars): a truncated answer says so and next_offset continues it.',
-  schema: external_exports.object({
-    target,
-    action: external_exports.enum(["describe", "query", "count", "stats", "distinct", "extent", "attachments", "related"]).optional().describe("Default query"),
-    layer,
-    where: external_exports.string().optional().describe("SQL where clause; default 1=1"),
-    fields: external_exports.array(external_exports.string()).optional().describe("Fields to return; default all. distinct: the field(s) to list"),
-    limit: external_exports.number().int().min(1).max(MAX_ROWS).optional().describe("Default 50 (distinct: 200)"),
-    format: external_exports.enum(["rows", "geojson"]).optional().describe("query: rows (default) or a GeoJSON FeatureCollection in WGS84"),
-    max_chars: external_exports.number().int().min(1e3).max(MAX_MAX_CHARS).optional().describe("Size cap of the rows returned; default 40000. What does not fit is the next page"),
-    offset: external_exports.number().int().min(0).optional(),
-    order_by: external_exports.string().optional().describe("e.g. POP DESC"),
-    return_geometry: external_exports.boolean().optional(),
-    stats: external_exports.array(external_exports.union([external_exports.string(), external_exports.record(external_exports.string(), external_exports.unknown())])).optional().describe('kind:field shorthand ("sum:POP") or raw outStatistics objects'),
-    group_by: external_exports.string().optional().describe("Field(s) to group stats by"),
-    object_ids: external_exports.array(external_exports.number().int()).optional().describe("For attachments / related"),
-    relationship_id: external_exports.union([external_exports.number().int(), external_exports.string()]).optional().describe("For related: id or name; default the first"),
-    geometry: external_exports.union([external_exports.array(external_exports.number()).min(2).max(4), external_exports.record(external_exports.string(), external_exports.unknown())]).optional().describe("Spatial filter: [x, y] point, [xmin, ymin, xmax, ymax] box, or Esri geometry JSON"),
-    geometry_sr: external_exports.number().int().optional().describe("WKID of geometry; default 4326 (longitude/latitude)"),
-    spatial_rel: external_exports.enum(Object.keys(SPATIAL_RELS)).optional().describe("Default intersects"),
-    distance: external_exports.number().positive().optional().describe("Features within this distance of geometry"),
-    units: external_exports.enum(Object.keys(DISTANCE_UNITS)).optional().describe("For distance; default meters"),
-    out_sr: external_exports.number().int().optional().describe("WKID for returned geometry, e.g. 4326")
-  }),
-  annotations: READ_ONLY,
-  handle: (ctx, args) => layerQuery(ctx, args)
-});
-
 // src/tools/shared/renderer.ts
 var CATEGORICAL = [
   [31, 119, 180],
@@ -45188,34 +45099,187 @@ async function schemaBody(ctx, args, url2) {
   );
 }
 
-// src/tools/portal_layer_schema/index.ts
-var tool16 = defineTool({
-  name: "portal_layer_schema",
-  title: "Shape a hosted layer",
-  description: 'Shape a HOSTED layer: add_field (fields=[{"name","type":TEXT|SHORT|LONG|BIGINT|DOUBLE|FLOAT|DATE|DATEONLY|GUID,"length","alias"}]; never on a view) | delete_field (field_names; confirm) | capabilities ("Query,Create,Update,Delete,Editing,Sync,Extract") | renderer (Esri JSON, or {"type":"unique","field"} / {"type":"class_breaks","field","classes"} / {"type":"simple","color":[r,g,b]} built from the data) | labels (label_field or Arcade label_expression) | create_view (view_name, view_where filter, view_fields; read-only) | enable_attachments.',
+// src/tools/portal_layer/handler.ts
+var QUERY_ACTIONS = /* @__PURE__ */ new Set(["describe", "query", "count", "stats", "distinct", "extent", "attachments", "related"]);
+var SCHEMA_ACTIONS = /* @__PURE__ */ new Set([
+  "add_field",
+  "delete_field",
+  "capabilities",
+  "renderer",
+  "labels",
+  "create_view",
+  "enable_attachments"
+]);
+var EDIT_ACTIONS = /* @__PURE__ */ new Set(["edit", "calculate", "truncate", "append", "add_attachment", "delete_attachments"]);
+var ARCADE_ACTIONS = /* @__PURE__ */ new Set(["arcade_templates", "arcade_check", "arcade_popup", "arcade_label", "arcade_form"]);
+var READ_ACTIONS = ["describe", "query", "count", "stats", "distinct", "extent", "attachments", "related"];
+var WRITE_ACTIONS = [
+  "add_field",
+  "delete_field",
+  "capabilities",
+  "renderer",
+  "labels",
+  "create_view",
+  "enable_attachments",
+  "edit",
+  "calculate",
+  "truncate",
+  "append",
+  "add_attachment",
+  "delete_attachments",
+  "arcade_templates",
+  "arcade_check",
+  "arcade_popup",
+  "arcade_label",
+  "arcade_form"
+];
+var LAYER_ACTIONS = [
+  "describe",
+  "query",
+  "count",
+  "stats",
+  "distinct",
+  "extent",
+  "attachments",
+  "related",
+  "add_field",
+  "delete_field",
+  "capabilities",
+  "renderer",
+  "labels",
+  "create_view",
+  "enable_attachments",
+  "edit",
+  "calculate",
+  "truncate",
+  "append",
+  "add_attachment",
+  "delete_attachments",
+  "arcade_templates",
+  "arcade_check",
+  "arcade_popup",
+  "arcade_label",
+  "arcade_form"
+];
+function normalizeFields(action, fields) {
+  if (!Array.isArray(fields)) return fields;
+  const objects = fields.filter((f) => f && typeof f === "object");
+  const strings = fields.filter((f) => typeof f === "string");
+  if (SCHEMA_ACTIONS.has(action)) {
+    return fields.map((f) => typeof f === "string" ? { name: f } : f);
+  }
+  if (objects.length && QUERY_ACTIONS.has(action)) {
+    throw new ArcGISError(`${action} takes fields as names (["POP", "NAME"]); a field object is for add_field.`, "bad_argument");
+  }
+  return strings.length === fields.length ? fields : fields;
+}
+async function layer2(ctx, args) {
+  const action = args.action ?? "query";
+  const family = QUERY_ACTIONS.has(action) ? "query" : SCHEMA_ACTIONS.has(action) ? "schema" : EDIT_ACTIONS.has(action) ? "edit" : ARCADE_ACTIONS.has(action) ? "arcade" : null;
+  if (!family) {
+    throw new ArcGISError(`action must be one of ${LAYER_ACTIONS.join(", ")}.`, "bad_argument");
+  }
+  const fields = normalizeFields(action, args.fields);
+  const common = { ...args, fields };
+  if (family === "arcade") {
+    return arcade(ctx, { ...common, action: action.replace(/^arcade_/, "") });
+  }
+  if (!args.target) {
+    throw new ArcGISError(`${action} needs target: a layer item id, or a .../FeatureServer[/N] URL.`, "bad_argument");
+  }
+  if (family === "query") return layerQuery(ctx, common);
+  if (family === "schema") return schema(ctx, { ...common, action });
+  return edit(ctx, { ...common, action });
+}
+
+// src/tools/portal_layer/index.ts
+var base2 = {
+  target: target.describe("The layer: item id or .../FeatureServer[/N] URL"),
+  layer: external_exports.union([external_exports.number().int().min(0), external_exports.string()]).optional().describe("Layer id in the service, or its name; default 0. A number is an id first, a position only when no id matches")
+};
+var readTool = defineTool({
+  name: "portal_layer_read",
+  title: "Layer: read",
+  description: "Read a feature layer or table, and change nothing: describe | query | count | stats | distinct | extent | attachments | related. target is the layer; a numeric layer is a layer id first, and a position only when no id matches, which the result says. Answers are capped by size (max_chars) and rows (limit); a truncated answer says so and next_offset continues it.",
   schema: external_exports.object({
-    target,
-    action: external_exports.enum(["add_field", "delete_field", "capabilities", "renderer", "labels", "create_view", "enable_attachments"]),
-    layer,
-    fields: external_exports.array(external_exports.object({
+    action: external_exports.enum(READ_ACTIONS).optional().describe("Default query"),
+    ...base2,
+    where: external_exports.string().optional().describe("SQL where; default 1=1"),
+    fields: external_exports.array(external_exports.string()).optional().describe("Field names to return; default all (distinct: the field(s) to list)"),
+    limit: external_exports.number().int().min(1).max(1e3).optional().describe("Default 50 (distinct: 200)"),
+    format: external_exports.enum(["rows", "geojson"]).optional().describe("query: rows (default) or a GeoJSON FeatureCollection in WGS84"),
+    max_chars: external_exports.number().int().min(1e3).max(2e5).optional().describe("Size cap of the rows returned; default 40000"),
+    offset: external_exports.number().int().min(0).optional(),
+    order_by: external_exports.string().optional().describe("e.g. POP DESC"),
+    return_geometry: external_exports.boolean().optional(),
+    stats: external_exports.array(external_exports.union([external_exports.string(), external_exports.record(external_exports.string(), external_exports.unknown())])).optional().describe('"sum:POP" or raw outStatistics'),
+    group_by: external_exports.string().optional().describe("Field(s) to group stats by"),
+    object_ids: external_exports.array(external_exports.number().int()).optional().describe("attachments / related: the features"),
+    relationship_id: external_exports.union([external_exports.number().int(), external_exports.string()]).optional().describe("related: id or name"),
+    geometry: external_exports.union([external_exports.array(external_exports.number()).min(2).max(4), external_exports.record(external_exports.string(), external_exports.unknown())]).optional().describe("Spatial filter: [x, y], [xmin, ymin, xmax, ymax] or Esri geometry JSON"),
+    geometry_sr: external_exports.number().int().optional().describe("WKID of geometry; default 4326"),
+    spatial_rel: external_exports.enum(["intersects", "contains", "within", "crosses", "touches", "overlaps", "envelope_intersects"]).optional().describe("Default intersects"),
+    distance: external_exports.number().positive().optional().describe("Features within this distance of geometry"),
+    units: external_exports.enum(["meters", "kilometers", "feet", "miles"]).optional().describe("For distance; default meters"),
+    out_sr: external_exports.number().int().optional().describe("WKID for returned geometry")
+  }),
+  annotations: READ_ONLY,
+  handle: async (ctx, args) => layer2(ctx, args)
+});
+var writeTool = defineTool({
+  name: "portal_layer",
+  title: "Layer: shape, edit, Arcade",
+  description: "Change a feature layer or table. Shape it: add_field | delete_field | capabilities | renderer | labels | create_view | enable_attachments. Edit its data: edit | calculate | truncate | append | add_attachment | delete_attachments. Arcade: arcade_templates | arcade_check | arcade_popup | arcade_label | arcade_form. target is the layer; a numeric layer is a layer id first, and a position only when no id matches, which the result says. Every write confirms with a before/after preview and is audited.",
+  schema: external_exports.object({
+    action: external_exports.enum(WRITE_ACTIONS),
+    ...base2,
+    fields: external_exports.array(external_exports.union([external_exports.string(), external_exports.object({
       name: external_exports.string(),
       type: external_exports.string().optional(),
       length: external_exports.number().int().optional(),
       alias: external_exports.string().optional(),
       nullable: external_exports.boolean().optional()
-    })).optional(),
-    field_names: external_exports.array(external_exports.string()).optional(),
-    capabilities: external_exports.string().optional(),
-    renderer: external_exports.record(external_exports.string(), external_exports.any()).optional(),
+    })])).optional().describe("add_field: the fields to create (a name alone is a text field)"),
+    field_names: external_exports.array(external_exports.string()).optional().describe("delete_field: the fields to remove"),
+    capabilities: external_exports.string().optional().describe("capabilities: e.g. Query,Create,Update,Delete"),
+    renderer: external_exports.record(external_exports.string(), external_exports.any()).optional().describe("renderer: a style built from the data"),
     label_field: external_exports.string().optional(),
     label_expression: external_exports.string().optional(),
-    view_name: external_exports.string().optional(),
+    view_name: external_exports.string().optional().describe("create_view: the new view's name"),
     view_where: external_exports.string().optional(),
     view_fields: external_exports.array(external_exports.string()).optional(),
-    confirm
+    where: external_exports.string().optional().describe("calculate: the rows to change"),
+    adds: external_exports.array(external_exports.unknown()).optional(),
+    updates: external_exports.array(external_exports.unknown()).optional(),
+    deletes: external_exports.array(external_exports.union([external_exports.number(), external_exports.string()])).optional().describe("Object ids to delete"),
+    expressions: external_exports.union([external_exports.array(external_exports.record(external_exports.string(), external_exports.unknown())), external_exports.record(external_exports.string(), external_exports.unknown())]).optional(),
+    use_global_ids: external_exports.boolean().optional(),
+    rollback_on_failure: external_exports.boolean().optional(),
+    batch_size: external_exports.number().int().min(1).max(2e3).optional().describe("Default 500"),
+    dry_run: external_exports.boolean().optional().describe("edit / calculate / append: show what would change"),
+    object_id: external_exports.number().int().optional().describe("add_attachment: the feature"),
+    file_name: external_exports.string().optional(),
+    content_base64: external_exports.string().optional().describe("The file, base64 (data: URLs accepted)"),
+    content_text: external_exports.string().optional().describe("Or the file as plain text"),
+    content_type: external_exports.string().optional().describe("e.g. image/jpeg, application/pdf"),
+    attachment_ids: external_exports.array(external_exports.number().int()).optional(),
+    source_item_id: external_exports.string().optional().describe("append: the uploaded file item whose rows are added"),
+    upsert: external_exports.boolean().optional().describe("append: update rows that already exist"),
+    match_field: external_exports.string().optional().describe("append with upsert: the unique field to match on"),
+    update_geometry: external_exports.boolean().optional(),
+    wait: external_exports.boolean().optional().describe("append: default true, wait for the job"),
+    context: external_exports.enum(["popup", "label", "form", "style", "dashboard", "field_calculation"]).optional().describe("arcade: where the expression runs"),
+    expression: external_exports.string().max(2e4).optional().describe("arcade: the expression"),
+    values: external_exports.record(external_exports.string(), external_exports.string()).optional().describe("arcade_templates: placeholder values"),
+    webmap_id: external_exports.string().optional().describe("arcade_popup / arcade_label: the web map"),
+    title: external_exports.string().optional(),
+    field: external_exports.string().optional().describe("arcade_form: the field the expression is for"),
+    role: external_exports.enum(["calculation", "constraint", "visibility", "editable"]).optional().describe("arcade_form: the field role"),
+    return_type: external_exports.enum(["string", "number", "boolean", "date"]).optional(),
+    confirm: external_exports.boolean().optional().describe("After the user approved the preview")
   }),
   annotations: DESTRUCTIVE,
-  handle: (ctx, args) => schema(ctx, args)
+  handle: async (ctx, args) => layer2(ctx, args)
 });
 
 // src/tools/portal_map/handler.ts
@@ -45333,7 +45397,7 @@ async function layersFrom(ctx, ref2, popups) {
   if (!ID_RE2.test(r)) {
     await ctx.ensureAllowed(r);
     const p = await ctx.request(r);
-    const layer3 = {
+    const layer4 = {
       id: `lyr_${Math.abs([...r].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7))}`,
       title: p.name,
       url: r,
@@ -45341,8 +45405,8 @@ async function layersFrom(ctx, ref2, popups) {
       visibility: true,
       opacity: 1
     };
-    if (popups) layer3.popupInfo = popupFor(p);
-    return { layers: [layer3], extent: null };
+    if (popups) layer4.popupInfo = popupFor(p);
+    return { layers: [layer4], extent: null };
   }
   const it = await ctx.request(`${base(ctx)}/content/items/${requireId(r)}`);
   if (it.type === "Feature Service") {
@@ -45353,7 +45417,7 @@ async function layersFrom(ctx, ref2, popups) {
     const subs = [...svc.layers ?? [], ...svc.tables ?? []];
     const layers = await Promise.all(subs.map(async (s, i) => {
       const url2 = `${it.url}/${s.id}`;
-      const layer3 = {
+      const layer4 = {
         id: `${it.id.slice(0, 8)}_${i}`,
         title: subs.length > 1 ? s.name : it.title,
         url: url2,
@@ -45362,8 +45426,8 @@ async function layersFrom(ctx, ref2, popups) {
         visibility: true,
         opacity: 1
       };
-      if (popups) layer3.popupInfo = popupFor(await ctx.request(url2));
-      return layer3;
+      if (popups) layer4.popupInfo = popupFor(await ctx.request(url2));
+      return layer4;
     }));
     return { layers, extent: it.extent ?? null };
   }
@@ -45373,7 +45437,7 @@ async function layersFrom(ctx, ref2, popups) {
     "Vector Tile Service": "VectorTileLayer"
   };
   if (!kinds[it.type]) throw new ArcGISError(`${it.type} items cannot be added to a web map here.`, "unsupported");
-  const layer2 = {
+  const layer3 = {
     id: it.id.slice(0, 12),
     title: it.title,
     itemId: it.id,
@@ -45381,9 +45445,9 @@ async function layersFrom(ctx, ref2, popups) {
     visibility: true,
     opacity: 1
   };
-  if (it.type === "Vector Tile Service") layer2.styleUrl = `${it.url}/resources/styles/root.json`;
-  else layer2.url = it.url;
-  return { layers: [layer2], extent: it.extent ?? null };
+  if (it.type === "Vector Tile Service") layer3.styleUrl = `${it.url}/resources/styles/root.json`;
+  else layer3.url = it.url;
+  return { layers: [layer3], extent: it.extent ?? null };
 }
 async function webmap(ctx, args) {
   const action = args.action ?? "describe";
@@ -45473,7 +45537,7 @@ async function webmap(ctx, args) {
 }
 
 // src/tools/portal_map/index.ts
-var tool17 = defineTool({
+var tool13 = defineTool({
   name: "portal_map",
   title: "Web maps",
   description: "Web maps: create (title + layers = item ids/layer URLs; basemap omitted = your org's default, or a gallery title/alias e.g. topo-vector, satellite, gray-vector; auto popups; renderer spec as in portal_layer_schema; definition_expression filter) | describe | add_layers | remove_layers | popup (layer, popup_fields, popup_title) | renderer | filter | basemap.",
@@ -45513,7 +45577,7 @@ async function profileOf(ctx) {
 }
 
 // src/tools/portal_profile/index.ts
-var tool18 = defineTool({
+var tool14 = defineTool({
   name: "portal_profile",
   title: "Portal profile",
   description: "What this portal is, read from the portal itself: the Enterprise release (rest/info), the Dashboards build and the chart schema its charts accept, the Experience Builder version, and which of those were read and which were estimated (with the reason). Read-only: nothing is created or changed.",
@@ -45757,7 +45821,7 @@ async function setCapabilities(ctx, args) {
 }
 
 // src/tools/portal_publish/index.ts
-var tool19 = defineTool({
+var tool15 = defineTool({
   name: "portal_publish",
   title: "Publish a hosted feature layer",
   description: "Publish data as a hosted feature layer. action=from_file: csv_text (latitude_field+longitude_field, or address_fields = geocoding credits, confirm) | geojson_text | item_id. action=from_url: a public https CSV/GeoJSON. action=overwrite: republish over the service named service_name. action=set_capabilities: change read/write rights (capabilities) of layer_url. Create from ONE source: csv_text (with latitude_field+longitude_field, or address_fields = geocoding credits, confirm), geojson_text, url (a public https CSV/GeoJSON), or item_id (an uploaded CSV / GeoJSON / Shapefile / File Geodatabase item). Up to 5 MB of text. Returns the published item and its layer URLs; wait=false returns at once with a job to check (portal_item action=job_status).",
@@ -45914,7 +45978,7 @@ function fileOf(f) {
 }
 
 // src/tools/portal_rest/index.ts
-var tool20 = defineTool({
+var tool16 = defineTool({
   name: "portal_rest",
   title: "Raw ArcGIS REST",
   description: 'Raw REST with your sign-in, for anything the other tools do not cover: path relative to <portal>/sharing/rest/ (e.g. "portals/self", "content/users/<me>") or an absolute URL on your portal / its services. GET is free and cannot change anything (a file that is not JSON comes back as text); POST needs confirm unless read-only (query, search, generateRenderer...). file sends a multipart file with a POST, e.g. an item resource (updateResources with params {resourcesPrefix, fileName}) or a picture as an Image item (content/users/<me>/addItem with params {title, type: "Image"}): ArcGIS sanitizes a resource sent as text, a file it keeps. Text goes in content, a picture or any binary file in base64.',
@@ -45937,7 +46001,7 @@ var tool20 = defineTool({
 });
 
 // src/tools/portal_roles/index.ts
-var tool21 = defineTool({
+var tool17 = defineTool({
   name: "portal_roles",
   title: "Roles and privileges",
   description: "Custom roles and the privileges they carry: list | get (one role with its privileges) | privileges (the catalogue of privilege names to choose from) | create (name, description, privileges[]) | update (privileges[] replaces the set, name/description optional) | delete. Privilege names are the ArcGIS ones, e.g. 'portal:user:createItem', 'portal:user:shareToGroup', 'features:user:edit'. Changing roles needs an administrator; a custom role is how you give a builder exactly the share and publish rights they need.",
@@ -46049,7 +46113,7 @@ var userCard = (u) => ({
   level: u?.level ?? null,
   groups: Array.isArray(u?.groups) ? u.groups.length : void 0
 });
-var tool22 = defineTool({
+var tool18 = defineTool({
   name: "portal_users",
   title: "Users: list, search, inspect, set role",
   description: "The organization's members: list (paged) | search (text, e.g. a name or an email) | get (one user: role, user type, level, groups) | update (role by name or id, full name, email, description, and disable=true/false) | roles (the roles a user can be given). Setting a role needs the administrator role or the organization:admin:updateUsers privilege; it is a write and is reported with the before/after role.",
@@ -46161,7 +46225,7 @@ async function search(ctx, args) {
 }
 
 // src/tools/portal_search/index.ts
-var tool23 = defineTool({
+var tool19 = defineTool({
   name: "portal_search",
   title: "Search items",
   description: 'Search portal items (newest first): query syntax title:"Parcels" AND tags:roads; item_type exact ("Feature Service", "Web Map", "CSV", "Dashboard", ...); owner ("me" ok). Org-only on ArcGIS Online unless outside_org. Page with start/next_start. Titles are not unique - continue with item ids.',
@@ -46256,7 +46320,7 @@ async function serverAdmin(ctx, args, auth) {
 }
 
 // src/tools/portal_server/index.ts
-var tool24 = defineTool({
+var tool20 = defineTool({
   name: "portal_server",
   title: "ArcGIS Server: services and administration",
   description: "An ArcGIS Server's services: services | describe | status | start | stop | delete. The three changes confirm with a before/after preview and are audited. mode=portal (default) uses your portal sign-in for a federated server; mode=standalone uses server_token. See the Server administration page.",
@@ -46353,7 +46417,7 @@ async function share(ctx, args) {
 }
 
 // src/tools/portal_share/index.ts
-var tool25 = defineTool({
+var tool21 = defineTool({
   name: "portal_share",
   title: "Share items",
   description: "Share items: level private | org | everyone (everyone = public, needs confirm), add_groups / remove_groups (ids or exact titles; ambiguous titles are refused). Returns before/after per item.",
@@ -46480,7 +46544,7 @@ async function solutions(ctx, args) {
 }
 
 // src/tools/portal_solutions/index.ts
-var tool26 = defineTool({
+var tool22 = defineTool({
   name: "portal_solutions",
   title: "ArcGIS Solutions",
   description: "ArcGIS Solutions, read only: search (Esri's catalogue of ready-made solutions, by text; most viewed first) | describe (item_id of a solution: every item it would create, by type, with how to deploy it; or of a deployment: the real items it is made of) | deployed (the solutions deployed in your organization). Deploying itself is done in the ArcGIS Solutions app.",
@@ -47142,7 +47206,7 @@ async function survey123(ctx, args) {
 }
 
 // src/tools/portal_survey123/index.ts
-var tool27 = defineTool({
+var tool23 = defineTool({
   name: "portal_survey123",
   title: "Survey123",
   description: "Survey123 surveys, in the browser or with Survey123 Connect. create (default): a draft that opens in the Survey123 web designer (Publish there adds the layer) | publish: a published survey ready to fill in, made from an XLSForm the way Survey123 Connect publishes (form + layer + form view) | xlsform: an XLSForm Excel file for Survey123 Connect, checked by Survey123's converter and saved in your content to download (never press ArcGIS's Publish on it: that makes a table) | info (survey_id): status, questions, layer and records, and the links: open in browser, open in the Survey123 app, manage in the Survey123 website, edit in the web designer, edit in Survey123 Connect. Questions for create/publish/xlsform: questions = [{type: text|textarea|number|integer|date|datetime|single|dropdown|multi|email|image|note|geopoint, label, choices, required, hint}], or target = a layer whose fields become the questions, or a default set. publish / xlsform also take (an XLSForm makes them): types time|barcode|signature|file|audio|geotrace (line layer)|geoshape (polygon layer)|rank|calculate|hidden; name (for ${name} in expressions), group (consecutive questions with one group are a group; pages=true puts each group on its own page), relevant, constraint + constraint_message, calculation, default, appearance, read_only, required_message, choice_filter (with choices [{value, label, filter}]).",
@@ -47210,7 +47274,7 @@ async function whoami(ctx) {
 }
 
 // src/tools/portal_whoami/index.ts
-var tool28 = defineTool({
+var tool24 = defineTool({
   name: "portal_whoami",
   title: "Who am I",
   description: "The signed-in ArcGIS user: username, role, user type, org, platform (ArcGIS Online / Enterprise) and what the account can do.",
@@ -47221,34 +47285,32 @@ var tool28 = defineTool({
 
 // src/tools/index.ts
 var BATCHABLE = [
-  tool28,
-  tool23,
-  tool5,
-  tool7,
-  tool3,
-  tool9,
+  tool24,
+  tool19,
+  tool4,
+  tool6,
+  tool2,
+  tool8,
+  tool10,
   tool11,
   tool12,
-  tool13,
-  tool10,
-  tool4,
-  tool25,
-  tool19,
-  tool18,
+  tool9,
+  tool3,
+  tool21,
   tool15,
   tool14,
-  tool16,
-  tool17,
-  tool2,
+  readTool,
+  writeTool,
+  tool13,
   tool,
-  tool26,
-  tool27,
-  tool8,
-  tool20,
   tool22,
-  tool21,
-  tool24,
-  tool6
+  tool23,
+  tool7,
+  tool16,
+  tool18,
+  tool17,
+  tool20,
+  tool5
 ];
 var TOOLS = [...BATCHABLE, batchTool(new Map(BATCHABLE.map((t) => [t.name, t])))];
 function progressTo(extra) {
@@ -47600,10 +47662,10 @@ function openBrowser(url2) {
 }
 async function buildProps(cfg, manager) {
   await manager.ensureFresh();
-  const base2 = sharingUrl(cfg.portal);
+  const base3 = sharingUrl(cfg.portal);
   const [me, org] = await Promise.all([
-    arcgisRequest(`${base2}/community/self`, {}, manager.token, directFetch),
-    arcgisRequest(`${base2}/portals/self`, {}, manager.token, directFetch)
+    arcgisRequest(`${base3}/community/self`, {}, manager.token, directFetch),
+    arcgisRequest(`${base3}/portals/self`, {}, manager.token, directFetch)
   ]);
   return {
     username: me.username ?? cfg.username ?? "unknown",
