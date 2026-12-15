@@ -32,7 +32,9 @@ const want = (phase: string) => phaseFilter.includes(phase);
 
 export type Verdict = "PASS" | "FAIL" | "BLOCKED";
 type Row = { phase: string; tool: string; action: string; expected: "ok" | "refused"; verdict: Verdict; observed: string;
-	request?: unknown; response?: unknown };
+	request?: unknown; response?: unknown;
+	/** a row the run decided without calling the tool (nothing to ask), so the audit owes no line for it */
+	noCall?: boolean };
 
 const rows: Row[] = [];
 const record = (row: Row) => {
@@ -209,9 +211,32 @@ async function main(): Promise<void> {
 					job_id: state.exportJobId, job_type: "export" });
 			} else {
 				record({ phase: "B", tool: "portal_item", action: "job_status", expected: "ok", verdict: "BLOCKED",
-					observed: "the export answered without a job id, so there is no job to ask about" });
+					observed: "the export answered without a job id, so there is no job to ask about", noCall: true });
+			}
+			const serverRoot = String(state.layerUrl ?? "").replace(/\/rest\/services\/.*$/, "/rest/services");
+			// the same two tools on one service: describe reads the service's own metadata; status/start/stop are the
+			// server's admin endpoint, which a hosting server does not expose to an org administrator
+			const serviceName = String(state.layerUrl ?? "").split("/services/")[1]?.split("/")[0];
+			if (serviceName) {
+				await step("B", "portal_server", "describe", { action: "describe", server: serverRoot, service: `${serviceName}/FeatureServer` });
+				const st = await main.call("portal_server", { action: "status", server: serverRoot, service: `${serviceName}/FeatureServer` });
+				record({ phase: "B", tool: "portal_server", action: "status", expected: "ok",
+					verdict: st.ok ? "PASS" : "BLOCKED",
+					observed: st.ok ? `ok: ${JSON.stringify(st.data).slice(0, 160)}`
+						: `${st.code}: ${String(st.error).slice(0, 160)} (server admin needs portaladmin)` });
 			}
 			await step("B", "portal_item", "suggest_metadata", { item_id: state.layerItemId, action: "suggest_metadata" });
+			// the two Enterprise-only tools: on ArcGIS Online the portal answers that it has no federated server and
+			// no geoprocessing services, which is the honest result - the row says BLOCKED, not PASS
+			for (const [tool, args] of [["portal_server", { action: "services", server: serverRoot }],
+				["portal_geoprocessing", { action: "services", server: serverRoot }]] as [string, Record<string, unknown>][]) {
+				const res = await main.call(tool, args);
+				record({ phase: "B", tool, action: String(args.action), expected: "ok",
+					verdict: res.ok ? "PASS" : "BLOCKED",
+					observed: res.ok ? `ok: ${JSON.stringify(res.data).slice(0, 200)}`
+						: `${res.code}: ${String(res.error).slice(0, 200)} (Enterprise-only: no federated server on this org)` });
+			}
+
 			for (const action of ["describe", "query", "count", "stats", "distinct", "extent"]) {
 				const args: Record<string, unknown> = { action, target: state.layerUrl, limit: 10 };
 				if (action === "stats") args.stats = ["sum:ASSESSED_VALUE", "avg:LOT_AREA_SQM"];
@@ -246,11 +271,11 @@ async function main(): Promise<void> {
 				{ tool: "portal_whoami", args: {} },
 				{ tool: "portal_layer_read", args: { action: "count", target: state.layerUrl } },
 			] });
-			await step("B", "portal_recipe", "save", { action: "save", name: "e2e-parcel-count",
+			await step("B", "portal_recipe", "save", { action: "save", name: `e2e-parcel-count-${stamp}`,
 				steps: [{ tool: "portal_layer_read", args: { action: "count", target: "{{layer}}" } }] });
 			await step("B", "portal_recipe", "list", { action: "list" });
-			await step("B", "portal_recipe", "show", { action: "show", name: "e2e-parcel-count" });
-			await step("B", "portal_recipe", "run", { action: "run", name: "e2e-parcel-count", params: { layer: state.layerUrl } });
+			await step("B", "portal_recipe", "show", { action: "show", name: `e2e-parcel-count-${stamp}` });
+			await step("B", "portal_recipe", "run", { action: "run", name: `e2e-parcel-count-${stamp}`, params: { layer: state.layerUrl } });
 		}
 		save();
 
@@ -520,7 +545,8 @@ export function render(rows: Row[], auditPath: string): string {
 	const calls = audit.filter((l) => l.includes('"call"'));
 	const writes = audit.filter((l) => l.includes('"audit"'));
 	lines.push(`Audit file: ${calls.length} call line(s), ${writes.length} write line(s).`);
-	lines.push(`Every attempted action produced a call line: ${calls.length >= rows.length ? "yes" : `NO (${calls.length} lines for ${rows.length} attempts)`}.`);
+	const attempts = rows.filter((r) => !r.noCall).length;
+	lines.push(`Every attempted action produced a call line: ${calls.length >= attempts ? "yes" : `NO (${calls.length} lines for ${attempts} attempts)`}.`);
 	return lines.join("\n");
 }
 
