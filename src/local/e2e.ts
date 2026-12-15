@@ -132,7 +132,7 @@ async function main(): Promise<void> {
 
 	const closeClient = async (c: { close: () => Promise<void> }) => { await c.close(); };
 	const main = await connect(props, OPEN_POLICY);
-	type Saved = { state: State; items: { id: string; kind: string }[]; rows: Row[]; stamp: string };
+	type Saved = { state: State; items: { id: string; kind: string }[]; rows: Row[]; stamp: string; startedAt?: number };
 	const saved: Saved | null = stateFile && existsSync(stateFile)
 		? JSON.parse(readFileSync(stateFile, "utf8")) as Saved : null;
 	if (saved) for (const row of saved.rows) rows.push(row);
@@ -140,9 +140,12 @@ async function main(): Promise<void> {
 	const items = new RunItems();
 	for (const it of saved?.items ?? []) items.created.push(it);
 	const stamp = saved?.stamp ?? new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+	// everything this run creates is newer than this, which is what lets the sweep tell a stray of this run
+	// from something the org already had
+	const startedAt = saved?.startedAt ?? Date.now();
 	const save = () => {
 		if (!stateFile) return;
-		const payload: Saved = { state, items: items.created, rows, stamp };
+		const payload: Saved = { state, items: items.created, rows, stamp, startedAt };
 		writeFileSync(stateFile, JSON.stringify(payload, null, 1));
 	};
 	const step = async (phase: string, tool: string, action: string, args: Record<string, unknown>,
@@ -301,7 +304,7 @@ async function main(): Promise<void> {
 			await step("C", "portal_layer", "enable_attachments", { action: "enable_attachments", target: state.layerUrl, confirm: true });
 			const view = await step("C", "portal_layer", "create_view", { action: "create_view", target: state.layerUrl,
 				view_name: `Shibin_R1_view_${stamp}`, title: `Shibin parcels R1 view ${stamp}`, where: "ZONING = 'R1'", confirm: true });
-			state.viewItemId = view.data?.item_id ?? view.data?.id;
+			state.viewItemId = view.data?.view_item_id ?? view.data?.item_id ?? view.data?.id;
 			items.add(state.viewItemId, "layer view");
 			await step("C", "portal_share", "share", { item_ids: [state.mapId], level: "org", confirm: true });
 			await step("C", "portal_share", "unshare", { item_ids: [state.mapId], level: "private" });
@@ -424,14 +427,57 @@ async function main(): Promise<void> {
 	} finally {
 		// F. cleanup: only what this run created, newest first
 		if (want("F")) {
-			const removed = await cleanup(items, async (id: string) => {
-				const res = await main.call("portal_item", { action: "delete", item_id: id, confirm: true, permanent: true });
-				if (!res.ok) throw new Error(`${res.code}: ${res.error}`);
-			});
+			// dependents first: a hosted service refuses to go while a view, a form or a map still points at it, so the
+			// list is walked again until a pass deletes nothing new
+			const gone = new Set<string>();
+			const failures: { id: string; reason: string }[] = [];
+			for (let pass = 1; pass <= 4; pass++) {
+				let progress = false;
+				for (const it of [...items.created].reverse()) {
+					if (gone.has(it.id)) continue;
+					const res = await main.call("portal_item", { action: "delete", item_id: it.id, confirm: true, permanent: true });
+					if (res.ok) { gone.add(it.id); progress = true; } else failures.push({ id: it.id, reason: `${res.code}: ${res.error}` });
+				}
+				if (!progress) break;
+			}
+			// the containers this run made: its group, its role if one was created, and its folders
+			if (state.groupId) await main.call("portal_groups", { action: "delete", group: state.groupId, confirm: true });
+			if (state.roleId) await main.call("portal_roles", { action: "delete", role_id: state.roleId, confirm: true });
+			const listFolders = async () => (await main.call("portal_folders", { action: "list" })).data?.folders ?? [];
+			for (const f of await listFolders()) {
+				if (String(f.title ?? "").includes(stamp)) await main.call("portal_folders", { action: "delete", name: f.title, confirm: true });
+			}
+			// a sweep for what the run's own list missed: a store item, an export, a view published under another name
+			const strays = async () => {
+				const found = await main.call("portal_search", { query: `owner:${props.username}`, num: 100 });
+				const marks = [stamp, stamp.replace(/-/g, "_")]; // a view is named with underscores
+				return (found.data?.items ?? []).filter((i: any) => !gone.has(i.id)
+					&& (marks.some((m) => String(i.title ?? "").includes(m))
+						|| Number(i.created ?? 0) >= startedAt - 300_000
+						|| i.title === "MCP recipes")); // the server's own recipe store, made by this run
+			};
+			// sweep first, then walk the whole list again: a view the run never tracked still has to go before
+			// the service it points at will
+			for (let pass = 1; pass <= 3; pass++) {
+				let progress = false;
+				for (const s of await strays()) {
+					const res = await main.call("portal_item", { action: "delete", item_id: s.id, confirm: true, permanent: true });
+					if (res.ok) { gone.add(s.id); progress = true; }
+				}
+				for (const it of [...items.created].reverse()) {
+					if (gone.has(it.id)) continue;
+					const res = await main.call("portal_item", { action: "delete", item_id: it.id, confirm: true, permanent: true });
+					if (res.ok) { gone.add(it.id); progress = true; }
+				}
+				if (!progress) break;
+			}
+			const leftItems = await strays();
+			const leftFolders = (await listFolders()).filter((f: any) => String(f.title ?? "").includes(stamp));
 			record({ phase: "F", tool: "portal_item", action: "delete (cleanup)", expected: "ok",
-				verdict: removed.failed.length ? "FAIL" : "PASS",
-				observed: `deleted ${removed.deleted.length}, failed ${removed.failed.length}`
-					+ (removed.failed.length ? `: ${removed.failed.map((f) => f.id).join(",")}` : "") });
+				verdict: leftItems.length || leftFolders.length ? "FAIL" : "PASS",
+				observed: `deleted ${gone.size}, failed ${failures.length}`
+					+ (failures.length ? `: ${failures.map((f) => f.id).join(",")}` : "")
+					+ `; left behind: ${leftItems.length} item(s), ${leftFolders.length} folder(s)` });
 		}
 		save();
 		setAuditSink(null);
