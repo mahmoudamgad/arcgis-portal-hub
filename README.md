@@ -32,6 +32,21 @@ claude mcp add arcgis-portal \
 A portal on an intranet or behind a VPN: run the server on a machine that can see it. The Cloudflare Worker path stays
 as a second option for portals reachable from the internet.
 
+## Run it inside your network (container)
+
+For an Enterprise portal on a network with no internet: build the image where there is network, carry it across, and
+run it as your client's stdio server. Nothing is installed on the portal host.
+
+```bash
+docker build -t arcgis-web-mcp:0.10.0 .
+docker save arcgis-web-mcp:0.10.0 | gzip > arcgis-web-mcp-0.10.0.tar.gz
+# carry the file into the network, then:
+docker load -i arcgis-web-mcp-0.10.0.tar.gz
+claude mcp add arcgis-portal -- docker run --rm -i --env-file /etc/arcgis-mcp.env arcgis-web-mcp:0.10.0
+```
+
+The full runbook, with the internal-CA setting and the hardening flags: [Offline & Docker](https://mahmoudamgad.github.io/arcgis-portal-hub/docker.html).
+
 ## What it does
 
 - Search, inspect, move, share and protect items; folders, groups, users and roles.
@@ -53,6 +68,8 @@ as a second option for portals reachable from the internet.
 | [Version compatibility](https://mahmoudamgad.github.io/arcgis-portal-hub/compatibility.html) | Which release ships which app build |
 | [Troubleshooting](https://mahmoudamgad.github.io/arcgis-portal-hub/troubleshooting.html) | The failures people hit first |
 | [Known limitations](https://mahmoudamgad.github.io/arcgis-portal-hub/limitations.html) | What it does not do |
+| [Offline & Docker](https://mahmoudamgad.github.io/arcgis-portal-hub/docker.html) | The container image, for a portal on a network with no internet |
+| [Security](https://mahmoudamgad.github.io/arcgis-portal-hub/security.html) | Where the token lives, what is logged, what needs a confirmation |
 
 The Arabic deployment guide is [README.ar.md](README.ar.md).
 

@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Published by the "Docs site" workflow from docs/site on main. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Run it offline, inside your network - ArcGIS Web MCP</title><meta name="description" content="The container image: build it where there is network, move it into the isolated network, and register it with your MCP client.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a>
+<span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="docker.html" class="on">Offline &amp; Docker</a>
+<a href="security.html">Security</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Run it offline, inside your network</h1>
+<p class="lead">An ArcGIS Enterprise portal behind a firewall needs a server on that network. The container is the smallest way to put one there: one image, no npm at runtime, and no internet at all once it is inside.</p>
+
+<h2>What it needs</h2>
+<ul>
+  <li>Docker on a host that can reach the portal (a route to the portal host on 443).</li>
+  <li>No internet at runtime. The server talks to the portal and to the service hosts you allow, nothing else.</li>
+  <li>A token for an ArcGIS account (<code>AUTH_MODE=token</code>), or that account's credentials in password mode. See <a href="configuration.html">Configuration</a>.</li>
+</ul>
+
+<h2>Build it where there is network</h2>
+<pre><code>git clone https://github.com/mahmoudamgad/arcgis-portal-hub
+cd arcgis-portal-hub
+docker build -t arcgis-web-mcp:0.10.0 .</code></pre>
+<p>The build compiles the TypeScript bundle and runs <code>node local.mjs --version</code> on it before copying anything, so a broken build fails at build time rather than on the portal host. The image is two layers: the bundle, and Node.</p>
+<p>The <code>Docker image</code> workflow builds the same image on every pull request and pushes it to <code>ghcr.io/mahmoudamgad/arcgis-portal-hub</code> when a <code>v*</code> tag is pushed, so a connected machine can pull it instead of building:</p>
+<pre><code>docker pull ghcr.io/mahmoudamgad/arcgis-portal-hub:0.10.0</code></pre>
+
+<h2>Move it into the isolated network</h2>
+<p>Save the image as a file, carry it across, load it. Nothing else has to cross.</p>
+<pre><code>docker save arcgis-web-mcp:0.10.0 | gzip &gt; arcgis-web-mcp-0.10.0.tar.gz
+# copy that file to the host inside the network, then:
+docker load -i arcgis-web-mcp-0.10.0.tar.gz
+docker image ls arcgis-web-mcp</code></pre>
+
+<h2>Configure it</h2>
+<p>Put the settings in one environment file and keep it private:</p>
+<pre><code># /etc/arcgis-mcp.env      chmod 600, owned by the account that runs docker
+ARCGIS_PORTAL_URL=https://gis.example.com/portal
+AUTH_MODE=token
+ARCGIS_TOKEN=the-token-from-the-portal
+# ARCGIS_EXTRA_HOSTS=services.example.com</code></pre>
+<ul>
+  <li>A token from <code>{portal}/sharing/rest/generateToken</code> expires. Generate a new one, replace it in the file, restart the client.</li>
+  <li>Password mode keeps the account's own credentials in this file and cannot sign in through an SSO page or with multi-factor authentication. A token is the mode that works there.</li>
+  <li>The file is the secret. Do not commit it, and do not pass the token with <code>-e</code> on the command line: every user on the host can read the arguments of a running container.</li>
+</ul>
+
+<h2>Check that it runs</h2>
+<pre><code>docker run --rm arcgis-web-mcp:0.10.0 --version</code></pre>
+<p>It prints the version and exits without touching the portal. Then run it as a server; the log lines go to stderr and the MCP protocol to stdout:</p>
+<pre><code>docker run --rm -i --env-file /etc/arcgis-mcp.env arcgis-web-mcp:0.10.0</code></pre>
+<p>You should see the config file it read, the portal and the auth mode, and then <code>ready: &lt;username&gt; (&lt;org&gt;) · &lt;role&gt;</code>. Ctrl-C stops it. If the portal is not reachable from that container, the sign-in is reported as deferred and the reason comes back on the first tool call instead.</p>
+
+<h2>Register it with your client</h2>
+<p>Claude Code:</p>
+<pre><code>claude mcp add arcgis-portal -- docker run --rm -i --env-file /etc/arcgis-mcp.env arcgis-web-mcp:0.10.0</code></pre>
+<p>VS Code, or any client that takes a command and arguments:</p>
+<pre><code>{
+  "servers": {
+    "arcgis": {
+      "type": "stdio",
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "--env-file", "/etc/arcgis-mcp.env", "arcgis-web-mcp:0.10.0"]
+    }
+  }
+}</code></pre>
+<ul>
+  <li><code>-i</code> always, <code>-t</code> never: a TTY rewrites the protocol stream and the client sees nothing.</li>
+  <li>One container per client session; the client starts it and stops it.</li>
+  <li><code>docker compose</code> works too: <code>docker compose run --rm -T arcgis-portal</code> with the bundled <code>docker-compose.yml</code>.</li>
+</ul>
+
+<h2>A portal with an internal certificate</h2>
+<p>A portal signed by your organization's own CA is refused by Node until that CA is trusted. Mount the CA and name it, which Node's <code>fetch</code> honors (checked on Node 22):</p>
+<pre><code>docker run --rm -i --env-file /etc/arcgis-mcp.env \
+  -v /etc/ssl/corp-ca.pem:/certs/corp-ca.pem:ro \
+  -e NODE_EXTRA_CA_CERTS=/certs/corp-ca.pem \
+  arcgis-web-mcp:0.10.0</code></pre>
+
+<h2>Locking it down</h2>
+<ul>
+  <li>The server needs no writable filesystem and no privileges. The compose file already runs it with <code>read_only</code>, <code>tmpfs: /tmp</code>, <code>cap_drop: ALL</code> and <code>no-new-privileges</code>; the image's process is the unprivileged <code>node</code> user.</li>
+  <li>If your network can filter egress, allow the container the portal host and your extra service hosts, and nothing else. It does not need the internet.</li>
+  <li>Give the token an account with the least privilege that does the job. <a href="security.html">Security</a> says what the server does with it.</li>
+</ul>
+
+<h2>Updating</h2>
+<p>Build or pull the new tag, save and load it again, then restart the client. <code>docker run --rm &lt;tag&gt; --version</code> tells you which version an image carries.</p>
+<footer>ArcGIS Web MCP v0.10.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

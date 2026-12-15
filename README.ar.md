@@ -290,6 +290,27 @@ claude mcp add -s user arcgis ^
 
 ---
 
+## 4.4) التشغيل جوه الشبكة بصورة Docker (من غير إنترنت)
+
+البوابة الداخلية خلف فايروول: ابنِ الصورة على جهاز فيه نت، انقلها، وشغّلها كـstdio server للعميل. مش بيتثبت أي حاجة على جهاز البوابة.
+
+```bash
+docker build -t arcgis-web-mcp:0.10.0 .
+docker save arcgis-web-mcp:0.10.0 | gzip > arcgis-web-mcp-0.10.0.tar.gz
+# انقل الملف جوه الشبكة، وبعدين:
+docker load -i arcgis-web-mcp-0.10.0.tar.gz
+claude mcp add arcgis-portal -- docker run --rm -i --env-file /etc/arcgis-mcp.env arcgis-web-mcp:0.10.0
+```
+
+- `-i` دايماً و`-t` أبداً: الـTTY بيلخبط ستريم البروتوكول.
+- التوكن في ملف env بصلاحيات 600، مش على سطر الأمر (أي حد على الجهاز يقدر يقرا args الكونتينر).
+- البوابة بشهادة داخلية: اربط الـCA وحدّد `NODE_EXTRA_CA_CERTS` (متجرّب على Node 22).
+- الصورة نفسها بتتبني في GitHub Actions على كل pull request، وبتتنشر على ghcr.io عند عمل tag بـ`v`.
+
+الدليل الكامل: [Offline & Docker](https://mahmoudamgad.github.io/arcgis-portal-hub/docker.html) · والأمان والتوكن والـaudit: [Security](https://mahmoudamgad.github.io/arcgis-portal-hub/security.html).
+
+---
+
 ## 5) المسار التاني: Cloudflare Worker (لو البوابة متاحة من الإنترنت)
 
 Cloudflare Worker مش بيوصل شبكة داخلية أو VPN، فالمسار ده للبوابات المنشورة على الإنترنت بس.

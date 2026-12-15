@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- Published by the "Docs site" workflow from docs/site on main. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security - ArcGIS Web MCP</title><meta name="description" content="What the server does with your ArcGIS token, what it writes to its logs, and what it refuses to do without a confirmation.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a>
+<span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="docker.html">Offline &amp; Docker</a>
+<a href="security.html" class="on">Security</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a></nav><main>
+<h1>Security</h1>
+<p class="lead">This server holds a credential that can change your organization's GIS content. Here is exactly what it does with it: where the token lives, where it is sent, what it writes down, and what it refuses.</p>
+
+<h2>The short version</h2>
+<ul>
+  <li>Your ArcGIS token is used for one thing: calls to ArcGIS, over https, to hosts the deployment allows. It is never put in a URL, a log line, an error message or a tool result.</li>
+  <li>Every write is recorded in an audit line: who, which tool and action, which item, and whether it worked.</li>
+  <li>Destructive, bulk, public-sharing and credit-spending calls change nothing until they are repeated with <code>confirm=true</code>, after the preview was shown to you.</li>
+  <li>Tool arguments and tool results are never logged.</li>
+  <li>There is no telemetry. Apart from ArcGIS, the server calls nothing.</li>
+</ul>
+
+<h2>Where the token lives</h2>
+<table>
+  <tr><th>Mode</th><th>Where the token is</th><th>Who can read it</th></tr>
+  <tr><td><code>AUTH_MODE=token</code>, local or container</td><td>In <code>.dev.vars</code> / <code>.env</code> or the environment, and in the process memory</td><td>Whoever can read that file, and root on the host. Keep it <code>chmod 600</code>.</td></tr>
+  <tr><td><code>AUTH_MODE=password</code></td><td>The account's credentials in the environment; the server exchanges them for a token and caches it in the Worker's KV</td><td>The deployment owner. The account is shared by everyone the server serves, so <code>MCP_ACCESS_KEY</code> is what keeps strangers out; rotating that key retires every grant issued under the old one.</td></tr>
+  <tr><td><code>AUTH_MODE=oauth</code>, local</td><td>The token in memory; the OAuth client id and secret in the environment</td><td>Root on the host. The PKCE verifier never leaves the server.</td></tr>
+  <tr><td><code>AUTH_MODE=oauth</code>, Cloudflare Worker</td><td>Inside the MCP grant's props, encrypted by the OAuth provider with <code>COOKIE_ENCRYPTION_KEY</code> and stored in KV</td><td>The Worker itself, and whoever holds the deployment's secrets. The PKCE verifier is kept server-side in KV for ten minutes, never sent to the browser.</td></tr>
+</table>
+
+<h2>Where the token is sent</h2>
+<ul>
+  <li><strong>Only over https, and only to allowed hosts:</strong> the portal's own host; for ArcGIS Online, <code>*.arcgis.com</code>; and whatever <code>ARCGIS_EXTRA_HOSTS</code> names (federated servers on another host).</li>
+  <li><strong>Never in a URL.</strong> Reads carry it in the <code>X-Esri-Authorization</code> header, writes in the POST body, uploads as a form field. A query string would end up in proxy and server logs.</li>
+  <li><strong>Redirects are refused.</strong> The client does not follow them, so a 302 cannot walk your token to another host.</li>
+  <li><strong>Every service URL is checked first.</strong> A layer or service URL that comes from an item, from a tool argument or from the model is validated against the same allowlist before any token-bearing call is made.</li>
+</ul>
+
+<h2>What it writes down</h2>
+<p>Two kinds of line, both on stderr in local and container mode, and in Workers Logs / <code>wrangler tail</code> on the Worker:</p>
+<pre><code>{"call": {
+  "time":"2026-12-15T09:12:04Z", "user":"sara",
+  "portal":"https://gis.example.com/portal",
+  "tool":"portal_layer", "action":"query", "ok":true,
+  "code":null, "duration_ms":412, "requests":3
+}}
+{"audit": {
+  "time":"2026-12-15T09:12:40Z", "user":"sara",
+  "portal":"https://gis.example.com/portal",
+  "tool":"portal_item", "action":"update", "target":{"id":"a1b2..."},
+  "ok":true
+}}</code></pre>
+<ul>
+  <li><code>call</code> is one line per tool call: which tool and action, whether it worked, how long it took, how many requests it made to ArcGIS. Never the arguments, which can hold your data.</li>
+  <li><code>audit</code> is one line per write: who, what, which target, and the result.</li>
+  <li>No token, no password, no response body appears in either. That is deliberate: the deployment owner can read these lines, and the README says so.</li>
+</ul>
+
+<h2>What it refuses</h2>
+<ul>
+  <li><strong>Anything irreversible without a second call.</strong> Deleting, bulk edits, changing sharing to public, and spending credits return <code>confirm_required</code> with a preview and change nothing; the call only happens when it is repeated with <code>confirm=true</code> after you have seen the preview.</li>
+  <li><strong>Leaking secrets in what it returns.</strong> Token values, <code>password=</code> and <code>client_secret=</code> pairs, <code>Bearer</code>/<code>Basic</code> credentials and JWTs are replaced with <code>***</code> in every error message and every preview; a field named like a secret becomes <code>***</code> too.</li>
+  <li><strong>Hammering the portal.</strong> One call gets a fixed budget of ArcGIS requests (50 by default, three held back for cleanup); <code>portal_batch</code> shares one budget across at most ten calls. Every request has a deadline. A 429 is retried once. A write is never retried after a timeout or a 5xx, because it may have happened.</li>
+  <li><strong>Flooding it from one account.</strong> On the Worker, one signed-in user gets 120 MCP requests a minute, then <code>429</code> with <code>Retry-After</code>.</li>
+</ul>
+
+<h2>What this does not protect you from</h2>
+<ul>
+  <li><strong>The server acts as the signed-in user.</strong> A wrong call has that user's permissions. Give the token an account with the least privilege that does the job: a publisher, not an administrator, unless the work really needs administration.</li>
+  <li><strong>The model decides which tool to call.</strong> The confirmation rail covers the dangerous operations, but read what an agent proposes before you agree, particularly for sharing, publishing and anything that reaches other people.</li>
+  <li><strong>The host itself.</strong> Root on the machine, or the deployment's own secrets, are outside the server's control: while it runs, the token is in that process's memory.</li>
+  <li><strong>Your portal's own records.</strong> Everything the server does is also in the portal's logs, under the account whose token it used.</li>
+</ul>
+
+<h2>Reporting a problem</h2>
+<p>Open a private security advisory on GitHub: <a href="https://github.com/mahmoudamgad/arcgis-portal-hub/security/advisories/new">Security &rarr; Report a vulnerability</a>. For anything that is not sensitive, an issue is fine.</p>
+<footer>ArcGIS Web MCP v0.10.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

@@ -3,7 +3,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Overview - ArcGIS Web MCP</title><meta name="description" content="An MCP server for ArcGIS Online and ArcGIS Enterprise: tools for content, layers, maps and apps, running as you.">
 <link rel="stylesheet" href="assets/style.css"></head><body>
-<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a>
+<span class="ver">v0.10.0 &middot; docs</span>
 <a href="index.html" class="on">Overview</a>
 <a href="install.html">Install and register</a>
 <a href="configuration.html">Configuration</a>
@@ -11,6 +12,8 @@
 <a href="dashboards.html">Build a dashboard</a>
 <a href="profile.html">Portal profile</a>
 <a href="compatibility.html">Version compatibility</a>
+<a href="docker.html">Offline &amp; Docker</a>
+<a href="security.html">Security</a>
 <a href="troubleshooting.html">Troubleshooting</a>
 <a href="limitations.html">Known limitations</a>
 <a href="server-admin.html">Server administration</a>
@@ -33,6 +36,7 @@
   <li>Call any other REST endpoint with <code>portal_rest</code>, including binary uploads.</li>
   <li>Read what the portal actually runs (<code>portal_profile</code>) so a built app carries the version that portal accepts.</li>
 </ul>
+<p>It ships as a container as well, for an Enterprise portal on a network with no internet: <a href="docker.html">Offline &amp; Docker</a>.</p>
 
 <h2>Quick start</h2>
 <pre><code>git clone https://github.com/mahmoudamgad/arcgis-portal-hub
@@ -52,6 +56,8 @@ node dist/local.mjs                # a stdio MCP server; logs go to stderr</code
   <a class="card" href="troubleshooting.html"><b>Troubleshooting</b><span>The failures people hit first, and what they mean.</span></a>
   <a class="card" href="server-admin.html"><b>Server administration</b><span>An ArcGIS Server's services: describe, start, stop, delete.</span></a>
   <a class="card" href="geoprocessing.html"><b>Geoprocessing</b><span>GP services, their tasks, and running one as a job.</span></a>
+  <a class="card" href="docker.html"><b>Offline &amp; Docker</b><span>The container image, for a portal inside a network with no internet.</span></a>
+  <a class="card" href="security.html"><b>Security</b><span>Where the token lives, what is logged, what is refused without a confirmation.</span></a>
 </div>
 <footer>ArcGIS Web MCP v0.10.0. Built and maintained by Mahmoud Amgad.
 <a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>

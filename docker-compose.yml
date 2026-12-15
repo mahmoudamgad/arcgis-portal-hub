@@ -1,0 +1,28 @@
+# ArcGIS Web MCP as a stdio server in a container, for a portal inside your network.
+#
+#   docker compose build
+#   docker compose run --rm -T arcgis-portal        # a stdio MCP server on this terminal
+#
+# Register it with a client instead of running it by hand:
+#   claude mcp add arcgis-portal -- docker compose -f /path/to/docker-compose.yml run --rm -T arcgis-portal
+#
+# Copy .dev.vars.example to .dev.vars first (ARCGIS_PORTAL_URL, AUTH_MODE=token, ARCGIS_TOKEN) and keep it 0600:
+# it is mounted as the container's environment, not baked into the image.
+services:
+  arcgis-portal:
+    build: .
+    image: arcgis-web-mcp:local
+    env_file:
+      - .dev.vars
+    # the MCP client speaks over this container's stdin/stdout
+    stdin_open: true
+    tty: false
+    # no filesystem writes, no added capabilities, no privilege escalation
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"

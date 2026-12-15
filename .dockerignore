@@ -1,0 +1,14 @@
+# The image builds from src/ and package*.json only; everything else stays out of the build context.
+.git
+.github
+node_modules
+dist
+docs
+public
+test
+scripts
+coverage
+.dev.vars
+.env
+.env.*
+*.log
