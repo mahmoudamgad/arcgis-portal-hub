@@ -1,0 +1,24 @@
+{
+  "$schema_note": "Claude Code project scope. Two portals = two servers, each with its own env. The tools are namespaced mcp__portal-staging__<tool> and mcp__portal-prod__<tool>. Keep a token out of a committed file: for a shared repo use AUTH_MODE=oauth (no secret in the config), or keep the real values in an untracked file the client reads.",
+  "mcpServers": {
+    "portal-staging": {
+      "command": "npx",
+      "args": ["-y", "github:mahmoudamgad/arcgis-portal-hub#v0.10.0"],
+      "env": {
+        "ARCGIS_PORTAL_URL": "https://gis-staging.example.com/portal",
+        "AUTH_MODE": "token",
+        "ARCGIS_TOKEN": "<staging token>"
+      }
+    },
+    "portal-prod": {
+      "command": "npx",
+      "args": ["-y", "github:mahmoudamgad/arcgis-portal-hub#v0.10.0"],
+      "env": {
+        "ARCGIS_PORTAL_URL": "https://gis.example.com/portal",
+        "AUTH_MODE": "oauth",
+        "ARCGIS_CLIENT_ID": "<production app client id>",
+        "ARCGIS_OAUTH_PORT": "8766"
+      }
+    }
+  }
+}
