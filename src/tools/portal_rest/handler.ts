@@ -36,6 +36,13 @@ export const READ_ONLY_GET = new Set(["info", "self", "status", "list", "service
  */
 export const SUBMITS_WORK_GET = new Set(["submitjob", "execute"]);
 
+/** True for a geoprocessing task: a path with a GPServer segment. The operation name alone says nothing - a GET to
+ *  content/items/<id>/resources/execute reads an item resource that happens to be called "execute", and
+ *  content/groups/execute reads a group - so a job is only submitted when the path really is a GP task. */
+export function isGpTask(url: string): boolean {
+	return /(^|\/)gpserver(\/|$)/i.test(new URL(url).pathname);
+}
+
 /** True for a path that reaches an admin endpoint: /rest/admin/..., /rest/services/.../admin, /portaladmin/... */
 export function isAdminPath(url: string): boolean {
 	return /(^|\/)(portaladmin|admin)(\/|$)/i.test(new URL(url).pathname);
@@ -58,13 +65,14 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 	if (!args.path) throw new ArcGISError("path is required (e.g. portals/self, or a .../FeatureServer/0 URL).", "bad_argument");
 	const url = restUrl(ctx.props.portal, args.path);
 	const op = operationOf(url);
+	// a GET that submits work: only a geoprocessing task's submitJob/execute, never an item resource or a group
+	// that carries the same word in its name
+	const submits = method === "GET" && SUBMITS_WORK_GET.has(op) && isGpTask(url);
 	// This tool is the one that can write without being a write tool, so read-only mode is enforced here too, by the
 	// same read allowlists the confirm rail uses: a POST to a read operation (a long query) still works, every other
 	// POST is refused, and so is an admin GET that changes state. Refused before any request, host lookup included.
 	if (ctx.policy?.readOnly) {
-		const writes = method === "GET"
-			? SUBMITS_WORK_GET.has(op) || (isAdminPath(url) && !READ_ONLY_GET.has(op))
-			: !READ_ONLY_POST.has(op);
+		const writes = method === "GET" ? submits || (isAdminPath(url) && !READ_ONLY_GET.has(op)) : !READ_ONLY_POST.has(op);
 		if (writes) {
 			throw new ArcGISError(`portal_rest ${method} to ${op} is refused: this deployment runs read-only `
 				+ "(MCP_READ_ONLY=1) and that call can change data. Nothing was sent. Reads still work, and the operator "
@@ -83,7 +91,7 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 		if (admin && !READ_ONLY_GET.has(op)) {
 			requireConfirm(args.confirm, `GET ${op} on an admin endpoint (it can change the service)`, { url, params },
 				"The admin API changes state through GET too: start, stop, delete and refresh are GETs.");
-		} else if (SUBMITS_WORK_GET.has(op)) {
+		} else if (submits) {
 			requireConfirm(args.confirm, `GET ${op} on ${new URL(url).pathname} (it submits work, and the job can change data)`,
 				{ url, params },
 				"A geoprocessing task's submitJob (and execute) starts work over GET: it is a write, not a read.");
@@ -96,7 +104,7 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 		}
 		if (admin && !READ_ONLY_GET.has(op)) {
 			audit(ctx.props, { tool: "portal_rest", action: "admin_get", target: url, ok: true });
-		} else if (SUBMITS_WORK_GET.has(op)) {
+		} else if (submits) {
 			const job = res as any;
 			audit(ctx.props, { tool: "portal_rest", action: "submit_job", target: url, ok: true,
 				details: { operation: op, ...(job && typeof job === "object" && job.jobId ? { job_id: job.jobId } : {}) } });
@@ -119,7 +127,7 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 		response: text.length <= limit ? res : truncate(text, limit) };
 	// A GET that submits work is not a read: the answer says so, next to the job the server handed back. A plain
 	// read keeps exactly the shape it had, so nothing changes for the calls that only read.
-	if (method === "GET" && SUBMITS_WORK_GET.has(op)) {
+	if (submits) {
 		answer.submitted = true;
 		if (body && typeof body === "object") {
 			if (body.jobId) answer.job_id = body.jobId;

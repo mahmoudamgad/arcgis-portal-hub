@@ -72,6 +72,31 @@ describe("portal_rest", () => {
 		expect(calls.length).toBe(before);
 	});
 
+	it("gates a GPServer task only, not an item resource or a group named execute", async () => {
+		const log = silence();
+		const { ctx } = fakeCtx({
+			"/resources/execute": () => ({ resource: "execute" }),
+			"/resources/submitJob": () => ({ resource: "submitJob" }),
+			"content/groups/execute": () => ({ results: [] }),
+			"/submitJob": () => ({ jobId: "j2", jobStatus: "esriJobSubmitted" }),
+			"/execute": () => ({ results: {} }),
+		});
+		const rest_ = `${ctx.props.portal}/sharing/rest`;
+		// three GETs whose last segment looks like a job submission but read something else: no confirm, no
+		// "submitted" field, no audit line
+		for (const path of [`${rest_}/content/items/${ID}/resources/execute`,
+			`${rest_}/content/items/${ID}/resources/submitJob`, `${rest_}/content/groups/execute`]) {
+			expect(await rest(ctx, { path })).not.toHaveProperty("submitted");
+		}
+		expect(log.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('"submit_job"'))).toHaveLength(0);
+		// the geoprocessing task itself is still gated, and still audited once it runs
+		const gp = "https://services1.arcgis.com/ORG/arcgis/rest/services/Clip/GPServer/Clip";
+		await expect(rest(ctx, { path: `${gp}/submitJob` })).rejects.toMatchObject({ code: "confirm_required" });
+		await expect(rest(ctx, { path: `${gp}/execute` })).rejects.toMatchObject({ code: "confirm_required" });
+		expect(await rest(ctx, { path: `${gp}/submitJob`, confirm: true })).toMatchObject({ submitted: true, job_id: "j2" });
+		expect(log.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('"submit_job"'))).toHaveLength(1);
+	});
+
 	it("sends a picture's bytes when the file is given as base64, and refuses text and bytes together", async () => {
 		silence();
 		const addItem = `${USER}/addItem`;
