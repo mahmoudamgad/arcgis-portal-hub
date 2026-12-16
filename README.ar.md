@@ -436,13 +436,13 @@ npx wrangler deploy
 ## 10) التحقق اللي اتعمل
 
 ```
-npm ci                         -> 337 packages
+npm ci                         -> 343 packages
 npm run type-check             -> نجح بدون أخطاء
-npm test                       -> 279 passed (31 ملف)
-npm run build:local            -> dist/local.mjs (1.8 MB, Node 22)
-node scripts/local-smoke.mjs   -> ALL CHECKS PASSED (19 فحص)
+npm test                       -> 500 passed (57 ملف)
+npm run build:local            -> dist/local.mjs (2.0 MB, Node 22)
+node scripts/local-smoke.mjs   -> ALL CHECKS PASSED (22 فحص)
    initialize handshake
-   tools/list -> 20 أداة (منها portal_app)
+   tools/list -> 31 أداة (منها portal_app وportal_impact/portal_change/portal_health/portal_recipe)
    portal_whoami -> local_user / org_publisher / Local Org
    portal_search -> نتيجة من البورتال
    portal_item_create -> item جديد + resource مرفوع multipart بالـJSON سليم
@@ -452,7 +452,6 @@ node scripts/local-smoke.mjs   -> ALL CHECKS PASSED (19 فحص)
    portal_users -> list + تعيين دور
    portal_roles -> list + قراءة صلاحيات دور
    portal_publish from_file -> طبقة من CSV
-   portal_publish set_capabilities -> تحديث capabilities الطبقة
    generateToken -> username, password, client=referer, referer=http://localhost:3000
    كل الطلبات بعدها -> token من الكاش
 npx wrangler deploy --dry-run  -> Total Upload 1351 KiB / gzip 369 KiB (مسارات Cloudflare)

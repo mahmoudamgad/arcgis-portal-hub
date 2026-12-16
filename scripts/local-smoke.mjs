@@ -183,7 +183,9 @@ try {
 
 	const tools = await send("tools/list", {});
 	const names = (tools.result?.tools ?? []).map((t) => t.name);
-	check(names.length === 27, `tools/list returns the tool set (${names.length} tools)`);
+	check(names.length === 31, `tools/list returns the tool set (${names.length} tools)`);
+	check(["portal_impact", "portal_change", "portal_health", "portal_recipe"]
+		.every((n) => names.includes(n)), "the four safe-change tools are exposed");
 	check(["portal_item_create", "portal_item_data_update", "portal_item_resources", "portal_item_clone"]
 		.every((n) => names.includes(n)), "the four item-authoring tools are exposed");
 	check(names.includes("portal_app"), "portal_app is available (Dashboards / Experience Builder)");
