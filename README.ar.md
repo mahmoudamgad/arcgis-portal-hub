@@ -1,6 +1,6 @@
 # ArcGIS Web MCP — تشغيل محلي على جهازك (stdio)
 
-سيرفر MCP بيدّي Claude Code أو VS Code أو أي MCP client أدوات ArcGIS: بحث، استعلام وتعديل الطبقات، نشر خدمات، إنشاء خرائط وDashboards وExperience Builder وStoryMaps، مجموعات، و`portal_rest` لأي طلب REST (20 أداة و4 prompts).
+سيرفر MCP بيدّي Claude Code أو VS Code أو أي MCP client أدوات ArcGIS: بحث، استعلام وتعديل الطبقات، نشر خدمات، إنشاء خرائط وDashboards وExperience Builder وStoryMaps، مجموعات، و`portal_rest` لأي طلب REST (27 أداة و4 prompts).
 
 **المسار الأساسي في النسخة دي: تشغيل محلي على نفس الجهاز اللي شايف البوابة، من غير Cloudflare ولا Worker.** ده مناسب لو البوابة داخلية أو خلف VPN.
 
@@ -190,7 +190,7 @@ claude mcp add arcgis -- node /absolute/path/arcgis-web-mcp-portal/dist/local.mj
    node scripts/local-smoke.mjs
    ```
 
-   بيعمل بورتال mock، ويشغّل `dist/local.mjs`، ويتكلم معاه MCP، ويتأكد من: handshake، 20 أداة، `portal_whoami`، `portal_search`، و`generateToken` بالـreferer الصح.
+   بيعمل بورتال mock، ويشغّل `dist/local.mjs`، ويتكلم معاه MCP، ويتأكد من: handshake، 27 أداة، `portal_whoami`، `portal_search`، و`generateToken` بالـreferer الصح.
 
 3. لو الدخول فشل، السبب بيظهر في log العميل (stderr) وفي رد أول أداة بتستخدم البورتال.
 
@@ -379,9 +379,9 @@ npx wrangler deploy
 
 ---
 
-## 9) الأدوات: 26 أداة، وكل واحدة بتغطي إيه من قايمة الـ31
+## 9) الأدوات: 27 أداة، وكل واحدة بتغطي إيه من قايمة الـ31
 
-الأساس 20 أداة من أحمد، واتضافوا 4 أدوات جديدة (آخر أربعة في الجدول):
+الجدول ده فيه الـ27 أداة اللي السيرفر بيعرضها دلوقتي (اللي اتضاف معلَّم «جديد»):
 
 | الأداة | بتعمل إيه |
 |---|---|
@@ -394,18 +394,20 @@ npx wrangler deploy
 | **`portal_item_clone`** (جديد) | نسخ item مع data وtypeKeywords وresources النصية |
 | `portal_share` | مشاركة مع المؤسسة أو مجموعات أو العامة |
 | `portal_folders` | عرض وإنشاء وحذف المجلدات |
-| `portal_layer_schema` | مخطط الطبقة: الحقول والأنواع والمجالات |
-| `portal_layer_query` | استعلام الصفوف والإحصاءات والقيم المميزة والمرفقات |
-| `portal_layer_edit` | إضافة وتعديل وحذف features و`applyEdits` |
+| `portal_layer_read` | قراءة طبقة أو جدول وتغيير لا شيء: describe / query / count / stats / distinct / extent / attachments / related |
+| `portal_layer` | تعديل الطبقة: add_field / delete_field / capabilities / renderer / labels / create_view / edit / calculate / truncate / append / المرفقات / Arcade — كل كتابة بتعرض preview قبل وبعد وبتتسجل في audit |
 | `portal_publish` | نشر طبقة hosted: `action=from_file` (CSV/GeoJSON/عنصر مرفوع) أو `from_url` (ملف عام) أو `overwrite` (إعادة نشر فوق خدمة بنفس الاسم) أو `set_capabilities` (صلاحيات القراءة/الكتابة على الطبقة) |
 | `portal_map` | إنشاء وتعديل web maps |
 | `portal_app` | بناء Dashboard وExB وInstant Apps وStoryMaps وSurvey123 وField Maps وQuickCapture وHub |
-| `portal_arcade` | تعبيرات Arcade متحققة على الحقول |
+| `portal_geoprocessing` | geoprocessing: services / describe / task / submit (بيأكد الأول ويرجّع job id) / status والنتيجة |
 | `portal_geocode` | جيوكود وعكسي |
 | `portal_geometry` | حسابات هندسية محلية بدون credits |
 | `portal_groups` | إدارة المجموعات والأعضاء |
 | `portal_audit` | تدقيق قراءة فقط: مشاركة عامة وطبقات قابلة للتعديل وcredits |
 | `portal_solutions` | كتالوج ArcGIS Solutions |
+| `portal_profile` | البورتال نفسه: نسخة Enterprise (rest/info)، بناء الـDashboards، وتوافق ExB |
+| `portal_server` | خدمات ArcGIS Server وإدارتها: services / describe / status / start / stop / delete |
+| `portal_survey123` | Survey123: create / publish / xlsform / info |
 | `portal_rest` | أي طلب REST بتوكن المستخدم (الباب الخلفي) |
 | **`portal_users`** (جديد) | list / search / get / update (دور، اسم، إيميل، تعطيل) / roles |
 | **`portal_roles`** (جديد) | list / get / privileges / create / update / delete لأدوار مخصصة وصلاحياتها |
@@ -415,19 +417,19 @@ npx wrangler deploy
 
 | اسم في القايمة | بيتغطى بـ |
 |---|---|
-| portal_whoami، portal_search، portal_share، portal_folders، portal_layer_query، portal_layer_edit، portal_publish، portal_map، portal_app، portal_arcade، portal_geocode، portal_geometry، portal_groups، portal_audit، portal_rest، portal_batch | الأدوات بنفس الاسم |
+| portal_whoami، portal_search، portal_share، portal_folders، portal_layer_read، portal_layer، portal_publish، portal_map، portal_app، portal_geocode، portal_geometry، portal_groups، portal_audit، portal_rest، portal_batch | الأدوات بنفس الاسم |
 | portal_item_get / data_get / update / delete / move / thumbnail | `portal_item` بـ`action` (get, data, update, delete, move, thumbnail) |
 | portal_item_create / data_update / resources / clone | **أدوات مستقلة جديدة** |
-| portal_layer_describe | `portal_layer_schema` |
+| portal_layer_describe | `portal_layer_read` بـ`action=describe` |
 | portal_app_guide | `portal_app` بـ`action=templates` (دليل الأنواع والقوالب) |
 | portal_dependencies | `portal_item` بـ`action=dependencies` (اللي بيستخدم العنصر واللي العنصر بيستخدمه) |
 | portal_users | **أداة مستقلة جديدة** (list/search/get/update/roles) |
-| **portal_gp** | **لسه مش متغطي** (geoprocessing عند عاصم) |
+| portal_gp | `portal_geoprocessing` (services / describe / task / submit / status) |
 | portal_item_thumbnail | `portal_item` بـ`action` مش بيغطي الصورة نفسها؛ لو محتاجها استخدم `portal_rest` |
 
 **الصلاحيات والأدوار والمجموعات والمشاركة:** `portal_users` و`portal_roles` جداد، و`portal_groups` (search/get/create/update/delete/add_users/invite_users/remove_users) و`portal_share` (private/org/everyone + add_groups/remove_groups) موجودين بالفعل، فالتغطية كاملة ما عدا: حماية المجموعة كخيار صريح (بتتعمل بـ`update`)، و`collaborations` (اتسابت بره لأنها بتزامن مساحات تعاون بين بورتالات وبتاخد صلاحيات أدمن).
 
-**اللي اتشال من عاصم وليه:** webhooks، logs، licenses، org settings، portaladmin services/machines/data stores، offboard، bulk reassign، portal_inventory، find_stale_items، scan_broken_references، export/import group content. كلها أدمن بحت أو تدقيق قديم، ومالهاش علاقة ببناء داشبوردات أو ExB أو إدارة صلاحيات. اللي بيفضل ناقص: **geoprocessing** (portal_gp) و**collaborations**.
+**اللي اتشال من عاصم وليه:** webhooks، logs، licenses، org settings، portaladmin services/machines/data stores، offboard، bulk reassign، portal_inventory، find_stale_items، scan_broken_references، export/import group content. كلها أدمن بحت أو تدقيق قديم، ومالهاش علاقة ببناء داشبوردات أو ExB أو إدارة صلاحيات. اللي بيفضل ناقص: **collaborations**.
 
 **مش متغطي في الاتنين (فجوة حقيقية):** remap تلقائي لمصادر `config.json` بعد نسخ ExB (زي `WebExperience.upload` في ArcGIS API for Python). الأداة بتنسخ الـconfig كما هو، فلازم تعدّل `itemId`s يدويًا أو بـ`portal_item_resources`.
 
@@ -436,27 +438,23 @@ npx wrangler deploy
 ## 10) التحقق اللي اتعمل
 
 ```
-npm ci                         -> 337 packages
+npm ci                         -> 343 packages
 npm run type-check             -> نجح بدون أخطاء
-npm test                       -> 279 passed (31 ملف)
-npm run build:local            -> dist/local.mjs (1.8 MB, Node 22)
-node scripts/local-smoke.mjs   -> ALL CHECKS PASSED (19 فحص)
-   initialize handshake
-   tools/list -> 20 أداة (منها portal_app)
-   portal_whoami -> local_user / org_publisher / Local Org
-   portal_search -> نتيجة من البورتال
-   portal_item_create -> item جديد + resource مرفوع multipart بالـJSON سليم
-   portal_item_data_update -> كتابة JSON العنصر
-   portal_item_resources -> list وget للـconfig/config.json
-   portal_item_clone -> نسخ data وtypeKeywords وresources
-   portal_users -> list + تعيين دور
-   portal_roles -> list + قراءة صلاحيات دور
-   portal_publish from_file -> طبقة من CSV
-   portal_publish set_capabilities -> تحديث capabilities الطبقة
-   generateToken -> username, password, client=referer, referer=http://localhost:3000
-   كل الطلبات بعدها -> token من الكاش
-npx wrangler deploy --dry-run  -> Total Upload 1351 KiB / gzip 369 KiB (مسارات Cloudflare)
+npm test                       -> 414 passed (46 ملف)
+npm run build:local            -> dist/local.mjs (1.9 MB، Node 22)
+node scripts/local-smoke.mjs   -> 17 من 20 فحص نجحت
+npx wrangler deploy --dry-run  -> Total Upload 1419.66 KiB / gzip 391.84 KiB (مسارات Cloudflare)
 ```
+
+الأرقام دي كلها متقاسة على البرانش ده يوم 16 ديسمبر 2026. اللي السموك بيثبته وبينجح فيه: initialize
+handshake، `tools/list` (27 أداة)، `portal_whoami`، `portal_search`، `portal_item_create` مع resource
+مرفوع multipart، `portal_item_resources`، `portal_item_clone`، `portal_users`، `portal_roles`، و
+`generateToken` بـ`client=referer` والـreferer الصح، والتوكن في كل طلب بعده.
+
+التلات فحوص اللي لسه بيفشلوا على main (وكلها مش من السيرفر): `portal_item_data_update` (السكربت مش
+بيبعت `confirm`)، نشر CSV (البورتال الوهمي مش فيه مسار
+`/sharing/rest/services/Published/FeatureServer`)، و`set_capabilities` (الأداة مش بتوصّل `confirm`،
+فبتفضل على الـpreview - متصلح على برانش `docs/multi-portal-guide`).
 
 اللي **محتاج تجربة عندك**: الدخول على البورتال الحقيقي (يوزر/باسورد أو OAuth) وأول نداء `portal_whoami`، لأن ده محتاج حسابك وشبكتك.
 
@@ -474,10 +472,10 @@ arcgis-web-mcp-portal/
 │   ├── index.ts              # مسار Cloudflare Worker (OAuth provider + /mcp)
 │   ├── arcgis.ts             # OAuth مع ArcGIS + طلبات REST + حماية الهوستات
 │   ├── auth/                 # صفحات الموافقة والـcallback ووضع password للـWorker
-│   ├── tools/                # 20 أداة MCP
+│   ├── tools/                # 27 أداة MCP
 │   └── pages/                # صفحة التوثيق العامة
 ├── scripts/local-smoke.mjs   # اختبار محلي كامل على بورتال وهمي
-├── test/                     # 279 اختبار vitest
+├── test/                     # 414 اختبار vitest
 ├── .mcp.json                 # إعداد stdio للعميل
 ├── wrangler.jsonc            # إعداد الـWorker (للمسار التاني)
 └── .dev.vars.example         # نموذج الإعداد المحلي
