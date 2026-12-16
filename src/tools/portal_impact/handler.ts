@@ -31,7 +31,7 @@ export type ImpactReport = {
 	references: Reference[];
 	counts: Record<Severity, number>;
 	summary: string;
-	checked: { dependents: number; scanned: number; truncated: boolean };
+	checked: { dependents: number; scanned: number; truncated: boolean; failed: number };
 };
 
 export type ImpactArgs = { item_id?: string; layer_url?: string; field?: string; max_items?: number; max_depth?: number };
@@ -115,6 +115,77 @@ export function findReferences(document: unknown, needles: { kind: "item" | "ser
 	return found;
 }
 
+/** What a field question is about: a field name is only evidence inside the entry that names this layer. */
+export type FieldTarget = { serviceUrl: string | null; layerId: number | null; itemId: string | null };
+
+/** The keys that name an item, which is how a document points at one without a service URL. */
+const ENTRY_KEYS = ["itemId", "appItemId", "sourceItemId", "webmap", "webmapId", "item_id", "mapId"];
+
+const normalUrl = (url: string) => url.trim().replace(/[?#].*$/, "").replace(/\/+$/, "");
+
+/**
+ * Whether an object names a layer or an item, and whether the one it names is the target: null when it names neither.
+ * This is what scopes a field match. A map that draws five layers names the same field in each of them, so matching the
+ * bare field name anywhere in the document reported the field on the wrong layer - a will_break that is not one, which
+ * is exactly what teaches a caller to pass force=true.
+ */
+export function entryOf(node: Record<string, unknown>, target: FieldTarget): boolean | null {
+	const raw = typeof node.url === "string" ? normalUrl(node.url) : null;
+	const url = raw && /\/(?:FeatureServer|MapServer)(?:\/\d+)?$/i.test(raw) ? raw : null;
+	const ids = ENTRY_KEYS.map((k) => node[k]).filter((v): v is string => typeof v === "string");
+	if (!url && !ids.length) return null;
+	if (url && target.serviceUrl) {
+		const service = normalUrl(target.serviceUrl).toLowerCase();
+		const here = url.toLowerCase();
+		if (here === service) {
+			// a service-level entry: the layer it names decides, and an entry that names no layer covers them all
+			const named = node.layerId ?? node.layerIndex;
+			if (target.layerId === null || named === undefined) return true;
+			return Number(named) === target.layerId;
+		}
+		if (here.startsWith(`${service}/`)) {
+			return target.layerId === null || Number(here.slice(service.length + 1)) === target.layerId;
+		}
+		return false; // a URL to another service: that entry is about something else
+	}
+	if (target.itemId && ids.some((id) => id.toLowerCase() === target.itemId?.toLowerCase())) return true;
+	return url ? false : null;
+}
+
+/**
+ * The places a field name appears INSIDE the entry that names the target layer. A document-level mention (a map's search
+ * fields, a popup that sits beside the layer list) still counts when the key it sits under names a field; a mention in
+ * prose does not; and a mention inside another layer's entry never does.
+ */
+export function findFieldReferences(document: unknown, field: string, target: FieldTarget, maxDepth = 30):
+	{ path: string; key: string; kind: "field" }[] {
+	const found: { path: string; key: string; kind: "field" }[] = [];
+	const safe = field.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const needle = new RegExp(`(^|[^a-z0-9_])${safe.toLowerCase()}([^a-z0-9_]|$)`);
+	const walk = (value: unknown, path: string, key: string, depth: number, entry: boolean | null): void => {
+		if (depth > maxDepth) return;
+		if (typeof value === "string") {
+			if (entry === false || !needle.test(value.toLowerCase())) return;
+			const names = FIELD_BREAKS.has(key.toLowerCase()) || FIELD_DENTS.has(key.toLowerCase());
+			if (entry === true || names) found.push({ path: path || "(root)", key, kind: "field" });
+			return;
+		}
+		if (Array.isArray(value)) {
+			value.forEach((one, i) => walk(one, `${path}[${i}]`, key, depth + 1, entry));
+			return;
+		}
+		if (value && typeof value === "object") {
+			const here = entryOf(value as Record<string, unknown>, target);
+			const inside = here === null ? entry : here;
+			for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+				walk(v, path ? `${path}.${k}` : k, k, depth + 1, inside);
+			}
+		}
+	};
+	walk(document, "", "", 0, null);
+	return found;
+}
+
 /** The dependents the portal records, and the item card for each: the portal's own answer to "what uses this". */
 async function dependents(ctx: Ctx, itemId: string): Promise<{ id: string; title: string | null; type: string | null;
 	owner: string | null }[]> {
@@ -133,14 +204,19 @@ export const REFERENCING_TYPES = ["Web Map", "Web Mapping Application", "Dashboa
  * never the content of a map, so neither can answer "what draws this layer" on its own. This walks the documents of the
  * item types that can name a layer, up to the cap, and records the exact path it found.
  */
-async function scanDocuments(ctx: Ctx, needles: { kind: "item" | "service" | "layer" | "field"; text: string }[],
-	skip: Set<string>, maxItems: number, maxDepth: number): Promise<{ references: Reference[]; scanned: number; truncated: boolean }> {
-	// Scoped to the organization and the user, newest first: an unqualified search reaches ArcGIS Online's public content
-	// (a live run answered 10,000 results, none of them the map created a minute earlier) and would scan the wrong items.
-	const query = `(${REFERENCING_TYPES.map((t) => `type:"${t}"`).join(" OR ")}) `
-		+ `AND (owner:${ctx.props.username} OR access:org OR access:private)`;
+async function scanDocuments(ctx: Ctx, hits: (document: unknown) => { path: string; key: string;
+	kind: "item" | "service" | "layer" | "field" }[], skip: Set<string>, maxItems: number):
+	Promise<{ references: Reference[]; scanned: number; truncated: boolean; failed: number }> {
+	// Scoped to the organization: an unqualified search reaches ArcGIS Online's public content (a live run answered
+	// 10,000 results, none of them the map created a minute earlier) and would scan the wrong items. Group-shared content
+	// is included by access as well: an item shared to a group in this org is not an orgid match, and a map the scan
+	// cannot see is a map that makes "nothing references this" wrong.
+	const scope = ctx.props.orgId ? `(orgid:${ctx.props.orgId} OR access:shared)`
+		: `(owner:${ctx.props.username} OR access:org OR access:shared OR access:private)`;
+	const query = `(${REFERENCING_TYPES.map((t) => `type:"${t}"`).join(" OR ")}) AND ${scope}`;
 	const references: Reference[] = [];
 	let scanned = 0;
+	let failed = 0;
 	let truncated = false;
 	const seen = new Set<string>(skip);
 	let start = 1;
@@ -148,6 +224,7 @@ async function scanDocuments(ctx: Ctx, needles: { kind: "item" | "service" | "la
 		const page = await ctx.request(`${base(ctx)}/search`, { q: query, num: Math.min(100, maxItems - scanned), start,
 			sortField: "modified", sortOrder: "desc", f: "json" }).catch(() => null);
 		const results: any[] = page?.results ?? [];
+		if (!page) failed++;
 		if (!results.length) break;
 		for (const item of results) {
 			if (scanned >= maxItems) {
@@ -156,10 +233,11 @@ async function scanDocuments(ctx: Ctx, needles: { kind: "item" | "service" | "la
 			}
 			if (!item?.id || seen.has(item.id)) continue;
 			seen.add(item.id);
-			const data = await dataOf(ctx, item.id);
-			if (!data) continue;
+			const read = await dataOf(ctx, item.id);
+			if (read.failed) failed++;
+			if (!read.data) continue;
 			scanned++;
-			for (const hit of findReferences(data, needles, maxDepth)) {
+			for (const hit of hits(read.data)) {
 				references.push({ item_id: item.id, title: item.title ?? null, type: item.type ?? null, owner: item.owner ?? null,
 					path: hit.path, ...judge(hit.path, hit.key, hit.kind) });
 			}
@@ -167,15 +245,18 @@ async function scanDocuments(ctx: Ctx, needles: { kind: "item" | "service" | "la
 		if (results.length < 100) break;
 		start += results.length;
 	}
-	return { references, scanned, truncated };
+	return { references, scanned, truncated, failed };
 }
 
-/** Reads an item's data without failing the whole report when the item has none (a service has no document). */
-async function dataOf(ctx: Ctx, id: string): Promise<unknown | null> {
+/**
+ * Reads an item's data. `data: null` is an item with no document (a service has none); `failed` is a read that did not
+ * answer, which the report has to count: a document it could not read is not a document that does not reference this.
+ */
+async function dataOf(ctx: Ctx, id: string): Promise<{ data: unknown | null; failed: boolean }> {
 	try {
-		return await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" });
+		return { data: await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" }), failed: false };
 	} catch {
-		return null;
+		return { data: null, failed: true };
 	}
 }
 
@@ -209,30 +290,35 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 	if (!itemId && !serviceUrl) {
 		throw new ArcGISError("Give item_id or layer_url: the target to measure.", "bad_argument");
 	}
-	const kind: ImpactReport["target"]["kind"] = args.field ? "field" : serviceUrl && layerId !== null ? "layer" : "item";
+	const field = args.field?.trim() ?? null;
+	const kind: ImpactReport["target"]["kind"] = field ? "field" : serviceUrl && layerId !== null ? "layer" : "item";
 
-	// A field question is answered about the field alone: the map that draws the service does not break because an
-	// alias changed, and mixing the two would bury the references that do matter under ones that cannot.
+	// A field question is answered about the field alone, and only where the document points at this layer: the map that
+	// draws the service does not break because an alias changed, and a same-named field on another layer is not this one.
 	const needles: { kind: "item" | "service" | "layer" | "field"; text: string }[] = [];
-	if (args.field) {
-		needles.push({ kind: "field", text: args.field.trim() });
-	} else {
+	if (!field) {
 		if (itemId) needles.push({ kind: "item", text: itemId });
 		if (serviceUrl) needles.push({ kind: "service", text: serviceUrl.replace(/^https?:\/\//i, "") });
 		if (serviceUrl && layerId !== null) needles.push({ kind: "layer", text: `${serviceUrl.replace(/^https?:\/\//i, "")}/${layerId}` });
 	}
+	const target: FieldTarget = { serviceUrl, layerId, itemId };
+	const hitsIn = (document: unknown, depth: number) => field
+		? findFieldReferences(document, field, target, depth)
+		: findReferences(document, needles, depth);
 
 	const references: Reference[] = [];
 	let scanned = 0;
+	let failed = 0;
 	let truncated = false;
 	const seen = new Set<string>();
 
 	if (itemId) {
 		// the target's own document: a field is used by its own layer as much as by anyone else
 		const own = await dataOf(ctx, itemId);
-		if (own) {
+		if (own.failed) failed++;
+		if (own.data) {
 			scanned++;
-			for (const hit of findReferences(own, needles)) {
+			for (const hit of hitsIn(own.data, 30)) {
 				const verdict = judge(hit.path, hit.key, hit.kind);
 				references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
 			}
@@ -243,13 +329,21 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 			const key = dependent.id;
 			if (seen.has(key)) continue;
 			seen.add(key);
-			const data = await dataOf(ctx, dependent.id);
-			const hits = data ? findReferences(data, needles) : [];
-			if (data) scanned++;
+			const read = await dataOf(ctx, dependent.id);
+			if (read.failed) failed++;
+			const hits = read.data ? hitsIn(read.data, 30) : [];
+			if (read.data) scanned++;
+			if (read.failed) {
+				// the document could not be read: the dependency record is all there is, and the report says which it is
+				references.push({ item_id: dependent.id, title: dependent.title, type: dependent.type, owner: dependent.owner,
+					path: null, severity: "informational",
+					why: "the portal records this item as depending on the target, and its document could not be read" });
+				continue;
+			}
 			if (!hits.length) {
 				// a field question is only about items that name the field; an item-level question keeps the record even
 				// when the document does not name the target, because the portal says the dependency exists
-				if (args.field) continue;
+				if (field) continue;
 				// the portal says it depends on the target even though its document does not name it: keep the record,
 				// because a person reading the report would otherwise wonder why it appeared at all
 				references.push({ item_id: dependent.id, title: dependent.title, type: dependent.type, owner: dependent.owner,
@@ -269,8 +363,9 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 	// says: the scan covers both, and a reference found twice is kept once
 	if (itemId) {
 		const skip = new Set<string>([itemId, ...references.map((r) => r.item_id ?? "").filter(Boolean)]);
-		const found = await scanDocuments(ctx, needles, skip, maxItems, args.max_depth ?? 30);
+		const found = await scanDocuments(ctx, (doc) => hitsIn(doc, args.max_depth ?? 30), skip, maxItems);
 		scanned += found.scanned;
+		failed += found.failed;
 		truncated = truncated || found.truncated;
 		for (const ref of found.references) {
 			if (!references.some((r) => r.item_id === ref.item_id && r.path === ref.path)) references.push(ref);
@@ -282,18 +377,28 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 	const items = new Set(references.map((r) => r.item_id).filter(Boolean)).size;
 	const worst = references.filter((r) => r.severity === "will_break");
 	const names = worst.slice(0, 3).map((r) => r.title ?? r.item_id).join(", ");
+	// what the report could not look at is part of the answer: an empty list from an incomplete scan is not "safe"
+	const gaps: string[] = [];
+	if (scanned === 0) gaps.push("no item document could be read");
+	if (failed) gaps.push(`${failed} item document(s) could not be read`);
+	if (truncated) gaps.push(`the scan stopped at ${maxItems} item(s)`);
+	const incomplete = gaps.length > 0;
 	const summary = references.length === 0
-		? `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no `
-			+ "dependency. Changing it is safe as far as this report can see."
+		? (incomplete
+			? `No reference was found in the ${scanned} item document(s) that were read, and this is not a clean answer: `
+				+ `${gaps.join("; ")}. Treat the change as unverified rather than safe.`
+			: `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no `
+				+ "dependency. Changing it is safe as far as this report can see.")
 		: `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, `
 			+ `${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}`
-			+ `${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.`;
+			+ `${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.`
+			+ (incomplete ? ` Not fully checked: ${gaps.join("; ")}.` : "");
 
 	return {
-		target: { kind, item_id: itemId, service_url: serviceUrl, layer_id: layerId, field: args.field?.trim() ?? null, title },
+		target: { kind, item_id: itemId, service_url: serviceUrl, layer_id: layerId, field, title },
 		references,
 		counts,
 		summary,
-		checked: { dependents: seen.size, scanned, truncated },
+		checked: { dependents: seen.size, scanned, truncated, failed },
 	};
 }

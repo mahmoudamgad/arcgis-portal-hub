@@ -69,6 +69,63 @@ describe("portal_impact", () => {
 			item_id: APP, path: "widgets[0].config.definitionExpression", severity: "will_break" }));
 	});
 
+	it("scopes the content scan to the organization, and keeps group-shared content in it", async () => {
+		silence();
+		const { ctx, calls } = portal();
+		await impact(ctx, { item_id: ID });
+		const scan = calls.filter((c) => c.url.endsWith("/search"));
+		expect(scan.length).toBeGreaterThan(0);
+		expect(String(scan[0].params.q)).toContain("orgid:ORG");
+		expect(String(scan[0].params.q)).toContain("access:shared");
+	});
+
+	it("never calls a change safe when the scan could not read everything", async () => {
+		silence();
+		// a dependent whose document cannot be read: an empty reference list is not evidence of anything
+		const { ctx } = portal({
+			[`/content/items/${ID}/dependencies/listDependentsTo`]: () => ({ list: [{ id: MAP, title: "Parcels map", type: "Web Map" }] }),
+			[`/content/items/${MAP}/data`]: () => { throw new Error("read failed"); },
+			"/search": () => ({ results: [], total: 0 }),
+		});
+		const report = await impact(ctx, { item_id: ID });
+		expect(report.checked.failed).toBe(1);
+		expect(report.summary).toContain("Not fully checked");
+		expect(report.summary).toContain("could not be read");
+		expect(report.summary).not.toContain("safe");
+		// and the record it kept says why it has no path, instead of claiming the document does not name the target
+		expect(report.references[0].why).toContain("could not be read");
+	});
+
+	it("a field is only reported where the document points at the target layer, not on another layer that shares the name", async () => {
+		silence();
+		const OTHER = "4".repeat(32);
+		// one map, two layers of the same service: the target's popup reads STATUS, the other layer filters on STATUS
+		const { ctx } = portal({
+			[`/content/items/${MAP}/data`]: () => ({
+				operationalLayers: [
+					{ id: "parcels", url: LAYER, title: "Parcels",
+						popupInfo: { fieldInfos: [{ fieldName: "STATUS" }] } },
+					{ id: "zones", url: `${SVC}/1`, title: "Zones",
+						layerDefinition: { definitionExpression: "STATUS = 'open'" } },
+				],
+			}),
+		});
+		const report = await impact(ctx, { layer_url: LAYER, field: "STATUS" });
+		const paths = report.references.map((r) => `${r.path}:${r.severity}`);
+		expect(paths).toContain("operationalLayers[0].popupInfo.fieldInfos[0].fieldName:will_degrade");
+		// the other layer's filter names a different field that happens to be called STATUS: not this one
+		expect(paths.some((p) => p.includes("operationalLayers[1]"))).toBe(false);
+		expect(report.counts.will_break).toBe(0);
+		// and a document that only names the other layer is not a reference at all
+		const elsewhere = portal({
+			[`/content/items/${OTHER}/data`]: () => ({ operationalLayers: [{ url: `${SVC}/1` }] }),
+			[`/content/items/${ID}/dependencies/listDependentsTo`]: () => ({ list: [{ id: OTHER, title: "Zones map", type: "Web Map" }] }),
+			"/search": () => ({ results: [], total: 0 }),
+		});
+		const only = await impact(elsewhere.ctx, { layer_url: LAYER, field: "STATUS" });
+		expect(only.references).toEqual([]);
+	});
+
 	it("takes a layer URL, finds the item that owns it, and says so when the dependent list was capped", async () => {
 		silence();
 		const { ctx } = portal();

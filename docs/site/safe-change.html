@@ -50,7 +50,9 @@ type:</p>
 <p>The answer is structured data (so a script or a report can use it) plus a summary written for a person: how many items
 reference it, how many will break, which ones break first, and how many documents were checked.</p>
 <p>A field question is answered about the field alone. The map that draws the service does not break because an alias
-changed, and mixing the two would bury the references that matter under ones that cannot.</p>
+changed, and mixing the two would bury the references that matter under ones that cannot. It is also scoped to the layer:
+a map that draws five layers names the same field name in each of them, so the field only counts inside the entry that
+points at the target layer, and a same-named field on another layer is not this one.</p>
 
 <h2>portal_change: change it, with a way back</h2>
 <ol>
