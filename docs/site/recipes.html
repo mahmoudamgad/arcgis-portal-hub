@@ -47,11 +47,11 @@ next month with different parameters - without asking a model to reconstruct it 
   name, and a write action inside a mixed tool is refused with <code>read_only</code> - the run stops there and nothing
   after it runs.</li>
   <li><strong>Confirmation stays per step.</strong> A step that would change something stops the run with its own preview,
-  and the answer carries <code>resume</code> with <code>start_at</code> and the step number. Running again with
+  and the answer carries <code>resume</code> with <code>from</code> and the step number. Running again with
   <code>from=2 confirm_steps=[2]</code> continues at that step - the steps before it do not run again, so a create or an
   edit is never repeated - and approves <em>that</em> step only: the approval is spent on it and cannot be inherited by the
-  next one. An approval alone also says where the run continues: <code>confirm_steps=[2]</code> with no
-  <code>from</code> starts at step 2.</li>
+  next one. Where a run stopped is kept on the recipe, so a later run that does not say <code>from</code> is refused
+  instead of repeating a step that already ran; <code>from=0</code> is how you ask for the whole recipe again.</li>
   <li><strong>Every step is audited</strong> by its own tool, and the run itself writes one audit line with how many steps
   ran, how many worked, and where it stopped.</li>
   <li><strong>A recipe cannot call a recipe</strong>, so a saved plan cannot turn into a loop.</li>

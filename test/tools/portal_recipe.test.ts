@@ -163,17 +163,45 @@ describe("portal_recipe", () => {
 		expect(third.calls.some((c) => c.url.endsWith("/community/self"))).toBe(false);
 	});
 
-	it("refuses a cumulative approval list, because it does not say where the run stopped", async () => {
+	it("lets a first run approve several steps, and refuses to repeat a step a stopped run already did", async () => {
 		silence();
-		const { ctx, calls } = portal();
-		await expect(recipe(ctx, { action: "run", name: "daily", params: { term: "x" }, confirm_steps: [0, 1] }, REGISTRY))
-			.rejects.toMatchObject({ code: "bad_argument" });
-		// nothing ran: the refusal is before the first step
-		expect(calls.some((c) => c.url.endsWith("/community/self"))).toBe(false);
-		// with from, the same cumulative list runs only from that step
-		const resumed: any = await recipe(ctx, { action: "run", name: "daily", params: { term: "x" }, from: 1,
+		// nothing has run yet, so a cumulative approval list has nothing to duplicate
+		const first = portal();
+		const fresh: any = await recipe(first.ctx, { action: "run", name: "daily", params: { term: "x" },
 			confirm_steps: [0, 1] }, REGISTRY);
+		expect(fresh).toMatchObject({ completed: true, from: 0, steps_run: 2 });
+		// a run that stopped records where it stopped on the recipe
+		const stopped = portal({
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify({ ...RECIPE, last_run: { stopped_at: 1,
+				ok_steps: [0], at: "2026-01-01T00:00:00.000Z" } }),
+		});
+		await expect(recipe(stopped.ctx, { action: "run", name: "daily", params: { term: "x" } }, REGISTRY))
+			.rejects.toMatchObject({ code: "bad_argument" });
+		// the resume hint's from continues at that step; from=0 asks for the whole recipe again
+		const resumed: any = await recipe(stopped.ctx, { action: "run", name: "daily", params: { term: "x" }, from: 1,
+			confirm_steps: [1] }, REGISTRY);
 		expect(resumed).toMatchObject({ completed: true, from: 1, steps_run: 1 });
+		const again: any = await recipe(stopped.ctx, { action: "run", name: "daily", params: { term: "x" }, from: 0,
+			confirm_steps: [0, 1] }, REGISTRY);
+		expect(again).toMatchObject({ completed: true, from: 0, steps_run: 2 });
+	});
+
+	it("records where a stopped run stopped, so the next one can refuse to repeat it", async () => {
+		silence();
+		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_whoami", args: {} },
+			{ tool: "portal_item", args: { item_id: ID, action: "delete" } }] };
+		const { ctx, calls } = portal({
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
+			[`/content/items/${ID}`]: () => ({ id: ID, title: "Parcels", type: "Feature Service", owner: "jdoe_gis", url: SVC }),
+			[`/content/users/jdoe_gis/items/${ID}/delete`]: () => ({ success: true }),
+		});
+		const run: any = await recipe(ctx, { action: "run", name: "daily" }, REGISTRY);
+		expect(run.stop).toMatchObject({ step: 1, code: "confirm_required" });
+		const saved = calls.filter((c) => c.url.endsWith("/addResources"))
+			.map((c) => String(c.params.text ?? (c.file as { content?: unknown } | undefined)?.content ?? ""))
+			.find((text) => text.includes("last_run"));
+		expect(saved).toBeTruthy();
+		expect(JSON.parse(saved!)).toMatchObject({ last_run: { stopped_at: 1, ok_steps: [0] } });
 	});
 
 	it("a read-only deployment refuses a write step and stops there, and a withheld tool never runs", async () => {

@@ -18,7 +18,9 @@ export const RECIPES_TITLE = "MCP recipes";
 const RECIPES_KEYWORD = "arcgis-web-mcp-recipes";
 
 export type Step = { tool: string; args?: Record<string, unknown>; label?: string };
-export type Recipe = { name: string; description?: string | null; steps: Step[]; updated?: string | null };
+export type Recipe = { name: string; description?: string | null; steps: Step[]; updated?: string | null;
+	/** Where the last run stopped, and which steps it finished: what a resume must not repeat. */
+	last_run?: { stopped_at: number; ok_steps: number[]; at: string } | null };
 export type RecipeArgs = {
 	action?: "list" | "show" | "save" | "run";
 	name?: string;
@@ -183,12 +185,15 @@ async function run(ctx: Ctx, args: RecipeArgs, tools: Map<string, ToolSpec>): Pr
 	const recipe = await readRecipe(ctx, storeId, args.name ?? "");
 	const params = args.params ?? {};
 	const approved = new Set(args.confirm_steps ?? []);
-	// A cumulative approval list cannot say where the previous run stopped: guessing low re-runs a write that already
-	// succeeded, and guessing high skips a step that never ran. So the caller says where to continue.
-	if (args.from === undefined && approved.size > 1) {
-		throw new ArcGISError(`confirm_steps=[${[...approved].join(",")}] does not say where the run stopped. Pass from=<step> `
-			+ "as well: a resumed run must not repeat a step that already succeeded, and it must not skip one that never ran.",
-			"bad_argument");
+	// A run that stopped left steps that already succeeded, recorded on the recipe. Starting below them again without
+	// saying so would repeat a write, so the caller says where to continue (the resume hint the answer carries) or asks
+	// for a whole run with from=0. A recipe that never stopped has nothing to repeat: a first run is free to approve as
+	// many steps as it likes.
+	const last = recipe.last_run ?? null;
+	if (args.from === undefined && last?.ok_steps?.length) {
+		throw new ArcGISError(`The last run of "${recipe.name}" stopped at step ${last.stopped_at}, and step(s) `
+			+ `${last.ok_steps.join(", ")} had already run. Pass from=${last.stopped_at} to continue, or from=0 to run the `
+			+ "whole recipe again.", "bad_argument");
 	}
 	// `from` is what makes a stopped run resumable: the steps before it already ran, and running them again would repeat
 	// a create or an edit rather than continue the plan. One approved step with no from is that same statement.
@@ -247,6 +252,13 @@ async function run(ctx: Ctx, args: RecipeArgs, tools: Map<string, ToolSpec>): Pr
 	const done = results.filter((r) => (r as { ok?: boolean }).ok).length;
 	audit(ctx.props, { tool: "portal_recipe", action: "run", target: recipe.name, ok: !stopped,
 		details: { steps_run: results.length, steps_ok: done, stopped_at: stopped?.step ?? null, store: storeId } });
+	// where it stopped is kept on the recipe, so the next run can refuse to repeat what this one already did
+	if (stopped) {
+		const ok = results.filter((r) => (r as { ok?: boolean }).ok).map((r) => (r as { step: number }).step);
+		await addResource(ctx, storeId, `${recipe.name}.json`,
+			JSON.stringify({ ...recipe, last_run: { stopped_at: stopped.step, ok_steps: ok, at: new Date().toISOString() } },
+				null, 2), "private").catch(() => undefined);
+	}
 	return {
 		name: recipe.name, store_item: storeId, steps_total: recipe.steps.length, from, steps_run: results.length,
 		steps_ok: done, completed: !stopped, stopped_at: stopped?.step ?? null, results,
