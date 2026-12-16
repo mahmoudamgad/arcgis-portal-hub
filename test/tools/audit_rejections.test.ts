@@ -57,7 +57,7 @@ describe("audit of what the MCP layer refuses", () => {
 		expect(line!.call.error).toMatch(/not found/i);
 	});
 
-	it("records a call whose arguments do not match the tool's schema", async () => {
+	it("records a call whose arguments do not match the tool's schema, without the value it was given", async () => {
 		setAuditSink((line) => lines.push(JSON.parse(line)));
 		const { send, close } = await connect();
 		// item_ids is required: a call without it is refused by the schema before the handler runs
@@ -70,5 +70,17 @@ describe("audit of what the MCP layer refuses", () => {
 		expect(line).toBeTruthy();
 		expect(line!.call.code).toBe("invalid_arguments");
 		expect(line!.call.user).toBe(props.username);
+	});
+
+	it("names the argument that was wrong and never the value it held", async () => {
+		setAuditSink((line) => lines.push(JSON.parse(line)));
+		const { send, close } = await connect();
+		// a value in the wrong shape: zod carries the input it rejected, and the audit line must not
+		await send("tools/call", { name: "portal_share", arguments: { item_ids: "SECRET-ARGUMENT-VALUE" } });
+		await close();
+		const line = lines.find((l) => l.call?.tool === "portal_share");
+		expect(line).toBeTruthy();
+		expect(JSON.stringify(line)).not.toContain("SECRET-ARGUMENT-VALUE");
+		expect(line!.call.error).toMatch(/item_ids/);
 	});
 });

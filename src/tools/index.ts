@@ -95,6 +95,23 @@ export function registerTools(server: McpServer, props: ArcGISProps, extraHosts:
 }
 
 /**
+ * What a validation rejection may say in the log: which arguments were wrong, never what they held. The layer's message
+ * reads "Invalid arguments for tool X: <path>: <what was wrong>", and the what-was-wrong half can name the value it
+ * received, so only the paths are kept - and a part that is not a bare field path is dropped rather than guessed at.
+ */
+export function validationSummary(text: string): string {
+	const after = text.replace(/^Input validation error:\s*/i, "")
+		.replace(/^Invalid arguments for tool [^:]+:\s*/i, "");
+	const fromArrays = [...after.matchAll(/"?path"?\s*:\s*\[([^\]]*)\]/gi)]
+		.map((match) => match[1].replace(/["'\s]/g, ""));
+	const fromParts = after.split(/[;,]/).map((part) => part.split(":")[0].trim())
+		.filter((part) => /^[a-zA-Z0-9_.[\]]+$/.test(part));
+	const unique = [...new Set([...fromArrays, ...fromParts].filter(Boolean))];
+	return (unique.length ? `arguments do not match the schema at: ${unique.join(", ")}`
+		: "arguments do not match the schema").slice(0, 300);
+}
+
+/**
  * A call the MCP layer itself refuses - a tool this deployment does not expose, or arguments that do not match its
  * schema - never reaches a tool handler, so nothing in the tool wrapper can record it. Without this hook such an
  * attempt leaves no trace at all, and the audit stops being the record of every attempt. The hook sits on the layer's
@@ -119,7 +136,7 @@ export function auditLayerRejections(server: McpServer, props: ArcGISProps): voi
 					tool: String(request?.params?.name ?? "unknown"),
 					action: typeof args?.action === "string" ? args.action : null,
 					ok: false, code: "invalid_arguments", duration_ms: Date.now() - started, requests: 0,
-					error: text.slice(0, 300),
+					error: validationSummary(text),
 				});
 			}
 			return answer;

@@ -61,12 +61,14 @@ async function main(): Promise<void> {
 
 	const cfg = configFromEnv();
 	note(`portal ${cfg.portal} · ${describe(cfg)}`);
-	// The audit trail on disk, when the operator asked for one: one JSON line per call and per write, rotated, and the
-	// console when the file cannot be written. Installed before the first tool call, so no call is ever unaudited.
+	// The audit trail on disk when the operator asked for one, and stderr when they did not: stdout carries the MCP
+	// protocol, so a log line written there corrupts the session (the header above says every log line goes to stderr).
 	if (cfg.audit.file) {
 		setAuditSink(fileAuditSink(cfg.audit.file, { maxBytes: cfg.audit.maxBytes, maxFiles: cfg.audit.maxFiles,
 			warn: (message) => note(message) }));
 		note(`audit log ${cfg.audit.file} (rotate at ${cfg.audit.maxBytes} bytes, keep ${cfg.audit.maxFiles})`);
+	} else {
+		setAuditSink((line) => process.stderr.write(`${line}\n`));
 	}
 	if (cfg.policy.readOnly) note("read-only: only read actions run, and a write is refused before it is sent");
 
