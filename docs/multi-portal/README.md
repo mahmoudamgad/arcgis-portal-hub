@@ -241,5 +241,6 @@ interactive sign-ins never collide.
 ## Files in this folder
 
 - [`README.md`](README.md) — this manual.
+- [`README.ar.md`](README.ar.md) — the same manual in Arabic.
 - [`.env.example`](.env.example) — one portal's env file. Copy it once per portal.
 - [`mcp.json.example`](mcp.json.example) — two portals registered as two MCP servers.
