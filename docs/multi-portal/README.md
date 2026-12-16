@@ -1,6 +1,6 @@
 # Running the ArcGIS Web MCP server
 
-The manual for `arcgis-web-mcp` 0.10.0: what the server is, how it is put together, all 27 tools, the
+The manual for `arcgis-web-mcp` 0.10.0: what the server is, how it is put together, all 31 tools, the
 three sign-in modes, every configuration variable, running it locally and on Cloudflare, working against
 several portals at once, and what it guarantees and refuses to do.
 
@@ -9,13 +9,13 @@ in 46 files, and `npm run build:local` producing the committed `dist/local.mjs`)
 
 ## What it is
 
-An MCP server for ArcGIS Online and ArcGIS Enterprise. Your MCP client gets 27 tools that read, write,
+An MCP server for ArcGIS Online and ArcGIS Enterprise. Your MCP client gets 31 tools that read, write,
 publish and build apps as the signed-in user: every call runs with that user's token and permissions, and
 the server never sees a password in `token` or `oauth` mode.
 
-- Tools: 27
+- Tools: 31
 - Sign-in modes: `token`, `password`, `oauth`
-- Transport: stdio locally, or HTTP on a Cloudflare Worker
+- Transport: stdio locally, Streamable HTTP on plain Node, or HTTP on a Cloudflare Worker
 - Requires: Node 22 or newer
 
 ## Architecture
@@ -66,7 +66,7 @@ no config file and no flag other than `--version`.
 Worker only: `COOKIE_ENCRYPTION_KEY` (encrypts the KV token), `MCP_ACCESS_KEY` (for `password` mode on the
 Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form.
 
-## The 27 tools
+## The 31 tools
 
 ### Identity and the portal
 
@@ -80,6 +80,12 @@ Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form
 - `portal_item` — one item by id: get, data, update, move, protect, unprotect, delete, dependencies,
   export (csv, geojson, shapefile, fgdb, excel, geopackage, kml), job_status, suggest_metadata.
 - `portal_audit` — read-only review: sharing levels, public layers anyone can edit, unused items, credits.
+- `portal_health` — the report a manager hands upward: public items that should not be, publicly editable
+  layers checked against the service's own capabilities, stale, broken, credit-spending, duplicate items and
+  items whose owner left, scored per area with a summary.
+- `portal_impact` — what breaks if this changes: every item that references this item, layer or field, with the
+  JSON path or dependency record that proves each link, a severity (will_break, will_degrade, informational) and
+  a readable summary.
 - `portal_folders` — list, create and delete content folders.
 
 ### Creating and changing content
@@ -99,6 +105,10 @@ Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form
   related records; changes nothing.
 - `portal_layer` — fields, capabilities, styles, labels, attachments, views; add, update, delete and
   calculate features; write Arcade into popups, labels and Field Maps forms.
+- `portal_change` — change one field of a hosted layer (alias, visible, editable, delete) with the impact report
+  first: a reference that would break stops the call unless force=true. The field definition is saved on the
+  service item before the change and action=undo restores it; a delete removes the field and every value in it,
+  and undo only re-creates the field, empty.
 
 ### Maps and apps
 
@@ -128,6 +138,9 @@ Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form
   is read-only (query, search, generateRenderer). Starting a geoprocessing job (submitJob, execute) is a write as
   well: run it through `portal_geoprocessing` action=submit, which confirms first.
 - `portal_batch` — up to 10 tool calls in one request, each reusing earlier results. Within one process.
+- `portal_recipe` — a named sequence of tool calls with {{placeholders}}: save, list, show, and run one with
+  params. Every step is gated as if called directly, and a step that needs confirmation stops the run until you
+  approve it.
 
 ## Running it locally
 
@@ -163,7 +176,7 @@ account. The portal goes in `ARCGIS_PORTAL_URL` inside `wrangler.jsonc`.
 
 A process is bound to one portal for its lifetime: `configFromEnv()` runs once in `src/local.ts`, one
 `TokenManager` and one props are built from it, `TrustedHosts` is constructed from `props.portal` (so any
-other host answers `host_not_allowed`), and none of the 27 tools takes a portal or profile argument. So
+other host answers `host_not_allowed`), and none of the 31 tools takes a portal or profile argument. So
 several portals means several processes: one per portal, each with its own name, environment and
 credentials, and no new code.
 
