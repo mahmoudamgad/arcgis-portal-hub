@@ -43,6 +43,8 @@ export type LocalConfig = {
 	expiration: number; // minutes, for generateToken
 	oauthPort: number;
 	extraHosts: string[];
+	/** ARCGIS_ALLOW_HTTP=1: this portal is a lab/intranet portal on plain http, so http reaches its allowed hosts. */
+	allowHttp: boolean;
 	maxSubrequests?: number;
 	structured: boolean;
 	/** What this deployment exposes: MCP_READ_ONLY and MCP_TOOLS, read once at start-up. */
@@ -58,8 +60,12 @@ const env = (name: string): string | undefined => {
 
 export function configFromEnv(): LocalConfig {
 	const portal = (env("ARCGIS_PORTAL_URL") || "https://www.arcgis.com").replace(/\/+$/, "");
-	// a password or a token over plain http travels in the clear: refuse it unless the operator says this is a lab
-	if (!/^https:\/\//i.test(portal) && env("ARCGIS_ALLOW_HTTP") !== "1") {
+	// a password or a token over plain http travels in the clear: refuse it unless the operator says this is a lab.
+	// The flag is not just the start-up check: it also lets the host allowlist accept http for the portal and the
+	// hosts listed in ARCGIS_EXTRA_HOSTS, so a lab portal works end to end instead of signing in and then refusing
+	// every call (see hostAllowed).
+	const allowHttp = env("ARCGIS_ALLOW_HTTP") === "1";
+	if (!/^https:\/\//i.test(portal) && !allowHttp) {
 		throw new Error(`ARCGIS_PORTAL_URL must be https (got "${portal}"). For a lab portal without TLS, set ARCGIS_ALLOW_HTTP=1.`);
 	}
 	const mode = (env("AUTH_MODE") || "password").toLowerCase() as AuthMode;
@@ -79,6 +85,7 @@ export function configFromEnv(): LocalConfig {
 		expiration,
 		oauthPort: Number(env("ARCGIS_OAUTH_PORT")) || 8765,
 		extraHosts: (env("ARCGIS_EXTRA_HOSTS") || "").split(",").map((h) => h.trim()).filter(Boolean),
+		allowHttp,
 		maxSubrequests: Number(env("MAX_SUBREQUESTS")) || undefined,
 		structured: (env("STRUCTURED_CONTENT") || "false").toLowerCase() === "true",
 		policy: policyFromEnv(process.env),
@@ -415,6 +422,7 @@ export async function buildProps(cfg: LocalConfig, manager: TokenManager): Promi
 		orgName: org.name ?? null,
 		isPortal: Boolean(org.isPortal),
 		portal: cfg.portal,
+		allowHttp: cfg.allowHttp,
 		accessToken: manager.token,
 		refreshToken: manager.refreshToken,
 		expiresAt: manager.expiry,
@@ -442,6 +450,7 @@ export function emptyProps(cfg: LocalConfig): ArcGISProps {
 		orgName: null,
 		isPortal: true,
 		portal: cfg.portal,
+		allowHttp: cfg.allowHttp,
 		accessToken: "",
 		refreshToken: null,
 		expiresAt: 0,

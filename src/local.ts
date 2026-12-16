@@ -74,6 +74,7 @@ async function main(): Promise<void> {
 		setAuditSink((line) => process.stderr.write(`${line}\n`));
 	}
 	if (cfg.policy.readOnly) note("read-only: only read actions run, and a write is refused before it is sent");
+	if (cfg.allowHttp) note("ARCGIS_ALLOW_HTTP=1: plain http is allowed for this portal and its ARCGIS_EXTRA_HOSTS (lab or intranet only)");
 
 	const manager = new TokenManager(cfg, note);
 	const props = emptyProps(cfg);

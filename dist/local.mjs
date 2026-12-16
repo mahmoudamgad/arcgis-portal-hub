@@ -34788,7 +34788,7 @@ function adminUrl(url2) {
   }
   return url2.replace(/\/rest\/services\//i, "/rest/admin/services/");
 }
-function hostAllowed(url2, portal, extraHosts = []) {
+function hostAllowed(url2, portal, extraHosts = [], options = {}) {
   let parsed;
   let portalHost2;
   try {
@@ -34797,9 +34797,11 @@ function hostAllowed(url2, portal, extraHosts = []) {
   } catch {
     return false;
   }
-  if (parsed.protocol !== "https:") return false;
+  const http = parsed.protocol === "http:";
+  if (parsed.protocol !== "https:" && !(http && options.allowHttp)) return false;
   const host = parsed.hostname.toLowerCase();
   if (host === portalHost2 || extraHosts.map((h) => h.toLowerCase()).includes(host)) return true;
+  if (http) return false;
   const online = portalHost2 === "arcgis.com" || portalHost2.endsWith(".arcgis.com");
   return online && (host === "arcgis.com" || host.endsWith(".arcgis.com"));
 }
@@ -34942,7 +34944,8 @@ function hostOf2(url2) {
   if (!text2) return null;
   try {
     const parsed = new URL(text2);
-    return parsed.protocol === "https:" ? parsed.hostname.toLowerCase() : null;
+    const scheme = parsed.protocol === "https:" || parsed.protocol === "http:";
+    return scheme ? parsed.hostname.toLowerCase() : null;
   } catch {
     return /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(text2) ? text2.toLowerCase() : null;
   }
@@ -34955,10 +34958,11 @@ function portalHost(portal) {
   }
 }
 var TrustedHosts = class {
-  constructor(portal, extraHosts = [], seed = [], arcgisOnline = false) {
+  constructor(portal, extraHosts = [], seed = [], arcgisOnline = false, allowHttp = false) {
     this.portal = portal;
     this.extraHosts = extraHosts;
     this.arcgisOnline = arcgisOnline;
+    this.allowHttp = allowHttp;
     for (const host of seed) {
       const clean = hostOf2(host) ?? (/^[a-z0-9.-]+$/i.test(host) ? host.toLowerCase() : null);
       if (clean) this.learned.add(clean);
@@ -34967,6 +34971,7 @@ var TrustedHosts = class {
   portal;
   extraHosts;
   arcgisOnline;
+  allowHttp;
   learned = /* @__PURE__ */ new Set();
   /** Trusts the host of `url` (or a bare host). True when that added something new. */
   add(url2) {
@@ -34975,9 +34980,10 @@ var TrustedHosts = class {
     this.learned.add(host);
     return true;
   }
-  /** True when this URL may receive the token: https, and the portal's host, an extra host, or a learned one. */
+  /** True when this URL may receive the token: the portal's host, an extra host, or a learned one (https, or http
+   *  when the operator allowed plain http for a lab portal). */
   allows(url2) {
-    return hostAllowed(url2, this.portal, [...this.extraHosts, ...this.learned]);
+    return hostAllowed(url2, this.portal, [...this.extraHosts, ...this.learned], { allowHttp: this.allowHttp });
   }
   /**
    * True when this URL may receive the token *explicitly*: the portal's own host, an extra host, or a host the portal
@@ -34990,12 +34996,15 @@ var TrustedHosts = class {
    * `portals/self/servers` - so there the token goes only where the portal itself points.
    */
   allowsToken(url2) {
-    let host;
+    let parsed;
     try {
-      host = new URL(url2).hostname.toLowerCase();
+      parsed = new URL(url2);
     } catch {
       return false;
     }
+    const https4 = parsed.protocol === "https:";
+    if (!https4 && !(parsed.protocol === "http:" && this.allowHttp)) return false;
+    const host = parsed.hostname.toLowerCase();
     const portalHost2 = (() => {
       try {
         return new URL(this.portal).hostname.toLowerCase();
@@ -35003,9 +35012,8 @@ var TrustedHosts = class {
         return "";
       }
     })();
-    if (!/^https:$/i.test(new URL(url2).protocol)) return false;
     if (host === portalHost2) return true;
-    if (this.arcgisOnline && (host === "arcgis.com" || host.endsWith(".arcgis.com"))) return true;
+    if (https4 && this.arcgisOnline && (host === "arcgis.com" || host.endsWith(".arcgis.com"))) return true;
     if (this.extraHosts.map((h) => h.toLowerCase()).includes(host)) return true;
     return this.learned.has(host);
   }
@@ -35017,8 +35025,9 @@ var TrustedHosts = class {
 function refuseHost(url2, trusted, portal) {
   const asked = hostOf2(url2) ?? "that host";
   const known = [portalHost(portal), ...trusted];
+  const plainHttp = /^http:/i.test(String(url2));
   return new ArcGISError(
-    `Refusing to send your token to ${asked}: it is not ${portalHost(portal)} or one of the portal's services. Trusted in this session: ${known.join(", ")}. If ${asked} really is part of this portal (a hosting or federated server), add it with ARCGIS_EXTRA_HOSTS (comma-separated) - the server also learns the owning system and the federated servers the portal reports by itself.`,
+    `Refusing to send your token to ${asked}: it is not ${portalHost(portal)} or one of the portal's services. Trusted in this session: ${known.join(", ")}. If ${asked} really is part of this portal (a hosting or federated server), add it with ARCGIS_EXTRA_HOSTS (comma-separated) - the server also learns the owning system and the federated servers the portal reports by itself.` + (plainHttp ? " This URL is plain http: http is accepted only for a host on that list, and only when the portal itself is on http with ARCGIS_ALLOW_HTTP=1." : ""),
     "host_not_allowed"
   );
 }
@@ -35105,7 +35114,13 @@ function makeCtx(props, extraHosts = [], maxSubrequests = DEFAULT_MAX_SUBREQUEST
       return call();
     }
   };
-  const hosts = new TrustedHosts(props.portal, extraHosts, props.trustedHosts ?? [], !props.isPortal);
+  const hosts = new TrustedHosts(
+    props.portal,
+    extraHosts,
+    props.trustedHosts ?? [],
+    !props.isPortal,
+    props.allowHttp === true
+  );
   let askedPortal = false;
   const learnPortalHosts = async () => {
     if (askedPortal) return;
@@ -47366,7 +47381,8 @@ var env = (name) => {
 };
 function configFromEnv() {
   const portal = (env("ARCGIS_PORTAL_URL") || "https://www.arcgis.com").replace(/\/+$/, "");
-  if (!/^https:\/\//i.test(portal) && env("ARCGIS_ALLOW_HTTP") !== "1") {
+  const allowHttp = env("ARCGIS_ALLOW_HTTP") === "1";
+  if (!/^https:\/\//i.test(portal) && !allowHttp) {
     throw new Error(`ARCGIS_PORTAL_URL must be https (got "${portal}"). For a lab portal without TLS, set ARCGIS_ALLOW_HTTP=1.`);
   }
   const mode = (env("AUTH_MODE") || "password").toLowerCase();
@@ -47386,6 +47402,7 @@ function configFromEnv() {
     expiration,
     oauthPort: Number(env("ARCGIS_OAUTH_PORT")) || 8765,
     extraHosts: (env("ARCGIS_EXTRA_HOSTS") || "").split(",").map((h) => h.trim()).filter(Boolean),
+    allowHttp,
     maxSubrequests: Number(env("MAX_SUBREQUESTS")) || void 0,
     structured: (env("STRUCTURED_CONTENT") || "false").toLowerCase() === "true"
   };
@@ -47675,6 +47692,7 @@ async function buildProps(cfg, manager) {
     orgName: org.name ?? null,
     isPortal: Boolean(org.isPortal),
     portal: cfg.portal,
+    allowHttp: cfg.allowHttp,
     accessToken: manager.token,
     refreshToken: manager.refreshToken,
     expiresAt: manager.expiry
@@ -47694,6 +47712,7 @@ function emptyProps(cfg) {
     orgName: null,
     isPortal: true,
     portal: cfg.portal,
+    allowHttp: cfg.allowHttp,
     accessToken: "",
     refreshToken: null,
     expiresAt: 0
@@ -47825,6 +47844,7 @@ async function main() {
   note(`config from ${files.length ? files.join(", ") : "the environment only"}`);
   const cfg = configFromEnv();
   note(`portal ${cfg.portal} \xB7 ${describe3(cfg)}`);
+  if (cfg.allowHttp) note("ARCGIS_ALLOW_HTTP=1: plain http is allowed for this portal and its ARCGIS_EXTRA_HOSTS (lab or intranet only)");
   const manager = new TokenManager(cfg, note);
   const props = emptyProps(cfg);
   installTokenRefresh(manager, props, note);
