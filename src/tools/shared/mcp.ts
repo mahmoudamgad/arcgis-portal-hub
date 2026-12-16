@@ -23,6 +23,15 @@ export type ToolSpec<S extends z.ZodObject<any> = z.ZodObject<any>> = {
 	description: string;
 	schema: S;
 	annotations: typeof READ_ONLY | typeof WRITES | typeof DESTRUCTIVE;
+	/**
+	 * For a tool that both reads and writes: the actions that only read. A read-only deployment exposes the tool with
+	 * just these (the input schema lists them), and refuses every other action with code "read_only".
+	 */
+	readActions?: string[];
+	/** The action the handler runs when the caller names none, so read-only mode can judge that call too. */
+	defaultAction?: string;
+	/** A read action that still writes when a flag is set (suggest_metadata with apply=true). */
+	writesAnyway?: (args: any) => boolean;
 	handle: (ctx: Ctx, args: z.infer<S>) => Promise<unknown>;
 };
 

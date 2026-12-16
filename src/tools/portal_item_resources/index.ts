@@ -14,11 +14,7 @@ function read(ctx: { get?: (url: string, params?: Record<string, unknown>) => Pr
 export const tool = defineTool({
 	name: "portal_item_resources",
 	title: "Item: file resources",
-	description: "The files an item carries: list (names, sizes, dates) | get (one resource, parsed as JSON when it is "
-		+ "JSON) | add (write or replace a resource: 'config/config.json' for an Experience Builder app, an app config, "
-		+ "a template, an image path under /resources) | delete (one resource). Writes are uploaded as files (multipart "
-		+ "addResources), because ArcGIS sanitizes a resource sent as plain text like HTML and can break the JSON, which "
-		+ "left Experience Builder apps the builder could not open.",
+		description: "An item's file resources: list, get, add, delete. Use it for config files and small documents attached to an item.",
 	schema: z.object({
 		item_id: z.string().describe("32-character item id"),
 		action: z.enum(["list", "get", "add", "delete"]).describe("list | get | add | delete"),
@@ -31,6 +27,8 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["list", "get"],
 	handle: async (ctx, args) => {
 		const id = requireId(args.item_id);
 		if (args.action === "list") {

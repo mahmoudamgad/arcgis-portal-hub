@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal health - ArcGIS Web MCP</title><meta name="description" content="A scored health report for a portal: public exposure, stale content, broken items, credit spenders, duplicates, orphaned owners.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="safe-change.html">Safe change</a>
+<a href="portal-health.html" class="on">Portal health</a>
+<a href="recipes.html">Recipes</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a>
+<a href="self-hosting.html">Self-hosting</a>
+<a href="data-handling.html">Data handling</a>
+<a href="privacy.html">Privacy</a>
+<a href="terms.html">Terms</a></nav><main>
+<h1>Portal health</h1>
+<p class="lead"><code>portal_health</code> produces the report a GIS manager takes into a review: what is exposed, what is
+rotting, what is broken, what costs money, what is duplicated, and what belongs to nobody. It is read-only. The scan is
+scoped to the signed-in user's organization (<code>orgid:</code>), so the report is about this portal's content and not
+about whatever else ArcGIS Online would answer with.</p>
+
+<h2>What it measures</h2>
+<table>
+  <tr><th>Area</th><th>What it looks at</th><th>How a finding is proved</th></tr>
+  <tr><td><code>public</code></td><td>Items shared with everyone, and which of them the public can edit</td>
+  <td>For each public service item, the service's own <code>capabilities</code> are read: <code>Create</code>,
+  <code>Update</code> or <code>Delete</code> means anyone can change it - high severity. A public read-only service is
+  low.</td></tr>
+  <tr><td><code>stale</code></td><td>Items nobody opened in N days (default 365)</td>
+  <td><code>lastViewed</code> when the portal records it, <code>modified</code> otherwise; the finding says which one was
+  used.</td></tr>
+  <tr><td><code>broken</code></td><td>Service items whose data source is gone</td>
+  <td>The service URL is called: an error object, or no answer at all, is a broken item, and the message is kept as the
+  evidence.</td></tr>
+  <tr><td><code>credits</code></td><td>Items that spend credits or storage</td>
+  <td>Geocoding, geoprocessing and GeoAnalytics services are listed as per-call spenders; the five largest items are
+  listed with their size. This is where to look, not a bill.</td></tr>
+  <tr><td><code>duplicates</code></td><td>Items sharing a title and a type</td>
+  <td>Grouped from the scan; every member of the group is listed with the group's ids, because two "Parcels" may be a
+  copy or a deliberate pair.</td></tr>
+  <tr><td><code>owner_left</code></td><td>Items whose owner is not a member any more</td>
+  <td>Owners are checked against the org's member list, read page by page to the end (up to 10,000 members, and the area
+  says so when it stops there). Without an administrator the area is <em>not checked</em> and says
+  so - it is never scored as if it were clean.</td></tr>
+</table>
+
+<h2>How the score works</h2>
+<p>Each area scores 0 to 100: 100 when it found nothing, falling as findings weigh against the number of items that were
+checked (a high finding weighs three times a low one). The overall score is the average of the areas that were actually
+checked, and an area that could not be checked is left out rather than counted as perfect.</p>
+<p>The report is structured data (areas, findings with item ids and evidence, scores) plus a summary written for a person:
+the overall score, the high-severity findings by name, and the weakest area.</p>
+
+<h2>What to do with it</h2>
+<ol>
+  <li>Fix the <code>high</code> findings first: a publicly editable layer is the one finding that can lose data tonight.</li>
+  <li>Use <a href="safe-change.html">safe change</a> before touching anything the report names: <code>portal_impact</code>
+  says what else breaks.</li>
+  <li>Re-run with a smaller <code>max_items</code> for a quick check, or a larger one before a quarterly review. The
+  report says when it stopped at the cap.</li>
+</ol>
+
+<h2>What it does not do</h2>
+<p>It reads the portal's content and services; it does not read the organization's credit balance (that needs the
+organization's own billing view) and it does not decide that an item should be deleted. It finds and it proves; the
+decision stays with the person reading it.</p>
+</main></body></html>

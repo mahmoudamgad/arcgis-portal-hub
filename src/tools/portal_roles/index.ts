@@ -6,11 +6,7 @@ import { audit, requireConfirm } from "../shared/safety";
 export const tool = defineTool({
 	name: "portal_roles",
 	title: "Roles and privileges",
-	description: "Custom roles and the privileges they carry: list | get (one role with its privileges) | privileges "
-		+ "(the catalogue of privilege names to choose from) | create (name, description, privileges[]) | update "
-		+ "(privileges[] replaces the set, name/description optional) | delete. Privilege names are the ArcGIS ones, "
-		+ "e.g. 'portal:user:createItem', 'portal:user:shareToGroup', 'features:user:edit'. Changing roles needs an "
-		+ "administrator; a custom role is how you give a builder exactly the share and publish rights they need.",
+		description: "Custom roles: list, get, the privilege catalogue, create, update, delete. Use it to give a builder exactly the publish and share rights they need.",
 	schema: z.object({
 		action: z.enum(["list", "get", "privileges", "create", "update", "delete"]).optional().describe("Default list"),
 		role_id: z.string().optional().describe("For get/update/delete"),
@@ -20,6 +16,9 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["list", "get", "privileges"],
+	defaultAction: "list",
 	handle: async (ctx, args) => {
 		const action = args.action ?? "list";
 		const root = `${base(ctx)}/portals/self`;

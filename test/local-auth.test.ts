@@ -1,6 +1,7 @@
 /** Sign-in for the local server: the token service the portal names wins over the URL we would have built. */
 import { describe, expect, it } from "vitest";
 import { configFromEnv, type LocalConfig, TokenManager } from "../src/local/auth";
+import { OPEN_POLICY } from "../src/tools/policy";
 
 const cfg = (over: Partial<LocalConfig> = {}): LocalConfig => ({
 	portal: "https://gis-stg.example.com/portal",
@@ -10,8 +11,11 @@ const cfg = (over: Partial<LocalConfig> = {}): LocalConfig => ({
 	referer: "http://localhost:3000",
 	expiration: 120,
 	oauthPort: 8765,
+	allowHttp: false,
 	extraHosts: [],
 	structured: false,
+	policy: OPEN_POLICY,
+	audit: { maxBytes: 10 * 1024 * 1024, maxFiles: 5 },
 	...over,
 });
 
@@ -43,9 +47,12 @@ describe("configuration", () => {
 			expect(() => configFromEnv()).toThrow(/must be https/);
 			env.ARCGIS_ALLOW_HTTP = "1";
 			expect(configFromEnv().portal).toBe("http://gis.example.com/portal");
+			// the flag has to reach the host allowlist too, or the portal signs in and every call is refused
+			expect(configFromEnv().allowHttp).toBe(true);
 			env.ARCGIS_PORTAL_URL = "https://gis.example.com/portal";
 			delete env.ARCGIS_ALLOW_HTTP;
 			expect(configFromEnv().portal).toBe("https://gis.example.com/portal");
+			expect(configFromEnv().allowHttp).toBe(false);
 		} finally {
 			process.env = save;
 		}

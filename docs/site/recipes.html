@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recipes - ArcGIS Web MCP</title><meta name="description" content="Save a named sequence of tool calls, run it again with parameters, and keep every gate on every step.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="safe-change.html">Safe change</a>
+<a href="portal-health.html">Portal health</a>
+<a href="recipes.html" class="on">Recipes</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a>
+<a href="self-hosting.html">Self-hosting</a>
+<a href="data-handling.html">Data handling</a>
+<a href="privacy.html">Privacy</a>
+<a href="terms.html">Terms</a></nav><main>
+<h1>Recipes</h1>
+<p class="lead"><code>portal_recipe</code> saves a sequence of tool calls under a name, so the same job can be run again
+next month with different parameters - without asking a model to reconstruct it from memory.</p>
+
+<h2>Save, list, show, run</h2>
+<pre><code>portal_recipe action=save name="weekly publish" steps=[
+  {"tool":"portal_impact","args":{"layer_url":"{{layer}}"}},
+  {"tool":"portal_publish","args":{"action":"overwrite","item_id":"{{item}}","file":"{{file}}"}},
+  {"tool":"portal_share","args":{"item_id":"{{item}}","groups":["{{group}}"]}}
+]</code></pre>
+<p>Placeholders are <code>{{name}}</code> inside any argument, at any depth. Running it supplies them:</p>
+<pre><code>portal_recipe action=run name="weekly publish" params={"layer":"…/FeatureServer/0","item":"…","file":"…","group":"…"}</code></pre>
+<ul>
+  <li><strong>list</strong> shows every saved recipe with its step count and its placeholders.</li>
+  <li><strong>show</strong> prints one in full, so it can be reviewed before it is run.</li>
+  <li><strong>run</strong> answers with a per-step report: which tool, whether it worked, how long it took, and its data.
+  A missing parameter stops the run before that step, naming the placeholder.</li>
+</ul>
+
+<h2>A recipe is a saved plan, not a saved permission</h2>
+<p>Every step is judged exactly as if it had been called directly:</p>
+<ul>
+  <li><strong>Read-only and the allowlist apply.</strong> A step whose tool is not exposed in this deployment is refused by
+  name, and a write action inside a mixed tool is refused with <code>read_only</code> - the run stops there and nothing
+  after it runs.</li>
+  <li><strong>Confirmation stays per step.</strong> A step that would change something stops the run with its own preview,
+  and the answer carries <code>resume</code> with <code>from</code> and the step number. Running again with
+  <code>from=2 confirm_steps=[2]</code> continues at that step - the steps before it do not run again, so a create or an
+  edit is never repeated - and approves <em>that</em> step only: the approval is spent on it and cannot be inherited by the
+  next one. Where a run stopped is kept on the recipe, so a later run that does not say <code>from</code> is refused
+  instead of repeating a step that already ran; <code>from=0</code> is how you ask for the whole recipe again.</li>
+  <li><strong>Every step is audited</strong> by its own tool, and the run itself writes one audit line with how many steps
+  ran, how many worked, and where it stopped.</li>
+  <li><strong>A recipe cannot call a recipe</strong>, so a saved plan cannot turn into a loop.</li>
+</ul>
+
+<h2>Where recipes live</h2>
+<p>In the portal, not on the machine: one private item called "MCP recipes" in your account, with one JSON resource per
+recipe. Listing and showing never create that item - a read stays a read, and a read-only deployment can list what is
+saved. They follow the account, survive a reinstall, and are visible only to you - which also means a shared machine does
+not leak someone else's recipes to the next person who signs in. The item is created the first time you save one.</p>
+
+<h2>When to use it</h2>
+<p>Use a recipe for a job you will repeat with the same shape and different values: a weekly publish, a quarterly health
+check, a standard set of shares. Do not use one to hide a decision: the previews still arrive at the person running it, one
+step at a time.</p>
+</main></body></html>

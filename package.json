@@ -24,7 +24,10 @@
 		"type-check": "tsc --noEmit",
 		"test": "vitest run",
 		"local": "tsx src/local.ts",
-		"build:local": "esbuild src/local.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/local.mjs"
+		"build:local": "esbuild src/local.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/local.mjs",
+		"checksum": "node scripts/checksum.mjs",
+		"smoke:live": "tsx src/local/smoke-live.ts",
+		"e2e": "tsx src/local/e2e.ts"
 	},
 	"dependencies": {},
 	"devDependencies": {

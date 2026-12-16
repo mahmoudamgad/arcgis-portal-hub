@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safe change - ArcGIS Web MCP</title><meta name="description" content="Answer what breaks before changing a portal: impact analysis with evidence, and a change that can be undone by a tool.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="safe-change.html" class="on">Safe change</a>
+<a href="portal-health.html">Portal health</a>
+<a href="recipes.html">Recipes</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a>
+<a href="self-hosting.html">Self-hosting</a>
+<a href="data-handling.html">Data handling</a>
+<a href="privacy.html">Privacy</a>
+<a href="terms.html">Terms</a></nav><main>
+<h1>Safe change</h1>
+<p class="lead">The question a GIS manager actually asks before a change is "what breaks?". Two tools answer it and then act
+on the answer: <code>portal_impact</code> measures, <code>portal_change</code> changes with the measurement in front of it
+and a way back.</p>
+
+<h2>portal_impact: what breaks if I change this?</h2>
+<p>Give it an item, a layer URL, or a field name. It returns every reference it can prove, and nothing it cannot:</p>
+<ul>
+  <li><strong>The portal's own dependency records</strong>: <code>content/items/{id}/dependencies</code> and
+  <code>listDependentsTo</code>, which is the portal's answer to "what uses this".</li>
+  <li><strong>The documents of the items that depend on it</strong>, walked to the exact path that names the target:
+  <code>operationalLayers[0].url</code>, <code>itemId</code>, <code>popupInfo.fieldInfos[3].fieldName</code>,
+  <code>applicationProperties.search.fields[0].name</code>.</li>
+</ul>
+<p>Each reference carries its severity, and the severity follows from where the reference sits rather than from the item's
+type:</p>
+<table>
+  <tr><th>Severity</th><th>When</th><th>Example</th></tr>
+  <tr><td><code>will_break</code></td><td>The reference is how the item works</td>
+  <td>A web map's <code>operationalLayers[i].url</code>; an app's <code>itemId</code>; a field used in a
+  <code>definitionExpression</code></td></tr>
+  <tr><td><code>will_degrade</code></td><td>The item still works, one part of it does not</td>
+  <td>A popup field, a label, a search field, a renderer that reads the field</td></tr>
+  <tr><td><code>informational</code></td><td>Related, but not load-bearing</td>
+  <td>A dependency record whose document does not name the target</td></tr>
+</table>
+<p>The answer is structured data (so a script or a report can use it) plus a summary written for a person: how many items
+reference it, how many will break, which ones break first, and how many documents were checked.</p>
+<p>A field question is answered about the field alone. The map that draws the service does not break because an alias
+changed, and mixing the two would bury the references that matter under ones that cannot. It is also scoped to the layer:
+a map that draws five layers names the same field name in each of them, so the field only counts inside the entry that
+points at the target layer, and a same-named field on another layer is not this one.</p>
+
+<h2>portal_change: change it, with a way back</h2>
+<ol>
+  <li><strong>preview</strong> (the default) shows the before, the after, and the impact report. It writes nothing.</li>
+  <li><strong>apply</strong> saves the field's current definition as an item resource on the service item, then changes
+  the layer definition, then records the change next to the backup. It refuses without <code>confirm=true</code>.</li>
+  <li><strong>undo</strong> takes the backup name that <code>apply</code> answered with and restores the field - through
+  <code>addToDefinition</code> when the change was a deletion, <code>updateDefinition</code> otherwise.</li>
+  <li><strong>list</strong> shows the changes recorded on the service item, newest first: what changed, by whom, and
+  which backup undoes it.</li>
+</ol>
+<p>Three rules make it safe rather than merely reversible:</p>
+<ul>
+  <li><strong>No backup, no write.</strong> If the service has no portal item to hold the backup, the change is refused
+  (<code>no_backup</code>) instead of performed without a way back.</li>
+  <li><strong>The impact report gates the change.</strong> A reference that would break stops the call with
+  <code>impact_blocks</code> and names the items; <code>force=true</code> is the deliberate override. Deleting a field is
+  held to a stricter line than changing it: a popup that reads the field stops working once the field is gone, so a
+  deletion is also blocked by a <code>will_degrade</code>.</li>
+  <li><strong>The change is recorded.</strong> The audit line carries the tool, the field, the backup and whether the
+  change was forced - never the field values themselves.</li>
+</ul>
+<p><strong>A delete is not reversible.</strong> The backup holds the field's definition, never its values: ArcGIS drops the
+column and everything in it, and <code>undo</code> re-creates the field empty. The tool description, the
+<code>delete</code> field, the confirm hint and this page all say that, and the answer carries
+<code>values_lost: true</code>, so nobody is promised a way back that does not exist.</p>
+
+<h2>What it does not do yet</h2>
+<p>It changes field metadata (alias, visible, editable, delete) on hosted layers. It does not rewrite the items that
+reference the field: after a change the impact report is still the map of what to fix, and the fix is a separate call with
+its own preview. A rename of a field's name (as opposed to its alias) is not offered, because ArcGIS does not support it
+in place.</p>
+
+<h2>In a read-only deployment</h2>
+<p><code>portal_impact</code> is a read tool and stays available. <code>portal_change</code> stays listed with
+<code>preview</code> and <code>list</code> only: a read-only deployment can still answer "what breaks?" and read the change
+history, and cannot apply or undo anything.</p>
+</main></body></html>

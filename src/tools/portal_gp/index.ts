@@ -21,5 +21,8 @@ export const tool = defineTool({
 		confirm: z.boolean().optional().describe("After the user approved the preview"),
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["services", "describe", "task", "status", "result"],
+	defaultAction: "services",
 	handle: async (ctx, args) => geoprocessing(ctx, args, serverAuth(args.mode, args.server_token)),
 });

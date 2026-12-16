@@ -23,6 +23,11 @@ export type ArcGISProps = {
 	expiresAt: number; // epoch ms
 	/** Hosts learned to belong to this portal (owning system, federated servers, an item's own service). */
 	trustedHosts?: string[];
+	/**
+	 * Plain http may reach the portal and its explicitly listed extra hosts (ARCGIS_ALLOW_HTTP=1): a lab or intranet
+	 * portal with no TLS. Nothing else gains http - an unlisted host is refused over http exactly as over https.
+	 */
+	allowHttp?: boolean;
 };
 
 export type TokenResponse = {
@@ -296,8 +301,10 @@ async function parseArcGIS(res: Response, url: string, token?: string | null): P
 }
 
 /**
- * GET with the token in the `X-Esri-Authorization` header (never in the URL). REST write operations require
- * POST, so a GET cannot change anything - portal_rest relies on that.
+ * GET with the token in the `X-Esri-Authorization` header (never in the URL). Most REST writes require POST, but a
+ * GET is not always a read: a geoprocessing task's submitJob (and execute) starts a job over GET, and the admin
+ * endpoints change state through GET (start, stop, delete, refresh). portal_rest confirms an admin GET for that
+ * reason, and says in its description which GETs submit work.
  */
 export async function arcgisGet(url: string, params: Record<string, unknown>, token: string | null,
 	fetchImpl: Fetch = fetch): Promise<any> {
@@ -361,10 +368,15 @@ export function adminUrl(url: string): string {
 // --- Host allowlist -----------------------------------------------------------------------------
 
 /**
- * True when `url` may receive the user's token: https, and the portal's own host, ArcGIS Online's service hosts
+ * True when `url` may receive the user's token: the portal's own host, ArcGIS Online's service hosts
  * (`*.arcgis.com`, only when the portal is ArcGIS Online), or an explicitly configured extra host.
+ *
+ * https everywhere, with the one exception the operator opts into: when the portal itself is served over plain http
+ * (a lab or intranet portal, ARCGIS_ALLOW_HTTP=1), http is accepted for those same explicitly allowed hosts. An
+ * unlisted host, and the ArcGIS Online wildcard, are still refused over http.
  */
-export function hostAllowed(url: string, portal: string, extraHosts: string[] = []): boolean {
+export function hostAllowed(url: string, portal: string, extraHosts: string[] = [],
+	options: { allowHttp?: boolean } = {}): boolean {
 	let parsed: URL;
 	let portalHost: string;
 	try {
@@ -373,9 +385,11 @@ export function hostAllowed(url: string, portal: string, extraHosts: string[] = 
 	} catch {
 		return false;
 	}
-	if (parsed.protocol !== "https:") return false;
+	const http = parsed.protocol === "http:";
+	if (parsed.protocol !== "https:" && !(http && options.allowHttp)) return false;
 	const host = parsed.hostname.toLowerCase();
 	if (host === portalHost || extraHosts.map((h) => h.toLowerCase()).includes(host)) return true;
+	if (http) return false; // ArcGIS Online's service hosts are https only
 	const online = portalHost === "arcgis.com" || portalHost.endsWith(".arcgis.com");
 	return online && (host === "arcgis.com" || host.endsWith(".arcgis.com"));
 }

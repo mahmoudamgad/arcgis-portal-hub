@@ -11,10 +11,7 @@ import { WRITES, defineTool } from "../shared/mcp";
 export const tool = defineTool({
 	name: "portal_item_clone",
 	title: "Item: clone as a template",
-	description: "Copy an item into a new one: its JSON data, typeKeywords (so an Experience Builder app or a Dashboard "
-		+ "opens in the right editor) and its text/JSON file resources (config/config.json for ExB), up to "
-		+ "max_resources. Binary resources are skipped and reported. Use it to start a dashboard or an app from a "
-		+ "template you built by hand, then point its layers at other data.",
+		description: "Copy an item into a new one: its data JSON, typeKeywords and its text/JSON resources (config/config.json for ExB), up to max_resources. Use it to start from a template, then repoint its layers.",
 	schema: z.object({
 		item_id: z.string().describe("32-character id of the item to copy"),
 		title: z.string().optional().describe("Title of the copy; default '<original> (copy)'"),
@@ -26,7 +23,9 @@ export const tool = defineTool({
 	annotations: WRITES,
 	handle: async (ctx, args) => {
 		const sourceId = requireId(args.item_id);
-		const source = await ctx.request(`${userPath(ctx)}/items/${sourceId}`);
+		const raw = await ctx.request(`${userPath(ctx)}/items/${sourceId}`);
+		// the user-content endpoint answers {item:{...}}; older responses wrap nothing, so accept both
+		const source = raw?.item ?? raw;
 		if (!source?.id) throw new ArcGISError("The item to copy was not found.", "not_found");
 		let data: unknown;
 		try {

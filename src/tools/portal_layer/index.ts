@@ -62,7 +62,8 @@ export const writeTool = defineTool({
 		fields: z.array(z.union([z.string(), z.object({ name: z.string(), type: z.string().optional(),
 			length: z.number().int().optional(), alias: z.string().optional(), nullable: z.boolean().optional() })]))
 			.optional().describe("add_field: the fields to create (a name alone is a text field)"),
-		field_names: z.array(z.string()).optional().describe("delete_field: the fields to remove"),
+		field_names: z.array(z.string()).optional().describe("delete_field: the fields to remove, and every value in them "
+			+ "(nothing is backed up: there is no undo)"),
 		capabilities: z.string().optional().describe("capabilities: e.g. Query,Create,Update,Delete"),
 		renderer: z.record(z.string(), z.any()).optional().describe("renderer: a style built from the data"),
 		label_field: z.string().optional(),
@@ -102,6 +103,8 @@ export const writeTool = defineTool({
 		confirm: z.boolean().optional().describe("After the user approved the preview"),
 	}),
 	annotations: DESTRUCTIVE,
+	// every action here writes: a read-only deployment does not list this tool at all
+	readActions: [],
 	handle: async (ctx, args) => dispatch(ctx, args as any),
 });
 

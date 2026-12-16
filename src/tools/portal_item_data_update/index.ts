@@ -8,11 +8,7 @@ import { backupData, refuseTruncated } from "../shared/items";
 export const tool = defineTool({
 	name: "portal_item_data_update",
 	title: "Item: write its JSON",
-	description: "Replace an item's data document (the JSON a Dashboard, Web Map, Experience Builder app, Web Scene or "
-		+ "Feature Collection is made of). ArcGIS has no separate updateData operation: the JSON goes through the update "
-		+ "operation's `text` parameter. The whole document is replaced, so read it first (portal_item action=data), "
-		+ "change what you need and send it back. For an Experience Builder app the config in "
-		+ "resources config/config.json is separate: write that with portal_item_resources.",
+		description: "Replace an item's data JSON. Use it to edit a web map or app document; the current data is backed up first.",
 	schema: z.object({
 		item_id: z.string().describe("32-character item id"),
 		data: z.union([z.string(), z.record(z.string(), z.unknown()), z.array(z.unknown())])

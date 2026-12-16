@@ -12,5 +12,8 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["list"],
+	defaultAction: "list",
 	handle: (ctx, args) => folders(ctx, args),
 });

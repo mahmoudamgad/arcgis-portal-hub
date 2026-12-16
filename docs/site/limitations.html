@@ -7,11 +7,20 @@
 <a href="install.html">Install and register</a>
 <a href="configuration.html">Configuration</a>
 <a href="tools.html">Tools</a>
+<a href="safe-change.html">Safe change</a>
+<a href="portal-health.html">Portal health</a>
+<a href="recipes.html">Recipes</a>
 <a href="dashboards.html">Build a dashboard</a>
 <a href="profile.html">Portal profile</a>
 <a href="compatibility.html">Version compatibility</a>
 <a href="troubleshooting.html">Troubleshooting</a>
-<a href="limitations.html" class="on">Known limitations</a></nav><main>
+<a href="limitations.html" class="on">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a>
+<a href="self-hosting.html">Self-hosting</a>
+<a href="data-handling.html">Data handling</a
+<a href="privacy.html">Privacy</a>
+<a href="terms.html">Terms</a></nav><main>
 <h1>Known limitations</h1>
 
 <h2>Versions are read, but the portal is the judge</h2>
@@ -31,6 +40,15 @@
 
 <h2>Hub sites, Survey123 and Field Maps need their own licences</h2>
 <p>The tools create the items; whether the account may use them is the portal's answer, not the server's.</p>
+
+<h2>What a free ArcGIS Location Platform org cannot do</h2>
+<p>Tested against a free Location Platform org (single user, developer subscription). These are subscription answers, not server bugs, and the server reports them as they come back:</p>
+<ul>
+  <li><strong>Custom roles</strong>: <code>portal_roles create</code> answers <code>400 ORG_1049 "Role does not exist."</code> from <code>portals/self/roles/add</code>; the subscription carries no custom-role entitlement. The built-in roles still list and read.</li>
+  <li><strong>Federated servers and portaladmin</strong>: <code>portal_server</code> and <code>portal_geoprocessing</code> need an Enterprise portal; on ArcGIS Online they answer with the portal's own refusal.</li>
+  <li><strong>Asynchronous jobs on small data</strong>: an export of a few hundred rows finishes inside the request, so it answers with the file and no job id, and <code>portal_item job_status</code> has nothing to poll.</li>
+  <li><strong>Sharing between people</strong>: with one user in the org, group membership and org sharing can be exercised, but not the second person's view of them.</li>
+</ul>
 
 <h2>The Cloudflare Worker path is secondary</h2>
 <p>It exists for portals reachable from the internet. The local stdio server is the primary path, and the one that works behind a VPN.</p>

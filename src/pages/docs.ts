@@ -23,9 +23,75 @@ export const CATEGORIES: Category[] = [
 	{ id: "data", name: "Data", summary: "Publish layers, query them, edit them, shape them.", icon: "layers", color: "green" },
 	{ id: "apps", name: "Apps & maps", summary: "Web maps, Arcade, and the apps built on them.", icon: "map", color: "blue" },
 	{ id: "power", name: "Power tools", summary: "Raw REST and several calls in one request.", icon: "bolt", color: "orange" },
+	{ id: "safe", name: "Safe change", summary: "Change a portal without breaking what depends on it.", icon: "search", color: "green" },
 ];
 
 export const TOOL_DOCS: ToolDoc[] = [
+	{
+		name: "portal_impact", category: "safe",
+		summary: "What breaks if this changes. Given an item, a layer URL or a field name, it returns everything that "
+			+ "references it - the web maps that draw it, the apps and dashboards built on it, the surveys and services "
+			+ "related to it - with the JSON path or the dependency record that proves each link, and a severity: "
+			+ "will_break, will_degrade or informational. The answer is structured, and it carries a summary a person can "
+			+ "read out loud in a change meeting.",
+		inputs: [
+			{ name: "item_id", does: "The item to measure" },
+			{ name: "layer_url", does: "A layer to measure: …/FeatureServer/0" },
+			{ name: "field", does: "A field name: what reads it (popups, renderers, filters, expressions)" },
+		],
+		examples: ["What breaks if I change the alias of the PARCEL_ID field on the parcels layer?",
+			"Which maps and apps use this item?"],
+		notes: ["Read-only: it changes nothing and asks for no confirmation."],
+	},
+	{
+		name: "portal_recipe", category: "power",
+		summary: "Save a named sequence of tool calls with {{placeholders}}, list and show what is saved, and run one with "
+			+ "parameters. The recipes live in the portal as one private item you own, so they follow the account. A run is "
+			+ "not a shortcut: every step is gated as if called directly, and a step that needs confirmation stops the run "
+			+ "until you approve that step.",
+		actions: [
+			{ name: "list", does: "The saved recipes, with their step count and placeholders" },
+			{ name: "show", does: "One recipe in full" },
+			{ name: "save", does: "Store a recipe: a name and the steps [{tool, args}]" },
+			{ name: "run", does: "Run it with params; a write step stops for approval, and confirm_steps resumes that step" },
+		],
+		examples: ["Save this as a recipe called weekly-publish", "Run the weekly-publish recipe with folder=Projects"],
+		notes: ["A recipe cannot call portal_recipe, so a saved plan cannot loop.",
+			"In a read-only deployment only list and show run."],
+	},
+	{
+		name: "portal_health", category: "safe",
+		summary: "The report a manager hands upward: public items that should not be (and which of them the public can "
+			+ "edit, decided by the service's own capabilities), items nobody opened in N days, broken items whose data "
+			+ "source is gone, items that spend credits or storage, duplicate titles, and items whose owner left the org. "
+			+ "Each area is scored and the report carries a written summary. Read-only.",
+		inputs: [
+			{ name: "stale_days", does: "Days without a view to count as stale; default 365" },
+			{ name: "max_items", does: "Items to scan; default 200" },
+			{ name: "max_checks", does: "Per-item URL checks per area; default 10" },
+			{ name: "include", does: "Only these areas; default all" },
+		],
+		examples: ["Give me a health report on the portal", "What is public that should not be?"],
+		notes: ["An area it could not check says so and is not scored, rather than scoring 100."],
+	},
+	{
+		name: "portal_change", category: "safe",
+		summary: "Change one field of a hosted layer with the impact report in front of it: alias, visible, editable, or "
+			+ "delete. Anything that would break another item stops the call unless force=true. The current definition is "
+			+ "saved on the service item before the change, the change is recorded next to it, and undo restores the field "
+			+ "from that backup. A delete is the exception: it removes the field and its values, and undo re-creates the field "
+			+ "empty.",
+		actions: [
+			{ name: "preview", does: "What would change, what would break, and where the undo would live" },
+			{ name: "apply", does: "Save the backup, change the field, record it", confirm: "always" },
+			{ name: "undo", does: "Restore the field from a backup", confirm: "always" },
+			{ name: "list", does: "The changes recorded on the service item, newest first" },
+		],
+		examples: ["Change the alias of PARCEL_ID to Parcel number", "Undo the last change to that layer"],
+		notes: ["The backup is written before the change: if it cannot be written, nothing is changed.",
+			"A change that would break a map or an app needs force=true, and the preview shows which one.",
+			"Deleting a field removes its values: the backup holds the definition only, and the answer says values_lost."],
+	},
 	{
 		name: "portal_users", category: "content",
 		summary: "The organization's members: list, search, inspect one, and set a role (or full name, email, description, "
@@ -359,10 +425,11 @@ export const TOOL_DOCS: ToolDoc[] = [
 		summary: "Any ArcGIS REST request with your sign-in, for what the other tools do not cover.",
 		inputs: [
 			{ name: "path", does: "Relative to your portal's sharing/rest, or a full URL on your portal or its services" },
-			{ name: "method", does: "GET (cannot change anything) or POST", confirm: "for POSTs that change things" },
+			{ name: "method", does: "GET (a read on most endpoints) or POST", confirm: "for POSTs that change things, and for admin GETs that do" },
 			{ name: "file", does: "With a POST: a file sent as multipart, e.g. an item resource (ArcGIS sanitizes resources sent as text)" },
 		],
 		examples: ["Show my organization's helper services."],
+		notes: ["A GET is not always a read: a geoprocessing task's submitJob or execute starts a job over GET, and the admin endpoints (start, stop, delete, refresh) change state through GET as well."],
 	},
 	{
 		name: "portal_server", category: "power",

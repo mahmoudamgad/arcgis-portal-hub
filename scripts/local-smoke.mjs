@@ -8,11 +8,12 @@
  *
  *   npm run build:local && node scripts/local-smoke.mjs
  *
- * The mock speaks HTTPS, on purpose. The server refuses a non-https portal unless ARCGIS_ALLOW_HTTP=1, and it
- * refuses to send a token to any host that is not https (see hostAllowed in src/arcgis.ts), so an http mock can
- * never exercise the real path. The script makes a throwaway self-signed certificate for 127.0.0.1 with openssl
- * and hands it to the child through NODE_EXTRA_CA_CERTS: only that certificate is trusted, TLS verification is
- * never switched off, and nothing is committed. Needs openssl on PATH (Git for Windows ships it).
+ * The mock speaks HTTPS, on purpose: that is the path a real portal takes, with TLS verification on. A lab portal
+ * on plain http works end to end too now (ARCGIS_ALLOW_HTTP=1 accepts http for the portal and the hosts named in
+ * ARCGIS_EXTRA_HOSTS; see hostAllowed in src/arcgis.ts and test/hosts.test.ts), but this script does not need that
+ * exception. It makes a throwaway self-signed certificate for 127.0.0.1 with openssl and hands it to the child
+ * through NODE_EXTRA_CA_CERTS: only that certificate is trusted, TLS verification is never switched off, and
+ * nothing is committed. Needs openssl on PATH (Git for Windows ships it).
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -183,7 +184,9 @@ try {
 
 	const tools = await send("tools/list", {});
 	const names = (tools.result?.tools ?? []).map((t) => t.name);
-	check(names.length === 27, `tools/list returns the tool set (${names.length} tools)`);
+	check(names.length === 31, `tools/list returns the tool set (${names.length} tools)`);
+	check(["portal_impact", "portal_change", "portal_health", "portal_recipe"]
+		.every((n) => names.includes(n)), "the four safe-change tools are exposed");
 	check(["portal_item_create", "portal_item_data_update", "portal_item_resources", "portal_item_clone"]
 		.every((n) => names.includes(n)), "the four item-authoring tools are exposed");
 	check(names.includes("portal_app"), "portal_app is available (Dashboards / Experience Builder)");

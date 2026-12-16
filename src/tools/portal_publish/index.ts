@@ -5,7 +5,7 @@ import { publish, setCapabilities } from "./handler";
 export const tool = defineTool({
 	name: "portal_publish",
 	title: "Publish a hosted feature layer",
-	description: "Publish data as a hosted feature layer. action=from_file: csv_text (latitude_field+longitude_field, or address_fields = geocoding credits, confirm) | geojson_text | item_id. action=from_url: a public https CSV/GeoJSON. action=overwrite: republish over the service named service_name. action=set_capabilities: change read/write rights (capabilities) of layer_url. Create from ONE source: csv_text (with latitude_field+longitude_field, or address_fields = geocoding credits, confirm), geojson_text, url (a public https CSV/GeoJSON), or item_id (an uploaded CSV / GeoJSON / Shapefile / File Geodatabase item). Up to 5 MB of text. Returns the published item and its layer URLs; wait=false returns at once with a job to check (portal_item action=job_status).",
+		description: "Publish a CSV, GeoJSON, file or URL as a hosted layer, overwrite an existing one, or set its capabilities. Use portal_layer_edit to change features afterwards.",
 	schema: z.object({
 		action: z.enum(["from_file", "from_url", "overwrite", "set_capabilities"]).optional()
 			.describe("Default from_file; from_url publishes a public https CSV/GeoJSON; overwrite replaces the service "
@@ -28,10 +28,13 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: WRITES,
+	// every action here writes: a read-only deployment does not list this tool at all
+	readActions: [],
 	handle: (ctx, args) => {
 		const action = args.action ?? "from_file";
 		if (action === "set_capabilities") {
 			if (!args.layer_url || !args.capabilities) throw new Error("layer_url and capabilities are required");
+			// confirm travels with the call: without it the preview is the only thing this action can ever return
 			return setCapabilities(ctx, { layer_url: args.layer_url, capabilities: args.capabilities, confirm: args.confirm });
 		}
 		return publish(ctx, { ...args, title: args.title ?? "", overwrite: action === "overwrite" });

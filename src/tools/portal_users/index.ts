@@ -12,10 +12,7 @@ const userCard = (u: any) => ({
 export const tool = defineTool({
 	name: "portal_users",
 	title: "Users: list, search, inspect, set role",
-	description: "The organization's members: list (paged) | search (text, e.g. a name or an email) | get (one user: "
-		+ "role, user type, level, groups) | update (role by name or id, full name, email, description, and "
-		+ "disable=true/false) | roles (the roles a user can be given). Setting a role needs the administrator role or "
-		+ "the organization:admin:updateUsers privilege; it is a write and is reported with the before/after role.",
+		description: "Org members: list, search, get, update (role, name, email, description, disabled), roles. The update is a write, needs an administrator, and is reported before/after.",
 	schema: z.object({
 		action: z.enum(["list", "search", "get", "update", "roles"]).optional().describe("Default list"),
 		query: z.string().optional().describe("For search: text or ArcGIS query, e.g. name:\"Sara\" or email:*@corp.com"),
@@ -30,6 +27,9 @@ export const tool = defineTool({
 		confirm,
 	}),
 	annotations: DESTRUCTIVE,
+	// the actions that only read: a read-only deployment lists these and refuses the rest
+	readActions: ["list", "search", "get", "roles"],
+	defaultAction: "list",
 	handle: async (ctx, args) => {
 		const action = args.action ?? "list";
 		if (action === "list" || action === "search") {

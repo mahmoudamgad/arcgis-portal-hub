@@ -10,6 +10,14 @@
  *   ARCGIS_USERNAME / ARCGIS_PASSWORD      for AUTH_MODE=password
  *   ARCGIS_TOKEN                           for AUTH_MODE=token
  *   ARCGIS_CLIENT_ID (+ ARCGIS_CLIENT_SECRET, ARCGIS_OAUTH_PORT)  for AUTH_MODE=oauth
+ *   MCP_READ_ONLY=1     expose read actions only; every write is refused before it is sent
+ *   MCP_TOOLS=a,b,c     expose only these tools
+ *   MCP_AUDIT_FILE      append one JSON line per call and per write to this file (rotated)
+ *   MCP_AUDIT_MAX_BYTES / MCP_AUDIT_MAX_FILES   rotation size (default 10 MiB) and how many files to keep (5)
+ *   MCP_HTTP_TOKEN      serve Streamable HTTP on MCP_HTTP_HOST:MCP_HTTP_PORT (default 127.0.0.1:8787), /mcp + /health
+ *   MCP_HTTP_ALLOWED_HOSTS   comma-separated host[:port] values a proxy or tunnel sends; the bind address, loopback and
+ *                       this machine's own name are always accepted
+ *   MCP_HTTP_MAX_BODY_BYTES  largest request body accepted (default 4 MiB)
  *
  * stdout carries the MCP protocol; every log line goes to stderr.
  */
@@ -23,6 +31,9 @@ import { buildProps, configFromEnv, currentToken, emptyProps, installTokenRefres
 import { loadEnvFiles } from "./local/env";
 import { VERSION } from "./pages/identity";
 import { nodeVersionProblem } from "./local/runtime";
+import { fileAuditSink } from "./local/audit";
+import { createHttpServer, httpConfigFromEnv } from "./local/http";
+import { setAuditSink } from "./tools/shared/safety";
 
 function note(message: string): void {
 	for (const line of message.split("\n")) process.stderr.write(`[arcgis-web-mcp] ${line}\n`);
@@ -53,6 +64,17 @@ async function main(): Promise<void> {
 
 	const cfg = configFromEnv();
 	note(`portal ${cfg.portal} · ${describe(cfg)}`);
+	// The audit trail on disk when the operator asked for one, and stderr when they did not: stdout carries the MCP
+	// protocol, so a log line written there corrupts the session (the header above says every log line goes to stderr).
+	if (cfg.audit.file) {
+		setAuditSink(fileAuditSink(cfg.audit.file, { maxBytes: cfg.audit.maxBytes, maxFiles: cfg.audit.maxFiles,
+			warn: (message) => note(message) }));
+		note(`audit log ${cfg.audit.file} (rotate at ${cfg.audit.maxBytes} bytes, keep ${cfg.audit.maxFiles})`);
+	} else {
+		setAuditSink((line) => process.stderr.write(`${line}\n`));
+	}
+	if (cfg.policy.readOnly) note("read-only: only read actions run, and a write is refused before it is sent");
+	if (cfg.allowHttp) note("ARCGIS_ALLOW_HTTP=1: plain http is allowed for this portal and its ARCGIS_EXTRA_HOSTS (lab or intranet only)");
 
 	const manager = new TokenManager(cfg, note);
 	const props = emptyProps(cfg);
@@ -67,11 +89,34 @@ async function main(): Promise<void> {
 		note(`sign-in deferred: ${error instanceof Error ? error.message : String(error)}`);
 	}
 
+	// MCP_HTTP_TOKEN (or a host/port) asks for the HTTP mode: the same tools, served on a port instead of stdio
+	if (process.env.MCP_HTTP_TOKEN || process.env.MCP_HTTP_PORT || process.env.MCP_HTTP_HOST) {
+		const http = httpConfigFromEnv(process.env);
+		const server = createHttpServer({
+			token: http.token,
+			policy: cfg.policy,
+			extraHosts: cfg.extraHosts,
+			maxSubrequests: cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
+			structured: cfg.structured,
+			maxBodyBytes: http.maxBodyBytes,
+			// every request signs in (or renews) first, so a server that started before the portal was reachable recovers
+			props: () => ({ props, ensureFresh: () => currentToken(manager, props) }),
+			allowedHosts: http.allowedHosts,
+		});
+		await new Promise<void>((resolve, reject) => {
+			server.once("error", reject);
+			server.listen(http.port, http.host, () => resolve());
+		});
+		note(`MCP ready on http://${http.host}:${http.port}/mcp (health: /health, bearer token required)`);
+		note(`Host headers accepted: ${http.allowedHosts.join(", ")}`);
+		return;
+	}
+
 	serveStdio(() => {
 		const server = new McpServer(MCP_SERVER_INFO, { instructions: MCP_INSTRUCTIONS });
 		registerTools(server, props, cfg.extraHosts, cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
 			// every tool call signs in (or renews) first, so a failed start-up is not sticky: see currentToken
-			{ structured: cfg.structured, auth: () => currentToken(manager, props) });
+			{ structured: cfg.structured, auth: () => currentToken(manager, props), policy: cfg.policy });
 		registerPrompts(server);
 		return server;
 	});

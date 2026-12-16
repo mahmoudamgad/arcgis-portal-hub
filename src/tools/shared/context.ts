@@ -4,6 +4,7 @@
  */
 import { type ArcGISProps, ArcGISError, arcgisGet, arcgisRequest, arcgisUpload, hostAllowed, hubApi, sharingUrl, type UploadFile } from "../../arcgis";
 import { refuseHost, TrustedHosts } from "./hosts";
+import { OPEN_POLICY, type ToolPolicy } from "../policy";
 
 /** Cloudflare's limit on the requests one Worker call may make, on the free plan. */
 export const DEFAULT_MAX_SUBREQUESTS = 50;
@@ -71,6 +72,8 @@ export type Ctx = {
 	 * own hosting server, which is where its hosted layers live.
 	 */
 	hosts: TrustedHosts;
+	/** What this deployment exposes (read-only, allowlist); OPEN_POLICY when nothing restricts it. */
+	policy: ToolPolicy;
 	/** Remembers one more host for this session (an item's service URL, a helper service the portal names). */
 	trust: (url: string | null | undefined) => void;
 	/** Throws host_not_allowed unless the URL may receive the token; asks the portal what it owns before refusing. */
@@ -111,6 +114,8 @@ export type CtxOptions = {
 	 * itself instead of sending an empty or stale token - the same lazy (re)auth portal_rest always got.
 	 */
 	auth?: () => Promise<void>;
+	/** What this deployment exposes: the read-only switch and the allowlist, read by the tools that can reach a write. */
+	policy?: ToolPolicy;
 };
 
 /** A context for ONE tool call: its own request budget, and its own memo of repeated reads. */
@@ -143,7 +148,8 @@ export function makeCtx(props: ArcGISProps, extraHosts: string[] = [], maxSubreq
 	 * What the portal itself says belongs to it: the owning system's host and its federated servers. Asked once per
 	 * context, and only when a request is about to be refused, so the ordinary path pays nothing for it.
 	 */
-	const hosts = new TrustedHosts(props.portal, extraHosts, props.trustedHosts ?? [], !props.isPortal);
+	const hosts = new TrustedHosts(props.portal, extraHosts, props.trustedHosts ?? [], !props.isPortal,
+		props.allowHttp === true);
 	let askedPortal = false;
 	const learnPortalHosts = async (): Promise<void> => {
 		if (askedPortal) return;
@@ -203,6 +209,7 @@ export function makeCtx(props: ArcGISProps, extraHosts: string[] = [], maxSubreq
 		props,
 		extraHosts,
 		budget,
+		policy: options.policy ?? OPEN_POLICY,
 		wait: options.wait,
 		progress: options.progress,
 		hosts,

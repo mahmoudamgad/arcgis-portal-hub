@@ -19,13 +19,34 @@ export function requireConfirm(confirm: boolean | undefined, action: string, pre
 }
 
 /**
+ * Where the audit lines go: the console by default (the Worker's logs), or the file sink the local server installs
+ * when MCP_AUDIT_FILE is set. One line, one sink, so both record kinds land in the same place.
+ */
+export type AuditSink = (line: string) => void;
+let sink: AuditSink | null = null;
+
+/** Installs the deployment's sink; null puts the lines back on the console. */
+export function setAuditSink(next: AuditSink | null): void {
+	sink = next;
+}
+
+/** One record as one line: to the sink when there is one, otherwise to the console. */
+function emit(record: object): void {
+	const line = JSON.stringify(record);
+	if (!sink) {
+		console.log(line);
+		return;
+	}
+	sink(line);
+}
+
+/**
  * One JSON line per write in the Worker's logs (Workers Logs / `wrangler tail`): who, what, which target, result.
  * Never tokens. The deployment's owner can read these, which the README states.
  */
 export function audit(props: ArcGISProps, record: { tool: string; action: string; target: unknown; ok: boolean;
 	details?: unknown }): void {
-	console.log(JSON.stringify({ audit: { time: new Date().toISOString(), user: props.username, portal: props.portal,
-		...record } }));
+	emit({ audit: { time: new Date().toISOString(), user: props.username, portal: props.portal, ...record } });
 }
 
 /**
@@ -34,8 +55,8 @@ export function audit(props: ArcGISProps, record: { tool: string; action: string
  * `wrangler tail`). Never the arguments: they can hold the user's data.
  */
 export function logCall(props: ArcGISProps, record: { tool: string; action: string | null; ok: boolean; code: string | null;
-	duration_ms: number; requests: number }): void {
-	console.log(JSON.stringify({ call: { time: new Date().toISOString(), user: props.username, portal: props.portal, ...record } }));
+	duration_ms: number; requests: number; error?: string }): void {
+	emit({ call: { time: new Date().toISOString(), user: props.username, portal: props.portal, ...record } });
 }
 
 export const MAX_EDITS = 5000; // feature edits per portal_layer_edit call
