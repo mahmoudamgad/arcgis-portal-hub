@@ -122,8 +122,11 @@ Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form
 
 - `portal_users` — members: list, search, inspect, set role or profile fields, disable.
 - `portal_roles` — custom roles and privileges: list, get, catalogue, create, update, delete.
-- `portal_rest` — any ArcGIS REST request with your sign-in. GET is free and cannot change anything; POST
-  needs `confirm`.
+- `portal_rest` — any ArcGIS REST request with your sign-in. A GET reads on the public REST API, but not
+  everywhere: the admin endpoints change state through GET too (start, stop, delete, refresh), so an admin GET
+  needs `confirm` unless its operation is on the read allowlist, and a POST needs `confirm` unless the operation
+  is read-only (query, search, generateRenderer). Starting a geoprocessing job (submitJob, execute) is a write as
+  well: run it through `portal_geoprocessing` action=submit, which confirms first.
 - `portal_batch` — up to 10 tool calls in one request, each reusing earlier results. Within one process.
 
 ## Running it locally

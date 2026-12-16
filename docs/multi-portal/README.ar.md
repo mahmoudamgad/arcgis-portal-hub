@@ -117,7 +117,7 @@
 
 - `portal_users` — الأعضاء: اعرض، دوّر، افحص، غيّر الدور أو بيانات الحساب، عطّل.
 - `portal_roles` — الأدوار المخصصة وحقوقها: اعرض، هات، كتالوج، اعمل، عدّل، امسح.
-- `portal_rest` — أي طلب ArcGIS REST بتسجيل دخولك. GET مجاني ومابيغيّرش حاجة؛ POST محتاج `confirm`.
+- `portal_rest` — أي طلب ArcGIS REST بتسجيل دخولك. الـGET بيقرا على الـREST العام، بس مش في كل حتة: مسارات الأدمن بتغيّر الحالة بالـGET كمان (start وstop وdelete وrefresh)، فالـGET على مسار أدمن محتاج `confirm` إلا لو العملية في قائمة القراءة، والـPOST محتاج `confirm` إلا لو العملية قراءة زي query وsearch وgenerateRenderer. وتشغيل مهمة geoprocessing بـsubmitJob أو execute بيتحسب كتابة برضه: نفّذها من `portal_geoprocessing` action=submit اللي بيطلب تأكيد قبلها.
 - `portal_batch` — لحد 10 نداءات في طلب واحد، وكل نداء بيستخدم نتيجة اللي قبله. جوّه عملية واحدة.
 
 ## التشغيل المحلي
