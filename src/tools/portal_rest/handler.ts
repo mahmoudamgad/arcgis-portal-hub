@@ -1,8 +1,9 @@
 /**
  * portal_rest: raw ArcGIS REST with the signed-in user's token, for anything the other tools do not cover.
- * GET sends the token in a header and is read-only on the public REST API - but not on the admin endpoints, where
- * start, stop, delete, refresh, unregister and their like are GETs too, so an admin GET needs confirm unless its
- * operation is on the read allowlist. POST needs confirm=true
+ * GET sends the token in a header and reads on most endpoints, but a GET is not always a read: a geoprocessing
+ * task's submitJob (and execute) starts a job over GET, and the admin endpoints change state through GET too
+ * (start, stop, delete, refresh, unregister), so an admin GET needs confirm unless its operation is on the read
+ * allowlist - and a submitJob is not a read at all. POST needs confirm=true
  * unless the operation is read-only (query, search, generateRenderer, ...). The token only goes to the portal and
  * its service hosts (hostAllowed). A POST can carry a file (multipart), e.g. an item resource: ArcGIS sanitizes a
  * resource sent as `text` like HTML, a file it keeps as is. A GET of something that is not JSON (a resource file)
