@@ -103,6 +103,39 @@ describe("portal_change", () => {
 		expect(Number.isNaN(Date.parse(saved.at))).toBe(false);
 	});
 
+	it("says plainly that a delete takes the values with it - in the description, the schema, the preview and the hint", async () => {
+		silence();
+		// the defect was the promise, not the delete: every place a caller reads must agree that the column comes back empty
+		expect(portalChange.description).toContain("undo only re-creates the field, empty");
+		const changeSchema: any = (portalChange.schema.shape as any).change.unwrap();
+		expect(changeSchema.shape.delete.description).toContain("the values are gone");
+		const { ctx, calls } = portal();
+		const preview: any = await change(ctx, { layer_url: LAYER, field: "PARCEL_ID", change: { delete: true }, force: true });
+		expect(preview).toMatchObject({ deleted: true, values_lost: true });
+		// apply without confirm answers with the preview, and its hint says what cannot be recovered
+		const refused: any = await change(ctx, { action: "apply", layer_url: LAYER, field: "PARCEL_ID", change: { delete: true },
+			force: true }).catch((e) => e);
+		expect(refused.code).toBe("confirm_required");
+		expect(refused.preview.values_lost).toBe(true);
+		expect(refused.hint).toContain("cannot be recovered");
+		expect(callsTo(calls, "/deleteFromDefinition")).toHaveLength(0);
+	});
+
+	it("undoing a delete re-creates the field empty, and says the values are not in the backup", async () => {
+		silence();
+		const deleted = portal({ [`/content/items/${ID}/resources/backup-layer-0-2026-01-01T00-00-00-000Z.json`]:
+			() => JSON.stringify({ layer_url: LAYER, field: "PARCEL_ID", before: FIELDS[1], deleted: true,
+				values_backed_up: false }) });
+		const refused: any = await change(deleted.ctx, { action: "undo", layer_url: LAYER, field: "PARCEL_ID",
+			backup: "backup-layer-0-2026-01-01T00-00-00-000Z.json" }).catch((e) => e);
+		expect(refused.code).toBe("confirm_required");
+		expect(refused.preview.values_lost).toBe(true);
+		expect(refused.hint).toContain("not in the backup");
+		const back: any = await change(deleted.ctx, { action: "undo", layer_url: LAYER, field: "PARCEL_ID", confirm: true,
+			backup: "backup-layer-0-2026-01-01T00-00-00-000Z.json" });
+		expect(back).toMatchObject({ undone: true, values_restored: false });
+	});
+
 	it("undo restores the saved definition, and re-adds a field that was deleted", async () => {
 		silence();
 		const { ctx, calls } = portal();

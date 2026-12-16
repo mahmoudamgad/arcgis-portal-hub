@@ -2,7 +2,9 @@
  * portal_change: the write side of portal_impact. It changes one field of a hosted layer, and it refuses to do it
  * silently: the impact report runs first, anything that would break another item stops the call unless the caller says
  * force, the current definition is saved as an item resource before the change, and the change is recorded next to the
- * backup. Undo is a real action here, not a procedure in a document: it reads the backup and puts the field back.
+ * backup. Undo is a real action here, not a procedure in a document: it reads the backup and restores the field. A delete
+ * is the one change the backup cannot fully undo - ArcGIS drops the column's values with the column, and this tool does
+ * not copy them out - so the preview, the schema and the docs all say that plainly instead of promising a way back.
  */
 import { adminUrl, ArcGISError } from "../../arcgis";
 import type { Ctx } from "../shared/context";
@@ -106,15 +108,19 @@ async function applyChange(ctx: Ctx, args: ChangeArgs) {
 	// the preview is the whole decision: what changes, what breaks, and where the undo lives
 	requireConfirm(args.confirm, `${deleting ? "Delete" : "Change"} field "${field.name}" on ${args.layer_url}`, {
 		layer_url: args.layer_url, field: field.name, before: field, after: deleting ? null : after,
+		...(deleting ? { values_lost: true } : {}),
 		impact: { counts: report.counts, summary: report.summary,
 			will_break: report.references.filter((r) => r.severity === "will_break").slice(0, 10) },
 		backup_item: host.id,
-	}, "The current definition is saved on the service item first, and portal_change action=undo puts it back.");
+	}, deleting
+		? "The field definition is saved on the service item first. The delete then removes the field and every value in it: "
+			+ "portal_change action=undo re-creates the field empty, and the values cannot be recovered."
+		: "The current definition is saved on the service item first, and portal_change action=undo restores it.");
 
 	// the backup is written BEFORE the change: if it cannot be written, the change does not happen
 	const backupName = `backup-layer-${before.url.split("/").pop() ?? "0"}-${stamp()}.json`;
 	await addResource(ctx, host.id, backupName, JSON.stringify({ layer_url: args.layer_url, field: field.name,
-		before: field, deleted: deleting, at: new Date().toISOString() }), "private");
+		before: field, deleted: deleting, values_backed_up: !deleting, at: new Date().toISOString() }), "private");
 	try {
 		if (deleting) {
 			await ctx.request(`${adminUrl(args.layer_url)}/deleteFromDefinition`,
@@ -136,6 +142,7 @@ async function applyChange(ctx: Ctx, args: ChangeArgs) {
 		ok: true, details: { backup: backupName, record: recordName, forced: Boolean(args.force) } });
 	return { layer_url: args.layer_url, field: field.name, applied: true, deleted: deleting, before: field,
 		after: deleting ? null : after, backup: backupName, change_record: recordName, impact: report.counts,
+		...(deleting ? { values_lost: true } : {}),
 		undo: `portal_change action=undo layer_url=${args.layer_url} field=${field.name} backup=${backupName}` };
 }
 
@@ -148,8 +155,12 @@ async function undo(ctx: Ctx, args: ChangeArgs) {
 		throw new ArcGISError(`${args.backup} does not hold a saved definition of "${args.field}".`, "bad_argument");
 	}
 	requireConfirm(args.confirm, `Restore field "${saved.field}" on ${args.layer_url} from ${args.backup}`,
-		{ layer_url: args.layer_url, field: saved.field, restore_to: saved.before, backup: args.backup },
-		"The layer's definition is replaced with the one saved before the change.");
+		{ layer_url: args.layer_url, field: saved.field, restore_to: saved.before, backup: args.backup,
+			...(saved.deleted ? { values_lost: true } : {}) },
+		saved.deleted
+			? "The field is re-created from the saved definition, empty: the values it held were removed by the delete and are "
+				+ "not in the backup, so they cannot be restored."
+			: "The layer's definition is replaced with the one saved before the change.");
 	try {
 		if (saved.deleted) {
 			await ctx.request(`${adminUrl(args.layer_url)}/addToDefinition`, { addToDefinition: { fields: [saved.before] } });
@@ -165,7 +176,8 @@ async function undo(ctx: Ctx, args: ChangeArgs) {
 		field: saved.field, restored: saved.before, backup: args.backup, at: new Date().toISOString(), user: ctx.props.username }), "private");
 	audit(ctx.props, { tool: "portal_change", action: "undo", target: `${args.layer_url}#${saved.field}`, ok: true,
 		details: { backup: args.backup, record: recordName } });
-	return { layer_url: args.layer_url, field: saved.field, undone: true, restored: saved.before, change_record: recordName };
+	return { layer_url: args.layer_url, field: saved.field, undone: true, restored: saved.before, change_record: recordName,
+		...(saved.deleted ? { values_lost: true, values_restored: false } : {}) };
 }
 
 /** The changes recorded on the service item, newest first: what was changed, by whom, and which backup undoes it. */
@@ -196,6 +208,7 @@ export async function change(ctx: Ctx, args: ChangeArgs) {
 	assertSomethingToChange(field, after, deleting);
 	const report = await gate(ctx, args.layer_url, args.field, args.force, deleting);
 	return { layer_url: args.layer_url, field: field.name, before: field, after: deleting ? null : after,
-		deleted: deleting, impact: { counts: report.counts, summary: report.summary, references: report.references },
+		deleted: deleting, ...(deleting ? { values_lost: true } : {}),
+		impact: { counts: report.counts, summary: report.summary, references: report.references },
 		next: `portal_change action=apply layer_url=${args.layer_url} field=${field.name} confirm=true` };
 }

@@ -57,7 +57,7 @@ changed, and mixing the two would bury the references that matter under ones tha
   <li><strong>preview</strong> (the default) shows the before, the after, and the impact report. It writes nothing.</li>
   <li><strong>apply</strong> saves the field's current definition as an item resource on the service item, then changes
   the layer definition, then records the change next to the backup. It refuses without <code>confirm=true</code>.</li>
-  <li><strong>undo</strong> takes the backup name that <code>apply</code> answered with and puts the field back - through
+  <li><strong>undo</strong> takes the backup name that <code>apply</code> answered with and restores the field - through
   <code>addToDefinition</code> when the change was a deletion, <code>updateDefinition</code> otherwise.</li>
   <li><strong>list</strong> shows the changes recorded on the service item, newest first: what changed, by whom, and
   which backup undoes it.</li>
@@ -73,6 +73,10 @@ changed, and mixing the two would bury the references that matter under ones tha
   <li><strong>The change is recorded.</strong> The audit line carries the tool, the field, the backup and whether the
   change was forced - never the field values themselves.</li>
 </ul>
+<p><strong>A delete is not reversible.</strong> The backup holds the field's definition, never its values: ArcGIS drops the
+column and everything in it, and <code>undo</code> re-creates the field empty. The tool description, the
+<code>delete</code> field, the confirm hint and this page all say that, and the answer carries
+<code>values_lost: true</code>, so nobody is promised a way back that does not exist.</p>
 
 <h2>What it does not do yet</h2>
 <p>It changes field metadata (alias, visible, editable, delete) on hosted layers. It does not rewrite the items that

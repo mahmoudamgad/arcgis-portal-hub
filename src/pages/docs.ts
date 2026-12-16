@@ -78,8 +78,9 @@ export const TOOL_DOCS: ToolDoc[] = [
 		name: "portal_change", category: "safe",
 		summary: "Change one field of a hosted layer with the impact report in front of it: alias, visible, editable, or "
 			+ "delete. Anything that would break another item stops the call unless force=true. The current definition is "
-			+ "saved on the service item before the change, the change is recorded next to it, and undo puts the field back "
-			+ "from that backup.",
+			+ "saved on the service item before the change, the change is recorded next to it, and undo restores the field "
+			+ "from that backup. A delete is the exception: it removes the field and its values, and undo re-creates the field "
+			+ "empty.",
 		actions: [
 			{ name: "preview", does: "What would change, what would break, and where the undo would live" },
 			{ name: "apply", does: "Save the backup, change the field, record it", confirm: "always" },
@@ -88,7 +89,8 @@ export const TOOL_DOCS: ToolDoc[] = [
 		],
 		examples: ["Change the alias of PARCEL_ID to Parcel number", "Undo the last change to that layer"],
 		notes: ["The backup is written before the change: if it cannot be written, nothing is changed.",
-			"A change that would break a map or an app needs force=true, and the preview shows which one."],
+			"A change that would break a map or an app needs force=true, and the preview shows which one.",
+			"Deleting a field removes its values: the backup holds the definition only, and the answer says values_lost."],
 	},
 	{
 		name: "portal_users", category: "content",

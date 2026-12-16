@@ -85,8 +85,11 @@ async function schemaBody(ctx: Ctx, args: SchemaArgs, url: string) {
 	if (args.action === "delete_field") {
 		refuseView("delete_field");
 		if (!args.field_names?.length) throw new ArcGISError("field_names is required.", "bad_argument");
+		// nothing is copied anywhere before this call: the column and every value in it go, and no undo brings them back
 		requireConfirm(args.confirm, `Deleting field(s) ${args.field_names.join(", ")} from '${name}' (their data is lost)`,
-			{ layer: name, fields: args.field_names });
+			{ layer: name, fields: args.field_names, values_lost: true, backup: null },
+			"Nothing is backed up for this call: the field and every value in it are removed, and there is no undo for it. "
+				+ "portal_change keeps a backup of the field definition, and even there a delete re-creates the column empty.");
 		await ctx.request(`${adminUrl(url)}/deleteFromDefinition`,
 			{ deleteFromDefinition: { fields: args.field_names.map((n) => ({ name: n })) } });
 		const now = new Set(((await ctx.request(url)).fields ?? []).map((f: any) => String(f.name).toLowerCase()));
