@@ -104,7 +104,7 @@ docker run -d --name arcgis-web-mcp --restart unless-stopped \
 | --- | --- | --- |
 | `ARCGIS_PORTAL_URL` | yes | The portal, with no `/sharing/rest` and no trailing slash: `https://gis.example.com/portal` |
 | `MCP_HTTP_TOKEN` | yes | The bearer token `/mcp` requires, at least 16 characters (`openssl rand -hex 32`). The server refuses to start without it |
-| `AUTH_MODE` | recommended | `token` (one token from the portal), `password` (`ARCGIS_USERNAME` + `ARCGIS_PASSWORD`), or `oauth`. Defaults to `password` |
+| `AUTH_MODE` | recommended | `token` (one token from the portal), `password` (`ARCGIS_USERNAME` + `ARCGIS_PASSWORD`), or `oauth`. Defaults to `password`. `oauth` keeps its token cache in `/home/app/.arcgis-web-mcp`, inside the container: mount it if it has to survive a restart |
 | `ARCGIS_TOKEN` | for `AUTH_MODE=token` | A token from the portal's generate-token page. It cannot be renewed: when it expires, restart with a fresh one |
 | `ARCGIS_USERNAME`, `ARCGIS_PASSWORD` | for `AUTH_MODE=password` | The portal account. Renewed automatically. Not for SSO or MFA accounts |
 | `MCP_HTTP_PORT`, `MCP_HTTP_HOST` | no | `8787` and `0.0.0.0` in the image; the container needs `0.0.0.0` to be reachable through `-p` |

@@ -15,6 +15,17 @@ describe("the shipped bundle", () => {
 		expect(line).toBe(`${digest}  local.mjs\n`);
 	});
 
+	it("copies every path the build stage's npm scripts read, before the step that runs them", () => {
+		const dockerfile = readFileSync("Dockerfile", "utf8");
+		// `npm run checksum` is `node scripts/checksum.mjs`: a build stage without scripts/ dies with MODULE_NOT_FOUND
+		expect(dockerfile).toContain("COPY scripts ./scripts");
+		expect(dockerfile.indexOf("COPY scripts ./scripts")).toBeLessThan(dockerfile.indexOf("RUN npm run build:local"));
+		// `npm ci` needs both files, and build:local needs src/ and tsconfig.json
+		for (const needed of ["COPY package.json package-lock.json tsconfig.json ./", "COPY src ./src"]) {
+			expect(dockerfile).toContain(needed);
+		}
+	});
+
 	it("is what the container runs, and the container needs no credentials of its own", () => {
 		const dockerfile = readFileSync("Dockerfile", "utf8");
 		expect(dockerfile).toContain("COPY --from=build /app/dist/local.mjs /app/dist/local.mjs.sha256 ./");
