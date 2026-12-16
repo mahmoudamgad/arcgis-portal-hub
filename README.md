@@ -1,7 +1,7 @@
 # ArcGIS Web MCP
 
 An MCP server for **ArcGIS Online** and **ArcGIS Enterprise**. Your MCP client (Claude Code, VS Code, Cursor, or any MCP
-client) gets 27 tools that search, edit, publish and build apps as **you**: every call runs with your own ArcGIS
+client) gets 31 tools that search, edit, publish and build apps as **you**: every call runs with your own ArcGIS
 sign-in, and the server never sees your password.
 
 **Documentation: https://mahmoudamgad.github.io/arcgis-portal-hub/** — the full site: install, configuration, every
@@ -71,7 +71,7 @@ A machine with no internet at all, or a container host: see [docs/offline/README
 | --- | --- |
 | [Install and register](https://mahmoudamgad.github.io/arcgis-portal-hub/install.html) | Requirements, the build, registration in Claude Code and VS Code |
 | [Configuration](https://mahmoudamgad.github.io/arcgis-portal-hub/configuration.html) | Environment variables, auth modes |
-| [Tools](https://mahmoudamgad.github.io/arcgis-portal-hub/tools.html) | All 27 tools, one line each |
+| [Tools](https://mahmoudamgad.github.io/arcgis-portal-hub/tools.html) | All 31 tools, one line each |
 | [Build a dashboard](https://mahmoudamgad.github.io/arcgis-portal-hub/dashboards.html) | A worked example from a layer to a published dashboard |
 | [Portal profile](https://mahmoudamgad.github.io/arcgis-portal-hub/profile.html) | The profile fields, and what "estimated" means |
 | [Version compatibility](https://mahmoudamgad.github.io/arcgis-portal-hub/compatibility.html) | Which release ships which app build |
