@@ -45849,7 +45849,7 @@ var tool15 = defineTool({
     const action = args.action ?? "from_file";
     if (action === "set_capabilities") {
       if (!args.layer_url || !args.capabilities) throw new Error("layer_url and capabilities are required");
-      return setCapabilities(ctx, { layer_url: args.layer_url, capabilities: args.capabilities });
+      return setCapabilities(ctx, { layer_url: args.layer_url, capabilities: args.capabilities, confirm: args.confirm });
     }
     return publish(ctx, { ...args, title: args.title ?? "", overwrite: action === "overwrite" });
   }

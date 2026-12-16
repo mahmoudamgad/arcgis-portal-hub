@@ -247,16 +247,20 @@ try {
 	check((published.result?.content?.[0]?.text ?? "").includes("c".repeat(32)), "portal_publish publishes a CSV as a hosted layer",
 		(published.result?.content?.[0]?.text ?? "").slice(0, 200));
 
-	// KNOWN DEFECT, not this script's: handle() in src/tools/portal_publish/index.ts calls setCapabilities with
-	// { layer_url, capabilities } and drops `confirm`, so requireConfirm() always throws and this action can never
-	// succeed. The check below therefore asserts the gate the code actually reaches today; change it to
-	// "capabilities_after" once the dispatcher forwards confirm.
+	// Two-step by design: no confirm answers confirm_required with a preview, and the same call with confirm=true
+	// applies it. handle() in src/tools/portal_publish/index.ts must pass `confirm` through for the second half.
+	const capsPreview = await send("tools/call", { name: "portal_publish", arguments: {
+		action: "set_capabilities", layer_url: `https://127.0.0.1:${PORT}/sharing/rest/services/Published/FeatureServer/0`,
+		capabilities: "Query,Create,Update,Delete" } });
+	const capsPreviewText = capsPreview.result?.content?.[0]?.text ?? "";
+	check(capsPreviewText.includes("needs confirm=true") && capsPreviewText.includes("\"preview\""),
+		"portal_publish set_capabilities stops at its confirm gate with a preview", capsPreviewText.slice(0, 400));
+
 	const caps = await send("tools/call", { name: "portal_publish", arguments: {
 		action: "set_capabilities", layer_url: `https://127.0.0.1:${PORT}/sharing/rest/services/Published/FeatureServer/0`,
 		capabilities: "Query,Create,Update,Delete", confirm: true } });
 	const capsText = caps.result?.content?.[0]?.text ?? "";
-	check(capsText.includes("needs confirm=true") && capsText.includes("\"preview\""),
-		"portal_publish set_capabilities answers its confirm gate with a preview (see the known defect above)",
+	check(capsText.includes("capabilities_after"), "portal_publish set_capabilities updates the layer after confirm",
 		capsText.slice(0, 400));
 
 	const generate = seen.find((r) => r.path.endsWith("/generateToken"));
