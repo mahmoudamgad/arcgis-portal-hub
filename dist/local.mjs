@@ -42915,6 +42915,56 @@ function findReferences(document, needles, maxDepth = 30) {
   walk(document, "", "", 0);
   return found;
 }
+var ENTRY_KEYS = ["itemId", "appItemId", "sourceItemId", "webmap", "webmapId", "item_id", "mapId"];
+var normalUrl = (url2) => url2.trim().replace(/[?#].*$/, "").replace(/\/+$/, "");
+function entryOf(node2, target2) {
+  const raw = typeof node2.url === "string" ? normalUrl(node2.url) : null;
+  const url2 = raw && /\/(?:FeatureServer|MapServer)(?:\/\d+)?$/i.test(raw) ? raw : null;
+  const ids = ENTRY_KEYS.map((k) => node2[k]).filter((v) => typeof v === "string");
+  if (!url2 && !ids.length) return null;
+  if (url2 && target2.serviceUrl) {
+    const service = normalUrl(target2.serviceUrl).toLowerCase();
+    const here = url2.toLowerCase();
+    if (here === service) {
+      const named = node2.layerId ?? node2.layerIndex;
+      if (target2.layerId === null || named === void 0) return true;
+      return Number(named) === target2.layerId;
+    }
+    if (here.startsWith(`${service}/`)) {
+      return target2.layerId === null || Number(here.slice(service.length + 1)) === target2.layerId;
+    }
+    return false;
+  }
+  if (target2.itemId && ids.some((id) => id.toLowerCase() === target2.itemId?.toLowerCase())) return true;
+  return url2 ? false : null;
+}
+function findFieldReferences(document, field, target2, maxDepth = 30) {
+  const found = [];
+  const safe = field.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const needle = new RegExp(`(^|[^a-z0-9_])${safe.toLowerCase()}([^a-z0-9_]|$)`);
+  const walk = (value, path, key, depth, entry) => {
+    if (depth > maxDepth) return;
+    if (typeof value === "string") {
+      if (entry === false || !needle.test(value.toLowerCase())) return;
+      const names = FIELD_BREAKS.has(key.toLowerCase()) || FIELD_DENTS.has(key.toLowerCase());
+      if (entry === true || names) found.push({ path: path || "(root)", key, kind: "field" });
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach((one, i) => walk(one, `${path}[${i}]`, key, depth + 1, entry));
+      return;
+    }
+    if (value && typeof value === "object") {
+      const here = entryOf(value, target2);
+      const inside = here === null ? entry : here;
+      for (const [k, v] of Object.entries(value)) {
+        walk(v, path ? `${path}.${k}` : k, k, depth + 1, inside);
+      }
+    }
+  };
+  walk(document, "", "", 0, null);
+  return found;
+}
 async function dependents(ctx, itemId) {
   const res = await ctx.request(`${base(ctx)}/content/items/${itemId}/dependencies/listDependentsTo`).catch(() => null);
   const list2 = res?.list ?? [];
@@ -42931,10 +42981,12 @@ var REFERENCING_TYPES = [
   "Feature Collection",
   "Application"
 ];
-async function scanDocuments(ctx, needles, skip, maxItems, maxDepth) {
-  const query = `(${REFERENCING_TYPES.map((t) => `type:"${t}"`).join(" OR ")}) AND (owner:${ctx.props.username} OR access:org OR access:private)`;
+async function scanDocuments(ctx, hits2, skip, maxItems) {
+  const scope = ctx.props.orgId ? `(orgid:${ctx.props.orgId} OR access:shared)` : `(owner:${ctx.props.username} OR access:org OR access:shared OR access:private)`;
+  const query = `(${REFERENCING_TYPES.map((t) => `type:"${t}"`).join(" OR ")}) AND ${scope}`;
   const references = [];
   let scanned = 0;
+  let failed = 0;
   let truncated = false;
   const seen = new Set(skip);
   let start = 1;
@@ -42948,6 +43000,7 @@ async function scanDocuments(ctx, needles, skip, maxItems, maxDepth) {
       f: "json"
     }).catch(() => null);
     const results = page?.results ?? [];
+    if (!page) failed++;
     if (!results.length) break;
     for (const item2 of results) {
       if (scanned >= maxItems) {
@@ -42956,10 +43009,11 @@ async function scanDocuments(ctx, needles, skip, maxItems, maxDepth) {
       }
       if (!item2?.id || seen.has(item2.id)) continue;
       seen.add(item2.id);
-      const data = await dataOf(ctx, item2.id);
-      if (!data) continue;
+      const read3 = await dataOf(ctx, item2.id);
+      if (read3.failed) failed++;
+      if (!read3.data) continue;
       scanned++;
-      for (const hit of findReferences(data, needles, maxDepth)) {
+      for (const hit of hits2(read3.data)) {
         references.push({
           item_id: item2.id,
           title: item2.title ?? null,
@@ -42973,13 +43027,13 @@ async function scanDocuments(ctx, needles, skip, maxItems, maxDepth) {
     if (results.length < 100) break;
     start += results.length;
   }
-  return { references, scanned, truncated };
+  return { references, scanned, truncated, failed };
 }
 async function dataOf(ctx, id) {
   try {
-    return await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" });
+    return { data: await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" }), failed: false };
   } catch {
-    return null;
+    return { data: null, failed: true };
   }
 }
 async function impact(ctx, args) {
@@ -43012,24 +43066,27 @@ async function impact(ctx, args) {
   if (!itemId && !serviceUrl) {
     throw new ArcGISError("Give item_id or layer_url: the target to measure.", "bad_argument");
   }
-  const kind = args.field ? "field" : serviceUrl && layerId !== null ? "layer" : "item";
+  const field = args.field?.trim() ?? null;
+  const kind = field ? "field" : serviceUrl && layerId !== null ? "layer" : "item";
   const needles = [];
-  if (args.field) {
-    needles.push({ kind: "field", text: args.field.trim() });
-  } else {
+  if (!field) {
     if (itemId) needles.push({ kind: "item", text: itemId });
     if (serviceUrl) needles.push({ kind: "service", text: serviceUrl.replace(/^https?:\/\//i, "") });
     if (serviceUrl && layerId !== null) needles.push({ kind: "layer", text: `${serviceUrl.replace(/^https?:\/\//i, "")}/${layerId}` });
   }
+  const target2 = { serviceUrl, layerId, itemId };
+  const hitsIn = (document, depth) => field ? findFieldReferences(document, field, target2, depth) : findReferences(document, needles, depth);
   const references = [];
   let scanned = 0;
+  let failed = 0;
   let truncated = false;
   const seen = /* @__PURE__ */ new Set();
   if (itemId) {
     const own2 = await dataOf(ctx, itemId);
-    if (own2) {
+    if (own2.failed) failed++;
+    if (own2.data) {
       scanned++;
-      for (const hit of findReferences(own2, needles)) {
+      for (const hit of hitsIn(own2.data, 30)) {
         const verdict = judge(hit.path, hit.key, hit.kind);
         references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
       }
@@ -43040,11 +43097,24 @@ async function impact(ctx, args) {
       const key = dependent.id;
       if (seen.has(key)) continue;
       seen.add(key);
-      const data = await dataOf(ctx, dependent.id);
-      const hits2 = data ? findReferences(data, needles) : [];
-      if (data) scanned++;
+      const read3 = await dataOf(ctx, dependent.id);
+      if (read3.failed) failed++;
+      const hits2 = read3.data ? hitsIn(read3.data, 30) : [];
+      if (read3.data) scanned++;
+      if (read3.failed) {
+        references.push({
+          item_id: dependent.id,
+          title: dependent.title,
+          type: dependent.type,
+          owner: dependent.owner,
+          path: null,
+          severity: "informational",
+          why: "the portal records this item as depending on the target, and its document could not be read"
+        });
+        continue;
+      }
       if (!hits2.length) {
-        if (args.field) continue;
+        if (field) continue;
         references.push({
           item_id: dependent.id,
           title: dependent.title,
@@ -43071,8 +43141,9 @@ async function impact(ctx, args) {
   }
   if (itemId) {
     const skip = /* @__PURE__ */ new Set([itemId, ...references.map((r) => r.item_id ?? "").filter(Boolean)]);
-    const found = await scanDocuments(ctx, needles, skip, maxItems, args.max_depth ?? 30);
+    const found = await scanDocuments(ctx, (doc) => hitsIn(doc, args.max_depth ?? 30), skip, maxItems);
     scanned += found.scanned;
+    failed += found.failed;
     truncated = truncated || found.truncated;
     for (const ref2 of found.references) {
       if (!references.some((r) => r.item_id === ref2.item_id && r.path === ref2.path)) references.push(ref2);
@@ -43083,13 +43154,18 @@ async function impact(ctx, args) {
   const items = new Set(references.map((r) => r.item_id).filter(Boolean)).size;
   const worst = references.filter((r) => r.severity === "will_break");
   const names = worst.slice(0, 3).map((r) => r.title ?? r.item_id).join(", ");
-  const summary2 = references.length === 0 ? `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no dependency. Changing it is safe as far as this report can see.` : `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, ${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.`;
+  const gaps = [];
+  if (scanned === 0) gaps.push("no item document could be read");
+  if (failed) gaps.push(`${failed} item document(s) could not be read`);
+  if (truncated) gaps.push(`the scan stopped at ${maxItems} item(s)`);
+  const incomplete = gaps.length > 0;
+  const summary2 = references.length === 0 ? incomplete ? `No reference was found in the ${scanned} item document(s) that were read, and this is not a clean answer: ${gaps.join("; ")}. Treat the change as unverified rather than safe.` : `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no dependency. Changing it is safe as far as this report can see.` : `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, ${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.` + (incomplete ? ` Not fully checked: ${gaps.join("; ")}.` : "");
   return {
-    target: { kind, item_id: itemId, service_url: serviceUrl, layer_id: layerId, field: args.field?.trim() ?? null, title },
+    target: { kind, item_id: itemId, service_url: serviceUrl, layer_id: layerId, field, title },
     references,
     counts,
     summary: summary2,
-    checked: { dependents: seen.size, scanned, truncated }
+    checked: { dependents: seen.size, scanned, truncated, failed }
   };
 }
 
@@ -43161,19 +43237,21 @@ async function applyChange(ctx, args) {
     field: field.name,
     before: field,
     after: deleting ? null : after,
+    ...deleting ? { values_lost: true } : {},
     impact: {
       counts: report.counts,
       summary: report.summary,
       will_break: report.references.filter((r) => r.severity === "will_break").slice(0, 10)
     },
     backup_item: host.id
-  }, "The current definition is saved on the service item first, and portal_change action=undo puts it back.");
+  }, deleting ? "The field definition is saved on the service item first. The delete then removes the field and every value in it: portal_change action=undo re-creates the field empty, and the values cannot be recovered." : "The current definition is saved on the service item first, and portal_change action=undo restores it.");
   const backupName = `backup-layer-${before.url.split("/").pop() ?? "0"}-${stamp()}.json`;
   await addResource(ctx, host.id, backupName, JSON.stringify({
     layer_url: args.layer_url,
     field: field.name,
     before: field,
     deleted: deleting,
+    values_backed_up: !deleting,
     at: (/* @__PURE__ */ new Date()).toISOString()
   }), "private");
   try {
@@ -43220,6 +43298,7 @@ async function applyChange(ctx, args) {
     backup: backupName,
     change_record: recordName,
     impact: report.counts,
+    ...deleting ? { values_lost: true } : {},
     undo: `portal_change action=undo layer_url=${args.layer_url} field=${field.name} backup=${backupName}`
   };
 }
@@ -43234,8 +43313,14 @@ async function undo(ctx, args) {
   requireConfirm(
     args.confirm,
     `Restore field "${saved.field}" on ${args.layer_url} from ${args.backup}`,
-    { layer_url: args.layer_url, field: saved.field, restore_to: saved.before, backup: args.backup },
-    "The layer's definition is replaced with the one saved before the change."
+    {
+      layer_url: args.layer_url,
+      field: saved.field,
+      restore_to: saved.before,
+      backup: args.backup,
+      ...saved.deleted ? { values_lost: true } : {}
+    },
+    saved.deleted ? "The field is re-created from the saved definition, empty: the values it held were removed by the delete and are not in the backup, so they cannot be restored." : "The layer's definition is replaced with the one saved before the change."
   );
   try {
     if (saved.deleted) {
@@ -43265,7 +43350,14 @@ async function undo(ctx, args) {
     ok: true,
     details: { backup: args.backup, record: recordName }
   });
-  return { layer_url: args.layer_url, field: saved.field, undone: true, restored: saved.before, change_record: recordName };
+  return {
+    layer_url: args.layer_url,
+    field: saved.field,
+    undone: true,
+    restored: saved.before,
+    change_record: recordName,
+    ...saved.deleted ? { values_lost: true, values_restored: false } : {}
+  };
 }
 async function listChanges(ctx, args) {
   const host = await backupHost(ctx, args.layer_url);
@@ -43303,6 +43395,7 @@ async function change(ctx, args) {
     before: field,
     after: deleting ? null : after,
     deleted: deleting,
+    ...deleting ? { values_lost: true } : {},
     impact: { counts: report.counts, summary: report.summary, references: report.references },
     next: `portal_change action=apply layer_url=${args.layer_url} field=${field.name} confirm=true`
   };
@@ -43312,7 +43405,7 @@ async function change(ctx, args) {
 var tool3 = defineTool({
   name: "portal_change",
   title: "Change a layer field safely",
-  description: "Change one field of a hosted layer (alias, visible, editable, delete) with the impact report first: a reference that would break stops the call unless force=true. The definition is backed up on the service item before the change; action=undo restores it.",
+  description: "Change one field of a hosted layer (alias, visible, editable, delete) with the impact report first: a reference that would break stops the call unless force=true. The field definition is saved on the service item before the change, and action=undo restores it. A delete is not reversible: it removes the field and every value in it, and undo only re-creates the field, empty.",
   schema: external_exports.object({
     action: external_exports.enum(["preview", "apply", "undo", "list"]).optional().describe("Default preview"),
     layer_url: external_exports.string().describe("The layer: \u2026/FeatureServer/0 (hosted, with an item)"),
@@ -43321,7 +43414,7 @@ var tool3 = defineTool({
       alias: external_exports.string().optional(),
       visible: external_exports.boolean().optional(),
       editable: external_exports.boolean().optional(),
-      delete: external_exports.boolean().optional().describe("Remove the field (destructive; the backup keeps it)")
+      delete: external_exports.boolean().optional().describe("Remove the field and every value in it (destructive). The backup holds the definition only: undo re-creates the field empty, and the values are gone")
     }).optional().describe("What to change; with action=apply, at least one key"),
     force: external_exports.boolean().optional().describe("Apply even though other items would break"),
     backup: external_exports.string().optional().describe("undo: the backup-layer-*.json name apply answered with"),
@@ -43335,6 +43428,8 @@ var tool3 = defineTool({
 
 // src/tools/portal_health/handler.ts
 var SEARCH_PAGE = 100;
+var MEMBER_PAGE = 100;
+var MEMBER_CAP = 1e4;
 var CREDIT_TYPES = /* @__PURE__ */ new Set(["Geocoding Service", "Geoprocessing Service", "GeoAnalysis Service", "Geoprocessing Sample"]);
 async function search(ctx, q, num, start = 1) {
   const res = await ctx.request(`${base(ctx)}/search`, { q, num, start, f: "json", sortField: "modified", sortOrder: "asc" });
@@ -43344,13 +43439,32 @@ async function search(ctx, q, num, start = 1) {
 async function scan(ctx, maxItems) {
   const items = [];
   let start = 1;
+  const query = `${ctx.props.orgId ? `orgid:${ctx.props.orgId} ` : ""}-type:"Code Attachment"`;
   for (; ; ) {
-    const page = await search(ctx, '-type:"Code Attachment"', Math.min(SEARCH_PAGE, maxItems - items.length), start);
+    const page = await search(ctx, query, Math.min(SEARCH_PAGE, maxItems - items.length), start);
     items.push(...page);
     if (page.length < SEARCH_PAGE || items.length >= maxItems) break;
     start += page.length;
   }
   return { items: items.slice(0, maxItems), truncated: items.length >= maxItems };
+}
+async function memberList(ctx) {
+  const usernames = /* @__PURE__ */ new Set();
+  let start = 1;
+  for (; ; ) {
+    const page = await ctx.request(`${base(ctx)}/portals/self/users`, { f: "json", num: MEMBER_PAGE, start });
+    if (page?.error) {
+      throw new ArcGISError(
+        `The portal refused the member list: ${page.error.message ?? JSON.stringify(page.error)}`,
+        "members_failed"
+      );
+    }
+    const users = page?.users ?? [];
+    for (const user of users) usernames.add(String(user.username).toLowerCase());
+    if (users.length < MEMBER_PAGE) return { usernames, complete: true };
+    if (usernames.size >= MEMBER_CAP) return { usernames, complete: false };
+    start += users.length;
+  }
 }
 async function reachable(ctx, url2) {
   try {
@@ -43541,8 +43655,8 @@ async function health(ctx, args) {
     });
   }
   if (want("owner_left")) {
-    const members3 = await ctx.request(`${base(ctx)}/portals/self/users`, { f: "json", num: 1e3 }).catch((e) => e);
-    if (members3 instanceof Error || members3?.error) {
+    const listed = await memberList(ctx).catch((e) => e);
+    if (listed instanceof Error) {
       areas.push({
         id: "owner_left",
         name: "Items whose owner left the org",
@@ -43552,8 +43666,7 @@ async function health(ctx, args) {
         note: "not checked: the member list needs an administrator account"
       });
     } else {
-      const usernames = new Set((members3?.users ?? []).map((u) => String(u.username).toLowerCase()));
-      const findings = items.filter((i) => i.owner && !usernames.has(String(i.owner).toLowerCase())).map((item2) => ({
+      const findings = items.filter((i) => i.owner && !listed.usernames.has(String(i.owner).toLowerCase())).map((item2) => ({
         item_id: item2.id,
         title: item2.title ?? null,
         type: item2.type ?? null,
@@ -43566,7 +43679,8 @@ async function health(ctx, args) {
         name: "Items whose owner left the org",
         checked: true,
         findings,
-        score: scoreOf(findings, Math.max(items.length, 1))
+        score: scoreOf(findings, Math.max(items.length, 1)),
+        ...listed.complete ? {} : { note: `the member list was read up to ${listed.usernames.size} members` }
       });
     }
   }
@@ -44863,7 +44977,7 @@ async function groups(ctx, args) {
     "bad_action"
   );
 }
-async function memberList(ctx, id) {
+async function memberList2(ctx, id) {
   const m = await ctx.request(`${base(ctx)}/community/groups/${id}/users`);
   return { owner: m.owner, admins: m.admins ?? [], users: m.users ?? [] };
 }
@@ -44888,7 +45002,7 @@ async function members2(ctx, action, id, title, args) {
       id,
       removed: users.filter((u) => !notRemoved.includes(u)),
       not_removed: notRemoved.length ? notRemoved : null,
-      members: await memberList(ctx, id)
+      members: await memberList2(ctx, id)
     };
   }
   if (action === "invite_users") {
@@ -44917,7 +45031,7 @@ async function members2(ctx, action, id, title, args) {
     added: users.filter((u) => !notAdded.includes(u)),
     not_added: notAdded.length ? notAdded : null,
     ...notAdded.length ? { hint: "Adding directly works for members of your organization when you may manage the group; invite_users sends them an invitation instead." } : {},
-    members: await memberList(ctx, id)
+    members: await memberList2(ctx, id)
   };
 }
 
@@ -46685,7 +46799,8 @@ async function schemaBody(ctx, args, url2) {
     requireConfirm(
       args.confirm,
       `Deleting field(s) ${args.field_names.join(", ")} from '${name}' (their data is lost)`,
-      { layer: name, fields: args.field_names }
+      { layer: name, fields: args.field_names, values_lost: true, backup: null },
+      "Nothing is backed up for this call: the field and every value in it are removed, and there is no undo for it. portal_change keeps a backup of the field definition, and even there a delete re-creates the column empty."
     );
     await ctx.request(
       `${adminUrl(url2)}/deleteFromDefinition`,
@@ -46908,7 +47023,7 @@ var base2 = {
 var readTool = defineTool({
   name: "portal_layer_read",
   title: "Layer: read",
-  description: "Change a hosted layer: add or delete fields, capabilities, renderer, labels, Arcade. For reads use portal_layer_read. Destructive: it can delete data.",
+  description: "Read a feature layer or table, and change nothing: describe | query | count | stats | distinct | extent | attachments | related. target is the layer; a numeric layer is a layer id first, and a position only when no id matches, which the result says. Answers are capped by size (max_chars) and rows (limit); a truncated answer says so and next_offset continues it.",
   schema: external_exports.object({
     action: external_exports.enum(READ_ACTIONS).optional().describe("Default query"),
     ...base2,
@@ -46948,7 +47063,7 @@ var writeTool = defineTool({
       alias: external_exports.string().optional(),
       nullable: external_exports.boolean().optional()
     })])).optional().describe("add_field: the fields to create (a name alone is a text field)"),
-    field_names: external_exports.array(external_exports.string()).optional().describe("delete_field: the fields to remove"),
+    field_names: external_exports.array(external_exports.string()).optional().describe("delete_field: the fields to remove, and every value in them (nothing is backed up: there is no undo)"),
     capabilities: external_exports.string().optional().describe("capabilities: e.g. Query,Create,Update,Delete"),
     renderer: external_exports.record(external_exports.string(), external_exports.any()).optional().describe("renderer: a style built from the data"),
     label_field: external_exports.string().optional(),
@@ -47583,7 +47698,7 @@ function recipeName(name) {
   }
   return clean.replace(/\s+/g, "-").toLowerCase();
 }
-async function recipeStore(ctx) {
+async function findRecipeStore(ctx) {
   const listing = await ctx.request(`${userPath(ctx)}`, { f: "json" }).catch(() => null);
   const folders2 = listing?.folders ?? [];
   const candidates = [...listing?.items ?? []];
@@ -47592,7 +47707,11 @@ async function recipeStore(ctx) {
     candidates.push(...inside?.items ?? []);
   }
   const mine = candidates.find((i) => String(i.title ?? "").trim() === RECIPES_TITLE || Array.isArray(i.typeKeywords) && i.typeKeywords.includes(RECIPES_KEYWORD));
-  if (mine?.id) return String(mine.id);
+  return mine?.id ? String(mine.id) : null;
+}
+async function recipeStore(ctx) {
+  const existing = await findRecipeStore(ctx);
+  if (existing) return existing;
   const created = await ctx.request(`${base(ctx)}/content/users/${encodeURIComponent(ctx.props.username)}/addItem`, {
     title: RECIPES_TITLE,
     type: "Application",
@@ -47674,7 +47793,8 @@ async function save(ctx, args) {
 }
 async function list(ctx, args) {
   void args;
-  const storeId = await recipeStore(ctx);
+  const storeId = await findRecipeStore(ctx);
+  if (!storeId) return { store_item: null, count: 0, recipes: [] };
   const res = await ctx.request(`${base(ctx)}/content/items/${storeId}/resources`, { f: "json" }).catch(() => ({ resources: [] }));
   const names = (res?.resources ?? []).map((r) => String(r.resource)).filter((n) => n.endsWith(".json"));
   const recipes = [];
@@ -47698,7 +47818,11 @@ async function list(ctx, args) {
   return { store_item: storeId, count: recipes.length, recipes };
 }
 async function show(ctx, args) {
-  const storeId = await recipeStore(ctx);
+  const storeId = await findRecipeStore(ctx);
+  if (!storeId) throw new ArcGISError(
+    `No recipe named "${args.name ?? ""}": no recipes are saved in this account yet.`,
+    "not_found"
+  );
   const recipe2 = await readRecipe(ctx, storeId, args.name ?? "");
   return { store_item: storeId, ...recipe2, placeholders: [...placeholdersIn(recipe2.steps)] };
 }
@@ -47711,14 +47835,21 @@ async function runStep(ctx, tool28, args, approved) {
   }
 }
 async function run(ctx, args, tools) {
-  const storeId = await recipeStore(ctx);
+  const storeId = await findRecipeStore(ctx);
+  if (!storeId) throw new ArcGISError(
+    "No recipes are saved in this account yet, so there is nothing to run. Save one first.",
+    "not_found"
+  );
   const recipe2 = await readRecipe(ctx, storeId, args.name ?? "");
   const params = args.params ?? {};
   const approved = new Set(args.confirm_steps ?? []);
-  const limit = Math.max(1, Math.min(args.max_steps ?? recipe2.steps.length, recipe2.steps.length));
+  const from = Math.max(0, Math.min(args.from ?? (approved.size ? Math.min(...approved) : 0), recipe2.steps.length - 1));
+  const remaining = recipe2.steps.length - from;
+  const limit = Math.max(1, Math.min(args.max_steps ?? remaining, remaining));
   const results = [];
   let stopped = null;
-  for (const [i, step] of recipe2.steps.slice(0, limit).entries()) {
+  for (const [offset, step] of recipe2.steps.slice(from, from + limit).entries()) {
+    const i = from + offset;
     const tool28 = tools.get(step.tool);
     if (!tool28) {
       results.push({
@@ -47802,12 +47933,16 @@ async function run(ctx, args, tools) {
     name: recipe2.name,
     store_item: storeId,
     steps_total: recipe2.steps.length,
+    from,
     steps_run: results.length,
     steps_ok: done,
     completed: !stopped,
     stopped_at: stopped?.step ?? null,
     results,
-    ...stopped ? { stop: stopped, resume: `portal_recipe action=run name=${recipe2.name} confirm_steps=[${stopped.step}]` } : {}
+    ...stopped ? {
+      stop: stopped,
+      resume: `portal_recipe action=run name=${recipe2.name} from=${stopped.step} confirm_steps=[${stopped.step}]`
+    } : {}
   };
 }
 async function recipe(ctx, args, tools) {
@@ -47834,7 +47969,8 @@ function recipeTool(tools) {
         label: external_exports.string().optional().describe("What this step is for, shown in the report")
       })).optional().describe("save: the steps, in order"),
       params: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("run: values for the placeholders"),
-      confirm_steps: external_exports.array(external_exports.number().int().min(0)).optional().describe("run: steps the user approved"),
+      confirm_steps: external_exports.array(external_exports.number().int().min(0)).optional().describe("run: steps the user approved; with no from, the run starts at the first approved step"),
+      from: external_exports.number().int().min(0).optional().describe("run: the step to start from (0-based); the steps before it do not run again, which is how a stopped run resumes without repeating a create"),
       max_steps: external_exports.number().int().min(1).max(50).optional().describe("run: stop after this many steps")
     }),
     annotations: WRITES,
@@ -49374,6 +49510,13 @@ function registerTools(server, props, extraHosts = [], maxSubrequests = DEFAULT_
   }
   auditLayerRejections(server, props);
 }
+function validationSummary(text2) {
+  const after = text2.replace(/^Input validation error:\s*/i, "").replace(/^Invalid arguments for tool [^:]+:\s*/i, "");
+  const fromArrays = [...after.matchAll(/"?path"?\s*:\s*\[([^\]]*)\]/gi)].map((match) => match[1].replace(/["'\s]/g, ""));
+  const fromParts = after.split(/[;,]/).map((part) => part.split(":")[0].trim()).filter((part) => /^[a-zA-Z0-9_.[\]]+$/.test(part));
+  const unique = [...new Set([...fromArrays, ...fromParts].filter(Boolean))];
+  return (unique.length ? `arguments do not match the schema at: ${unique.join(", ")}` : "arguments do not match the schema").slice(0, 300);
+}
 function auditLayerRejections(server, props) {
   const low = server.server ?? server._server;
   const handlers = low?._requestHandlers;
@@ -49393,7 +49536,7 @@ function auditLayerRejections(server, props) {
           code: "invalid_arguments",
           duration_ms: Date.now() - started,
           requests: 0,
-          error: text2.slice(0, 300)
+          error: validationSummary(text2)
         });
       }
       return answer;
@@ -49916,6 +50059,10 @@ function nodeVersionProblem(version2, min = MIN_NODE_MAJOR) {
 // src/local/http.ts
 import { createServer as createServer2 } from "node:http";
 import { timingSafeEqual } from "node:crypto";
+import { hostname as machineName } from "node:os";
+var MAX_REQUEST_BYTES = 4 * 1024 * 1024;
+var BodyTooLarge = class extends Error {
+};
 function unauthorized(res) {
   const body = JSON.stringify({ error: "unauthorized", message: "Send Authorization: Bearer <MCP_HTTP_TOKEN>." });
   res.writeHead(401, { "content-type": "application/json", "www-authenticate": "Bearer", "content-length": Buffer.byteLength(body) });
@@ -49932,9 +50079,14 @@ function bearer(req) {
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   return match ? match[1].trim() : null;
 }
-async function toRequest(req, host) {
+async function toRequest(req, host, maxBytes = MAX_REQUEST_BYTES) {
   const chunks3 = [];
-  for await (const chunk of req) chunks3.push(chunk);
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > maxBytes) throw new BodyTooLarge(`body over ${maxBytes} bytes`);
+    chunks3.push(chunk);
+  }
   const body = chunks3.length ? Buffer.concat(chunks3) : void 0;
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
@@ -49964,7 +50116,18 @@ function createHttpServer(options) {
         res.end();
         return;
       }
-      const body = JSON.stringify({ error: "internal_error", message: error62 instanceof Error ? error62.message : String(error62) });
+      if (error62 instanceof BodyTooLarge) {
+        const body2 = JSON.stringify({
+          error: "payload_too_large",
+          message: `Request bodies are capped at ${options.maxBodyBytes ?? MAX_REQUEST_BYTES} bytes.`
+        });
+        res.writeHead(413, { "content-type": "application/json", "content-length": Buffer.byteLength(body2) });
+        res.end(body2);
+        return;
+      }
+      process.stderr.write(`[arcgis-web-mcp] ${req.method ?? "?"} ${req.url ?? "?"} failed: ${error62 instanceof Error ? error62.stack ?? error62.message : String(error62)}
+`);
+      const body = JSON.stringify({ error: "internal_error", message: "The server could not handle this request." });
       res.writeHead(500, { "content-type": "application/json", "content-length": Buffer.byteLength(body) });
       res.end(body);
     });
@@ -50004,22 +50167,41 @@ function createHttpServer(options) {
     });
     await server.connect(transport);
     try {
-      const response = await transport.handleRequest(await toRequest(req, req.headers.host ?? "localhost"));
+      const response = await transport.handleRequest(await toRequest(
+        req,
+        req.headers.host ?? "localhost",
+        options.maxBodyBytes
+      ));
       await write(res, response);
     } finally {
       await server.close().catch(() => void 0);
     }
   }
 }
+function allowedHostsFor(host, port, extra = [], name = machineName()) {
+  const hosts = /* @__PURE__ */ new Set();
+  for (const base3 of [...extra, host, "127.0.0.1", "localhost", "[::1]", name]) {
+    const clean = String(base3 ?? "").trim().toLowerCase();
+    if (!clean) continue;
+    hosts.add(clean);
+    hosts.add(`${clean}:${port}`);
+  }
+  return [...hosts];
+}
 function httpConfigFromEnv(env2) {
   const host = String(env2.MCP_HTTP_HOST ?? "").trim() || "127.0.0.1";
   const port = Number(env2.MCP_HTTP_PORT ?? 8787);
   const token = String(env2.MCP_HTTP_TOKEN ?? "").trim();
+  const extraHosts = String(env2.MCP_HTTP_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+  const maxBodyBytes = Number(env2.MCP_HTTP_MAX_BODY_BYTES ?? MAX_REQUEST_BYTES);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`MCP_HTTP_PORT must be a port number (got "${env2.MCP_HTTP_PORT}").`);
   if (token.length < 16) {
     throw new Error("MCP_HTTP_TOKEN is required for HTTP mode and must be at least 16 characters (openssl rand -hex 32): the server holds a portal token, and an open endpoint would let anyone use it.");
   }
-  return { host, port, token };
+  if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 1024) {
+    throw new Error(`MCP_HTTP_MAX_BODY_BYTES must be a byte count of at least 1024 (got "${env2.MCP_HTTP_MAX_BODY_BYTES}").`);
+  }
+  return { host, port, token, allowedHosts: allowedHostsFor(host, port, extraHosts), maxBodyBytes };
 }
 
 // src/local.ts
@@ -50054,6 +50236,9 @@ async function main() {
       warn: (message) => note(message)
     }));
     note(`audit log ${cfg.audit.file} (rotate at ${cfg.audit.maxBytes} bytes, keep ${cfg.audit.maxFiles})`);
+  } else {
+    setAuditSink((line) => process.stderr.write(`${line}
+`));
   }
   if (cfg.policy.readOnly) note("read-only: only read actions run, and a write is refused before it is sent");
   const manager = new TokenManager(cfg, note);
@@ -50074,20 +50259,17 @@ async function main() {
       extraHosts: cfg.extraHosts,
       maxSubrequests: cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
       structured: cfg.structured,
+      maxBodyBytes: http.maxBodyBytes,
       // every request signs in (or renews) first, so a server that started before the portal was reachable recovers
       props: () => ({ props, ensureFresh: () => currentToken(manager, props) }),
-      allowedHosts: [
-        http.host,
-        `127.0.0.1:${http.port}`,
-        `localhost:${http.port}`,
-        ...[`${http.host}:${http.port}`]
-      ]
+      allowedHosts: http.allowedHosts
     });
     await new Promise((resolve3, reject) => {
       server.once("error", reject);
       server.listen(http.port, http.host, () => resolve3());
     });
     note(`MCP ready on http://${http.host}:${http.port}/mcp (health: /health, bearer token required)`);
+    note(`Host headers accepted: ${http.allowedHosts.join(", ")}`);
     return;
   }
   serveStdio(() => {
