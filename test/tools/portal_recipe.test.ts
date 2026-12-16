@@ -186,6 +186,59 @@ describe("portal_recipe", () => {
 		expect(again).toMatchObject({ completed: true, from: 0, steps_run: 2 });
 	});
 
+	it("refuses a from below the recorded stop, and names the value that continues", async () => {
+		silence();
+		const three = { ...RECIPE, steps: [{ tool: "portal_whoami", args: {} }, { tool: "portal_search", args: {} },
+			{ tool: "portal_whoami", args: {} }, { tool: "portal_search", args: {} }],
+			last_run: { stopped_at: 3, ok_steps: [0, 1, 2], at: "2026-01-01T00:00:00.000Z" } };
+		const { ctx, calls } = portal({ [`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(three) });
+		const refused: any = await recipe(ctx, { action: "run", name: "daily", from: 1, confirm_steps: [1] }, REGISTRY)
+			.catch((e) => e);
+		expect(refused.code).toBe("bad_argument");
+		expect(refused.message).toContain("from=3");
+		expect(calls.some((c) => c.url.endsWith("/community/self"))).toBe(false);
+		// the recorded stop continues, and 0 is the documented whole run
+		const resumed: any = await recipe(ctx, { action: "run", name: "daily", from: 3 }, REGISTRY);
+		expect(resumed).toMatchObject({ completed: true, from: 3 });
+		const whole: any = await recipe(ctx, { action: "run", name: "daily", from: 0 }, REGISTRY);
+		expect(whole).toMatchObject({ completed: true, from: 0 });
+	});
+
+	it("clears the record when a run completes, so the recipe can be run again without ceremony", async () => {
+		silence();
+		// the fake portal serves whatever the run last wrote, so a cleared record is really cleared
+		const state = { text: JSON.stringify({ ...RECIPE,
+			last_run: { stopped_at: 2, ok_steps: [0, 1], at: "2026-01-01T00:00:00.000Z" } }) };
+		const { ctx, calls } = portal({ [`/content/items/${STORE}/resources/daily.json`]: () => state.text });
+		const written = () => calls.filter((c) => c.url.endsWith("/addResources"))
+			.map((c) => String(c.params.text ?? (c.file as { content?: unknown } | undefined)?.content ?? ""));
+		// from=0 is the deliberate whole run, which is what clears a stale record
+		const run: any = await recipe(ctx, { action: "run", name: "daily", params: { term: "x" }, from: 0 }, REGISTRY);
+		expect(run).toMatchObject({ completed: true, from: 0 });
+		expect(written()).toHaveLength(1);
+		expect(written()[0]).not.toContain("last_run");
+		state.text = written()[0];
+		// and the next run with no from is allowed
+		const again: any = await recipe(ctx, { action: "run", name: "daily", params: { term: "x" } }, REGISTRY);
+		expect(again).toMatchObject({ completed: true, from: 0 });
+	});
+
+	it("says so in the answer when the progress could not be saved, instead of arming nothing quietly", async () => {
+		silence();
+		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_whoami", args: {} },
+			{ tool: "portal_item", args: { item_id: ID, action: "delete" } }] };
+		const { ctx } = portal({
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(writeRecipe),
+			[`/content/items/${ID}`]: () => ({ id: ID, title: "Parcels", type: "Feature Service", owner: "jdoe_gis", url: SVC }),
+			[`/content/users/jdoe_gis/items/${ID}/delete`]: () => ({ success: true }),
+			[`/items/${STORE}/addResources`]: () => { throw new Error("the resource write was refused"); },
+		});
+		const run: any = await recipe(ctx, { action: "run", name: "daily" }, REGISTRY);
+		expect(run.stop).toMatchObject({ step: 1, code: "confirm_required" });
+		expect(run.resume_state_error).toContain("was not saved");
+		expect(run.resume_state_error).toContain("the resource write was refused");
+	});
+
 	it("records where a stopped run stopped, so the next one can refuse to repeat it", async () => {
 		silence();
 		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_whoami", args: {} },

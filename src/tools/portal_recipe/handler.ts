@@ -195,6 +195,12 @@ async function run(ctx: Ctx, args: RecipeArgs, tools: Map<string, ToolSpec>): Pr
 			+ `${last.ok_steps.join(", ")} had already run. Pass from=${last.stopped_at} to continue, or from=0 to run the `
 			+ "whole recipe again.", "bad_argument");
 	}
+	// a from below the recorded stop is caller error that silently repeats writes: steps from..stopped_at-1 already ran
+	if (last && args.from !== undefined && args.from > 0 && args.from < last.stopped_at) {
+		throw new ArcGISError(`from=${args.from} is below step ${last.stopped_at}, where the last run of "${recipe.name}" `
+			+ `stopped: step(s) ${args.from} to ${last.stopped_at - 1} already ran. Pass from=${last.stopped_at} to continue, `
+			+ "or from=0 to run the whole recipe again.", "bad_argument");
+	}
 	// `from` is what makes a stopped run resumable: the steps before it already ran, and running them again would repeat
 	// a create or an edit rather than continue the plan. One approved step with no from is that same statement.
 	const from = Math.max(0, Math.min(args.from ?? (approved.size ? Math.min(...approved) : 0), recipe.steps.length - 1));
@@ -252,18 +258,31 @@ async function run(ctx: Ctx, args: RecipeArgs, tools: Map<string, ToolSpec>): Pr
 	const done = results.filter((r) => (r as { ok?: boolean }).ok).length;
 	audit(ctx.props, { tool: "portal_recipe", action: "run", target: recipe.name, ok: !stopped,
 		details: { steps_run: results.length, steps_ok: done, stopped_at: stopped?.step ?? null, store: storeId } });
-	// where it stopped is kept on the recipe, so the next run can refuse to repeat what this one already did
-	if (stopped) {
-		const ok = results.filter((r) => (r as { ok?: boolean }).ok).map((r) => (r as { step: number }).step);
-		await addResource(ctx, storeId, `${recipe.name}.json`,
-			JSON.stringify({ ...recipe, last_run: { stopped_at: stopped.step, ok_steps: ok, at: new Date().toISOString() } },
-				null, 2), "private").catch(() => undefined);
+	// Where it stopped is kept on the recipe, so the next run can refuse to repeat what this one already did, and a run
+	// that finished clears it. A write that fails is reported rather than swallowed: a guard that silently did not arm is
+	// worse than no guard, because the next run would repeat a write believing it could not.
+	const progress: { ok: boolean; error?: string } = { ok: true };
+	try {
+		if (stopped) {
+			const ok = results.filter((r) => (r as { ok?: boolean }).ok).map((r) => (r as { step: number }).step);
+			await addResource(ctx, storeId, `${recipe.name}.json`,
+				JSON.stringify({ ...recipe, last_run: { stopped_at: stopped.step, ok_steps: ok, at: new Date().toISOString() } },
+					null, 2), "private");
+		} else if (recipe.last_run) {
+			const { last_run: _cleared, ...rest } = recipe;
+			await addResource(ctx, storeId, `${recipe.name}.json`, JSON.stringify(rest, null, 2), "private");
+		}
+	} catch (error) {
+		progress.ok = false;
+		progress.error = error instanceof Error ? error.message : String(error);
 	}
 	return {
 		name: recipe.name, store_item: storeId, steps_total: recipe.steps.length, from, steps_run: results.length,
 		steps_ok: done, completed: !stopped, stopped_at: stopped?.step ?? null, results,
 		...(stopped ? { stop: stopped,
 			resume: `portal_recipe action=run name=${recipe.name} from=${stopped.step} confirm_steps=[${stopped.step}]` } : {}),
+		...(progress.ok ? {} : { resume_state_error: `The run's progress was not saved (${progress.error}), so the next run `
+			+ `cannot tell which steps already ran. The recipe item is ${storeId}: check it before running this again.` }),
 	};
 }
 
