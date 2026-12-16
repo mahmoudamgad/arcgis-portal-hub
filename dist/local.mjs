@@ -42966,9 +42966,18 @@ function findFieldReferences(document, field, target2, maxDepth = 30) {
   return found;
 }
 async function dependents(ctx, itemId) {
-  const res = await ctx.request(`${base(ctx)}/content/items/${itemId}/dependencies/listDependentsTo`).catch(() => null);
-  const list2 = res?.list ?? [];
-  return list2.map((d) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null, owner: d.owner ?? null }));
+  try {
+    const res = await ctx.request(`${base(ctx)}/content/items/${itemId}/dependencies/listDependentsTo`);
+    const list2 = res?.list ?? [];
+    return { failed: false, list: list2.map((d) => ({
+      id: String(d.id),
+      title: d.title ?? null,
+      type: d.type ?? null,
+      owner: d.owner ?? null
+    })) };
+  } catch {
+    return { list: [], failed: true };
+  }
 }
 var REFERENCING_TYPES = [
   "Web Map",
@@ -43100,7 +43109,9 @@ async function impact(ctx, args) {
         }
       }
     }
-    const list2 = await dependents(ctx, itemId);
+    const found = await dependents(ctx, itemId);
+    if (found.failed) failed++;
+    const list2 = found.list;
     truncated = list2.length > maxItems;
     for (const dependent of list2.slice(0, maxItems)) {
       const key = dependent.id;
@@ -47851,11 +47862,9 @@ async function run(ctx, args, tools) {
   const recipe2 = await readRecipe(ctx, storeId, args.name ?? "");
   const params = args.params ?? {};
   const approved = new Set(args.confirm_steps ?? []);
-  if (args.from === void 0 && approved.size > 1) {
-    throw new ArcGISError(
-      `confirm_steps=[${[...approved].join(",")}] does not say where the run stopped. Pass from=<step> as well: a resumed run must not repeat a step that already succeeded, and it must not skip one that never ran.`,
-      "bad_argument"
-    );
+  const last = recipe2.last_run ?? null;
+  if (args.from === void 0 && last?.ok_steps?.length) {
+    throw new ArcGISError(`The last run of "${recipe2.name}" stopped at step ${last.stopped_at}, and step(s) ${last.ok_steps.join(", ")} had already run. Pass from=${last.stopped_at} to continue, or from=0 to run the whole recipe again.`, "bad_argument");
   }
   const from = Math.max(0, Math.min(args.from ?? (approved.size ? Math.min(...approved) : 0), recipe2.steps.length - 1));
   const remaining = recipe2.steps.length - from;
@@ -47943,6 +47952,20 @@ async function run(ctx, args, tools) {
     ok: !stopped,
     details: { steps_run: results.length, steps_ok: done, stopped_at: stopped?.step ?? null, store: storeId }
   });
+  if (stopped) {
+    const ok = results.filter((r) => r.ok).map((r) => r.step);
+    await addResource(
+      ctx,
+      storeId,
+      `${recipe2.name}.json`,
+      JSON.stringify(
+        { ...recipe2, last_run: { stopped_at: stopped.step, ok_steps: ok, at: (/* @__PURE__ */ new Date()).toISOString() } },
+        null,
+        2
+      ),
+      "private"
+    ).catch(() => void 0);
+  }
   return {
     name: recipe2.name,
     store_item: storeId,
@@ -47983,8 +48006,8 @@ function recipeTool(tools) {
         label: external_exports.string().optional().describe("What this step is for, shown in the report")
       })).optional().describe("save: the steps, in order"),
       params: external_exports.record(external_exports.string(), external_exports.unknown()).optional().describe("run: values for the placeholders"),
-      confirm_steps: external_exports.array(external_exports.number().int().min(0)).optional().describe("run: steps the user approved; with no from, the run starts at the first approved step"),
-      from: external_exports.number().int().min(0).optional().describe("run: the step to start from (0-based); the steps before it do not run again, which is how a stopped run resumes without repeating a create"),
+      confirm_steps: external_exports.array(external_exports.number().int().min(0)).optional().describe("run: steps the user approved"),
+      from: external_exports.number().int().min(0).optional().describe("run: the step to start from (0-based); the steps before it do not run again. Omit it to run from the start: after a run stopped, pass the from in its resume hint, or from=0 to run the whole recipe again"),
       max_steps: external_exports.number().int().min(1).max(50).optional().describe("run: stop after this many steps")
     }),
     annotations: WRITES,
