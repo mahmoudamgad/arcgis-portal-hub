@@ -48091,6 +48091,7 @@ var READ_ONLY_GET = /* @__PURE__ */ new Set([
   "clusters",
   "servers"
 ]);
+var SUBMITS_WORK_GET = /* @__PURE__ */ new Set(["submitjob", "execute"]);
 function isAdminPath(url2) {
   return /(^|\/)(portaladmin|admin)(\/|$)/i.test(new URL(url2).pathname);
 }
@@ -48107,7 +48108,7 @@ async function rest(ctx, args) {
   const url2 = restUrl(ctx.props.portal, args.path);
   const op = operationOf(url2);
   if (ctx.policy?.readOnly) {
-    const writes = method === "GET" ? isAdminPath(url2) && !READ_ONLY_GET.has(op) : !READ_ONLY_POST.has(op);
+    const writes = method === "GET" ? SUBMITS_WORK_GET.has(op) || isAdminPath(url2) && !READ_ONLY_GET.has(op) : !READ_ONLY_POST.has(op);
     if (writes) {
       throw new ArcGISError(`portal_rest ${method} to ${op} is refused: this deployment runs read-only (MCP_READ_ONLY=1) and that call can change data. Nothing was sent. Reads still work, and the operator can lift the switch.`, "read_only");
     }
@@ -48127,6 +48128,13 @@ async function rest(ctx, args) {
         { url: url2, params },
         "The admin API changes state through GET too: start, stop, delete and refresh are GETs."
       );
+    } else if (SUBMITS_WORK_GET.has(op)) {
+      requireConfirm(
+        args.confirm,
+        `GET ${op} on ${new URL(url2).pathname} (it submits work, and the job can change data)`,
+        { url: url2, params },
+        "A geoprocessing task's submitJob (and execute) starts work over GET: it is a write, not a read."
+      );
     }
     try {
       res = await (ctx.get ?? ctx.request)(url2, params);
@@ -48134,7 +48142,18 @@ async function rest(ctx, args) {
       if (!(e instanceof ArcGISError) || e.code !== "not_json" || e.body === void 0) throw e;
       return { url: url2, method, chars: e.body.length, next: null, raw: true, response: truncate(e.body, limit) };
     }
-    if (admin && !READ_ONLY_GET.has(op)) audit(ctx.props, { tool: "portal_rest", action: "admin_get", target: url2, ok: true });
+    if (admin && !READ_ONLY_GET.has(op)) {
+      audit(ctx.props, { tool: "portal_rest", action: "admin_get", target: url2, ok: true });
+    } else if (SUBMITS_WORK_GET.has(op)) {
+      const job = res;
+      audit(ctx.props, {
+        tool: "portal_rest",
+        action: "submit_job",
+        target: url2,
+        ok: true,
+        details: { operation: op, ...job && typeof job === "object" && job.jobId ? { job_id: job.jobId } : {} }
+      });
+    }
   } else {
     if (!READ_ONLY_POST.has(op)) {
       const sending = file2 ? { file: { name: file2.name, type: file2.type, bytes: file2.content.length } } : {};
@@ -48148,7 +48167,21 @@ async function rest(ctx, args) {
   const text2 = JSON.stringify(res ?? null);
   const body = res;
   const next = body && typeof body === "object" && body.nextStart > 0 ? { start: body.nextStart } : body?.exceededTransferLimit ? { resultOffset: Number(params.resultOffset ?? 0) + (body.features?.length ?? 0) } : null;
-  return { url: url2, method, chars: text2.length, next, response: text2.length <= limit ? res : truncate(text2, limit) };
+  const answer = {
+    url: url2,
+    method,
+    chars: text2.length,
+    next,
+    response: text2.length <= limit ? res : truncate(text2, limit)
+  };
+  if (method === "GET" && SUBMITS_WORK_GET.has(op)) {
+    answer.submitted = true;
+    if (body && typeof body === "object") {
+      if (body.jobId) answer.job_id = body.jobId;
+      if (body.jobStatus) answer.job_status = body.jobStatus;
+    }
+  }
+  return answer;
 }
 var IMAGE_TYPES = [
   [/\.png$/i, "image/png"],
@@ -48177,7 +48210,7 @@ function fileOf(f) {
 var tool19 = defineTool({
   name: "portal_rest",
   title: "Raw ArcGIS REST",
-  description: "Raw ArcGIS REST call with the user's token, for anything the other tools do not cover. A GET is a read on most endpoints, but not all: a geoprocessing task's submitJob (or execute) starts a job, and admin endpoints change state through GET (start, stop, delete), so treat those as writes. A POST to an operation that is not a read needs confirm. Prefer a specific tool when one exists.",
+  description: "Raw ArcGIS REST call with the user's token, for anything the other tools do not cover. A GET is a read on most endpoints, but not all: a geoprocessing task's submitJob (or execute) starts a job, and admin endpoints change state through GET (start, stop, delete). Those GETs need confirm and are audited, and the answer says when a job was submitted. A POST to an operation that is not a read needs confirm. Prefer a specific tool when one exists.",
   schema: external_exports.object({
     path: external_exports.string(),
     method: external_exports.enum(["GET", "POST"]).optional().describe("Default GET"),

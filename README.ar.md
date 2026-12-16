@@ -444,7 +444,7 @@ npx wrangler deploy
 ```
 npm ci                         -> 343 packages
 npm run type-check             -> نجح بدون أخطاء
-npm test                       -> 507 passed (57 ملف)
+npm test                       -> 508 passed (57 ملف)
 npm run build:local            -> dist/local.mjs (2.0 MB, Node 22)
 node scripts/local-smoke.mjs   -> ALL CHECKS PASSED (22 فحص)
    initialize handshake
