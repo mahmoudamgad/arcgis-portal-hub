@@ -1,15 +1,40 @@
 {
 	"name": "arcgis-web-mcp",
 	"version": "0.10.0",
-	"private": true,
-	"description": "Remote MCP server (Cloudflare Workers) for ArcGIS Online / Enterprise: each user signs in with their own ArcGIS account (OAuth 2.0 + PKCE).",
+	"description": "MCP server for ArcGIS Online and ArcGIS Enterprise: 31 tools that search, edit, publish and build apps with your own ArcGIS sign-in. Runs over stdio, as a Streamable HTTP service, or in a container on an offline host.",
+	"license": "MIT",
 	"author": "Mahmoud Amgad",
+	"homepage": "https://mahmoudamgad.github.io/arcgis-portal-hub/",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/mahmoudamgad/arcgis-portal-hub.git"
+	},
+	"bugs": {
+		"url": "https://github.com/mahmoudamgad/arcgis-portal-hub/issues"
+	},
+	"keywords": [
+		"mcp",
+		"model-context-protocol",
+		"arcgis",
+		"arcgis-online",
+		"arcgis-enterprise",
+		"esri",
+		"gis",
+		"geospatial",
+		"portal",
+		"feature-layer",
+		"web-map",
+		"experience-builder",
+		"dashboard",
+		"claude"
+	],
 	"bin": {
+		"arcgis-web-mcp": "dist/local.mjs",
 		"arcgis-portal-hub": "dist/local.mjs"
 	},
 	"files": [
 		"dist/local.mjs",
-		"README.md",
+		"dist/local.mjs.sha256",
 		"README.ar.md",
 		".dev.vars.example"
 	],

@@ -39,7 +39,10 @@ node dist/local.mjs          # stdio server: logs to stderr, MCP on stdout</code
 <h2>Run it without a clone (npx)</h2>
 <p><code>dist/local.mjs</code> is committed and <code>package.json</code> exposes it as the <code>arcgis-portal-hub</code> bin, so npx can run it straight from the repository:</p>
 <pre><code>npx -y github:mahmoudamgad/arcgis-portal-hub</code></pre>
-<p>The package is not published on npm, so use the GitHub spec above rather than a bare package name.</p>
+<p>The package is published as <code>arcgis-web-mcp</code>, so the shorter form is a bare package name:
+<code>npx -y arcgis-web-mcp@0.10.0</code>. It carries the same committed <code>dist/local.mjs</code>, and
+<code>arcgis-portal-hub</code> is the same binary under its older name. The GitHub spec above stays useful for a commit
+that is not a release.</p>
 
 <h2>Register it in Claude Code</h2>
 <pre><code>claude mcp add arcgis-portal \

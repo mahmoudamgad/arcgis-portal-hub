@@ -22,7 +22,7 @@
 | KV namespace | الـ`id` اللي كان متسجل اتشال، فأول نشر على Cloudflare بيعمل namespace في حسابك |
 | نموذج التواصل | بقى اختياري (Resend مش مطلوب) |
 
-> الريبو ده مش فيه ملف LICENSE. لو هتعيد توزيع النسخة، اتأكد من صاحبها الأول.
+> الترخيص: **MIT** — شوف ملف [LICENSE](LICENSE). ArcGIS وArcGIS Online وArcGIS Enterprise علامات تجارية لـEsri، والمشروع ده مش تابع لها ولا معتمد منها.
 
 ---
 
@@ -269,6 +269,8 @@ claude mcp add -s user arcgis ^
 - بيحتاج **Node.js 22 أو أحدث**.
 - أول تشغيل بينزّل الحزمة (حوالي 2MB) وبيخزّنها في كاش `npx`، فالمرات اللي بعدها أسرع.
 - اسم الباينري `arcgis-portal-hub`. لو ثبّتت الحزمة: `npx arcgis-portal-hub` أو `node_modules/.bin/arcgis-portal-hub`.
+- الحزمة منشورة على npm باسم `arcgis-web-mcp`: `npx -y arcgis-web-mcp@0.10.0` بيشغّل نفس الملف من غير clone ومن غير build. ثبّت النسخة بالرقم بدل `latest`، والباينري `arcgis-portal-hub` لسه شغال زي ما هو.
+- جهاز من غير إنترنت خالص، أو تشغيل في Docker: [docs/offline/README.md](docs/offline/README.md).
 - مفيش build على جهازك: `dist/local.mjs` متتبَّع في الريبو وجاهز.
 - `npm pack` بيضمّن `dist/local.mjs` والـREADMEs و`.dev.vars.example` بس (قايمة `files` في `package.json`)، فالحزمة صغيرة.
 - لو شغّلت الباينري من جوه مجلد فيه `.dev.vars` أو `.env`، السيرفر بيقراهم زي العادي.

@@ -32,6 +32,30 @@ claude mcp add arcgis-portal \
 A portal on an intranet or behind a VPN: run the server on a machine that can see it. The Cloudflare Worker path stays
 as a second option for portals reachable from the internet.
 
+## Install from npm
+
+The package is published as **`arcgis-web-mcp`**. It ships the bundled `dist/local.mjs`, so `npx` runs the server
+without a clone, an install step or a build:
+
+```bash
+npx -y arcgis-web-mcp@0.10.0 --version     # 0.10.0
+```
+
+Register the published package with Claude Code:
+
+```bash
+claude mcp add arcgis-portal \
+  --env ARCGIS_PORTAL_URL=https://your-portal.example.com/portal \
+  --env AUTH_MODE=token --env ARCGIS_TOKEN=your-token \
+  -- npx -y arcgis-web-mcp@0.10.0
+```
+
+Pin the version (`@0.10.0`) instead of following `latest`, so an upgrade is a change you make on purpose.
+`arcgis-portal-hub` is the same binary under its older name, so a config that already names it keeps working. The
+GitHub spec above stays useful when you want a commit that is not a release.
+
+A machine with no internet at all, or a container host: see [docs/offline/README.md](docs/offline/README.md).
+
 ## What it does
 
 - Search, inspect, move, share and protect items; folders, groups, users and roles.
@@ -55,6 +79,11 @@ as a second option for portals reachable from the internet.
 | [Known limitations](https://mahmoudamgad.github.io/arcgis-portal-hub/limitations.html) | What it does not do |
 
 The Arabic deployment guide is [README.ar.md](README.ar.md).
+
+## License
+
+MIT: see [LICENSE](LICENSE). ArcGIS, ArcGIS Online and ArcGIS Enterprise are trademarks of Esri; this project is not
+affiliated with, endorsed or sponsored by Esri.
 
 ---
 

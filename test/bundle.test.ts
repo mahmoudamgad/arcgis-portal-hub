@@ -17,7 +17,7 @@ describe("the shipped bundle", () => {
 
 	it("is what the container runs, and the container needs no credentials of its own", () => {
 		const dockerfile = readFileSync("Dockerfile", "utf8");
-		expect(dockerfile).toContain("COPY --from=build /app/dist/local.mjs ./local.mjs");
+		expect(dockerfile).toContain("COPY --from=build /app/dist/local.mjs /app/dist/local.mjs.sha256 ./");
 		expect(dockerfile).toContain('ENTRYPOINT ["node", "/app/local.mjs"]');
 		// a token or a password baked into an image would be readable by anyone who can pull it
 		expect(dockerfile).not.toMatch(/ENV\s+(ARCGIS_PASSWORD|ARCGIS_TOKEN|MCP_HTTP_TOKEN)/);

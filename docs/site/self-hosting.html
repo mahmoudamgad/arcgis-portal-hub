@@ -93,7 +93,9 @@ network. An air-gapped install is three steps, and none of them reaches the inte
 </ol>
 <p>The container is the alternative when Docker images can be moved but npm packages cannot: build the image on a
 connected machine, save it with <code>docker save</code>, carry the tarball, load it with <code>docker load</code>, and
-run it with an env file. The image needs no registry and no internet at run time.</p>
+run it with an env file. The image needs no registry and no internet at run time. The step-by-step version, with the
+env file, the health and tool calls that prove it, and what to do when the load or the Host header refuses, is in
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub/blob/main/docs/offline/README.md">docs/offline/README.md</a>.</p>
 
 <h2>The switches, and where they are enforced</h2>
 <table>
