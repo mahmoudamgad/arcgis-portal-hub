@@ -153,3 +153,57 @@ describe("the ArcGIS Online wildcard, by platform", () => {
 		expect(seen[0].token).toBe("ACCESS-TOKEN-XYZ");
 	});
 });
+
+/**
+ * ARCGIS_ALLOW_HTTP=1 is an explicit allowlist, not a switch that turns the check off: the portal is served over
+ * plain http, so http has to reach the portal's own host and the hosts the operator listed - and nothing else.
+ * Before this, the flag let the portal sign in and then refused every call with host_not_allowed.
+ */
+describe("a lab portal on plain http", () => {
+	const LAB = "http://gis-lab.example.com/portal";
+	const LAB_SERVICE = "http://gis-lab.example.com/arcgis/rest/services/pts/FeatureServer/0";
+	const labProps = (allowHttp: boolean) => ({ ...baseProps, portal: LAB, isPortal: true,
+		accessToken: "ACCESS-TOKEN-XYZ", allowHttp });
+
+	/** Every call the session made, with the token it carried. */
+	function stubLab() {
+		const seen: { url: string; token: string | null }[] = [];
+		vi.stubGlobal("fetch", async (url: unknown, init?: RequestInit) => {
+			seen.push({ url: String(url), token: new URLSearchParams(String(init?.body ?? "")).get("token") });
+			return new Response(JSON.stringify({ features: [] }), { status: 200,
+				headers: { "content-type": "application/json" } });
+		});
+		return seen;
+	}
+
+	it("works end to end on the portal's own host when the operator allowed plain http", async () => {
+		const seen = stubLab();
+		const ctx = makeCtx(labProps(true), [], 50);
+		await ctx.ensureAllowed(LAB_SERVICE); // this used to throw host_not_allowed after a successful sign-in
+		await ctx.request(LAB_SERVICE);
+		expect(seen).toHaveLength(1);
+		expect(seen[0].url).toBe(LAB_SERVICE);
+		expect(seen[0].token).toBe("ACCESS-TOKEN-XYZ");
+		expect(ctx.hosts.allowsToken(LAB_SERVICE)).toBe(true);
+	});
+
+	it("refuses the same host when the flag is off", async () => {
+		const seen = stubLab();
+		const ctx = makeCtx(labProps(false), [], 50);
+		await expect(ctx.ensureAllowed(LAB_SERVICE)).rejects.toMatchObject({ code: "host_not_allowed" });
+		expect(seen).toHaveLength(0);
+	});
+
+	it("still refuses a host that is not on the list, over http as over https", async () => {
+		const seen = stubLab();
+		const ctx = makeCtx(labProps(true), ["maps.example.com"], 50);
+		const refused = await ctx.ensureAllowed("http://evil.example.com/arcgis/rest/services/x/FeatureServer")
+			.catch((e: unknown) => e);
+		expect(refused).toBeInstanceOf(ArcGISError);
+		expect((refused as ArcGISError).code).toBe("host_not_allowed");
+		expect((refused as ArcGISError).message).toContain("plain http"); // says why http alone does not get it in
+		expect(seen.some((s) => s.url.includes("evil.example.com"))).toBe(false);
+		// a listed extra host is allowed over http; the stranger is not
+		await expect(ctx.ensureAllowed("http://maps.example.com/arcgis/rest/services/x/FeatureServer")).resolves.toBeUndefined();
+	});
+});

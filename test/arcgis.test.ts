@@ -131,6 +131,21 @@ describe("hostAllowed", () => {
 		expect(hostAllowed("https://maps.example.com/server/x", enterprise, ["maps.example.com"])).toBe(true);
 		expect(hostAllowed("not a url", online)).toBe(false);
 	});
+
+	it("accepts plain http only for an explicitly allowed host, and only when the operator allowed it", () => {
+		const online = "https://www.arcgis.com";
+		const lab = "http://gis.example.com/portal";
+		const service = "http://gis.example.com/arcgis/rest/services/a/FeatureServer/0";
+		// half-implemented before: the flag let the portal sign in, then every call was refused here
+		expect(hostAllowed(service, lab)).toBe(false);
+		expect(hostAllowed(service, lab, [], { allowHttp: true })).toBe(true);
+		// an extra host the operator listed is allowed over http too
+		expect(hostAllowed("http://maps.example.com/server/x", lab, ["maps.example.com"], { allowHttp: true })).toBe(true);
+		// anything not on the list is still refused over http
+		expect(hostAllowed("http://evil.example.com/FeatureServer/0", lab, ["maps.example.com"], { allowHttp: true })).toBe(false);
+		// and ArcGIS Online's service hosts stay https whatever the flag says
+		expect(hostAllowed("http://services3.arcgis.com/x", online, [], { allowHttp: true })).toBe(false);
+	});
 });
 
 describe("grantUserId", () => {

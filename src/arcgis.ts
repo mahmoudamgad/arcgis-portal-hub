@@ -23,6 +23,11 @@ export type ArcGISProps = {
 	expiresAt: number; // epoch ms
 	/** Hosts learned to belong to this portal (owning system, federated servers, an item's own service). */
 	trustedHosts?: string[];
+	/**
+	 * Plain http may reach the portal and its explicitly listed extra hosts (ARCGIS_ALLOW_HTTP=1): a lab or intranet
+	 * portal with no TLS. Nothing else gains http - an unlisted host is refused over http exactly as over https.
+	 */
+	allowHttp?: boolean;
 };
 
 export type TokenResponse = {
@@ -363,10 +368,15 @@ export function adminUrl(url: string): string {
 // --- Host allowlist -----------------------------------------------------------------------------
 
 /**
- * True when `url` may receive the user's token: https, and the portal's own host, ArcGIS Online's service hosts
+ * True when `url` may receive the user's token: the portal's own host, ArcGIS Online's service hosts
  * (`*.arcgis.com`, only when the portal is ArcGIS Online), or an explicitly configured extra host.
+ *
+ * https everywhere, with the one exception the operator opts into: when the portal itself is served over plain http
+ * (a lab or intranet portal, ARCGIS_ALLOW_HTTP=1), http is accepted for those same explicitly allowed hosts. An
+ * unlisted host, and the ArcGIS Online wildcard, are still refused over http.
  */
-export function hostAllowed(url: string, portal: string, extraHosts: string[] = []): boolean {
+export function hostAllowed(url: string, portal: string, extraHosts: string[] = [],
+	options: { allowHttp?: boolean } = {}): boolean {
 	let parsed: URL;
 	let portalHost: string;
 	try {
@@ -375,9 +385,11 @@ export function hostAllowed(url: string, portal: string, extraHosts: string[] = 
 	} catch {
 		return false;
 	}
-	if (parsed.protocol !== "https:") return false;
+	const http = parsed.protocol === "http:";
+	if (parsed.protocol !== "https:" && !(http && options.allowHttp)) return false;
 	const host = parsed.hostname.toLowerCase();
 	if (host === portalHost || extraHosts.map((h) => h.toLowerCase()).includes(host)) return true;
+	if (http) return false; // ArcGIS Online's service hosts are https only
 	const online = portalHost === "arcgis.com" || portalHost.endsWith(".arcgis.com");
 	return online && (host === "arcgis.com" || host.endsWith(".arcgis.com"));
 }

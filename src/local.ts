@@ -53,6 +53,7 @@ async function main(): Promise<void> {
 
 	const cfg = configFromEnv();
 	note(`portal ${cfg.portal} · ${describe(cfg)}`);
+	if (cfg.allowHttp) note("ARCGIS_ALLOW_HTTP=1: plain http is allowed for this portal and its ARCGIS_EXTRA_HOSTS (lab or intranet only)");
 
 	const manager = new TokenManager(cfg, note);
 	const props = emptyProps(cfg);

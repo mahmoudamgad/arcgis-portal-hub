@@ -143,7 +143,8 @@ export function makeCtx(props: ArcGISProps, extraHosts: string[] = [], maxSubreq
 	 * What the portal itself says belongs to it: the owning system's host and its federated servers. Asked once per
 	 * context, and only when a request is about to be refused, so the ordinary path pays nothing for it.
 	 */
-	const hosts = new TrustedHosts(props.portal, extraHosts, props.trustedHosts ?? [], !props.isPortal);
+	const hosts = new TrustedHosts(props.portal, extraHosts, props.trustedHosts ?? [], !props.isPortal,
+		props.allowHttp === true);
 	let askedPortal = false;
 	const learnPortalHosts = async (): Promise<void> => {
 		if (askedPortal) return;

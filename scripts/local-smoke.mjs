@@ -100,7 +100,9 @@ function mockPortal() {
 
 function startServer() {
 	const child = spawn(process.execPath, [join(ROOT, "dist", "local.mjs")], {
-		env: { ...process.env, ARCGIS_PORTAL_URL: `http://127.0.0.1:${PORT}`, AUTH_MODE: "password",
+		// the mock portal is plain http on 127.0.0.1, which is exactly the lab case ARCGIS_ALLOW_HTTP is for: the flag
+		// lets the host allowlist accept http for the portal, so this script proves that path end to end
+		env: { ...process.env, ARCGIS_ALLOW_HTTP: "1", ARCGIS_PORTAL_URL: `http://127.0.0.1:${PORT}`, AUTH_MODE: "password",
 			ARCGIS_USERNAME: "local_user", ARCGIS_PASSWORD: "secret", ARCGIS_REFERER: "http://localhost:3000",
 			ARCGIS_TOKEN_EXPIRATION: "60" },
 		stdio: ["pipe", "pipe", "pipe"],

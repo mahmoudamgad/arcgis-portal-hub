@@ -29,7 +29,7 @@ export function fakeCtx(routes: Record<string, Route>, p: ArcGISProps = props) {
 		return routes[key](params);
 	};
 	// the allowlist a real call builds from the portal and what the portal reports about itself
-	const hosts = new TrustedHosts(p.portal, [], p.trustedHosts ?? []);
+	const hosts = new TrustedHosts(p.portal, [], p.trustedHosts ?? [], !p.isPortal, p.allowHttp === true);
 	const ctx: Ctx = {
 		props: p,
 		hosts,
