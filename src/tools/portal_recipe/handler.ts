@@ -27,6 +27,8 @@ export type RecipeArgs = {
 	params?: Record<string, unknown>;
 	/** Steps (0-based) the user has approved for this run, when a step asked for confirmation. */
 	confirm_steps?: number[];
+	/** The step (0-based) to start from: a resumed run does not repeat the steps before it. */
+	from?: number;
 	max_steps?: number;
 };
 
@@ -39,8 +41,11 @@ export function recipeName(name: string | undefined): string {
 	return clean.replace(/\s+/g, "-").toLowerCase();
 }
 
-/** The item that holds every recipe, created the first time one is saved. */
-export async function recipeStore(ctx: Ctx): Promise<string> {
+/**
+ * The item that holds every recipe, if the user has one. Read-only on purpose: a read action must not create it, or a
+ * deployment running MCP_READ_ONLY=1 would write on `list`.
+ */
+export async function findRecipeStore(ctx: Ctx): Promise<string | null> {
 	// The user's own content list, not search: a portal's search index lags behind a save, so searching for the item we
 	// created a minute ago finds nothing and a second store would be made (that is exactly what a live run caught).
 	const listing = await ctx.request(`${userPath(ctx)}`, { f: "json" }).catch(() => null);
@@ -52,7 +57,13 @@ export async function recipeStore(ctx: Ctx): Promise<string> {
 	}
 	const mine = candidates.find((i: any) => String(i.title ?? "").trim() === RECIPES_TITLE
 		|| (Array.isArray(i.typeKeywords) && i.typeKeywords.includes(RECIPES_KEYWORD)));
-	if (mine?.id) return String(mine.id);
+	return mine?.id ? String(mine.id) : null;
+}
+
+/** The item that holds every recipe, created the first time one is saved: only save calls this. */
+export async function recipeStore(ctx: Ctx): Promise<string> {
+	const existing = await findRecipeStore(ctx);
+	if (existing) return existing;
 	const created = await ctx.request(`${base(ctx)}/content/users/${encodeURIComponent(ctx.props.username)}/addItem`, {
 		title: RECIPES_TITLE, type: "Application", typeKeywords: RECIPES_KEYWORD, access: "private",
 		snippet: "Recipes saved by the ArcGIS Web MCP server: named sequences of tool calls.",
@@ -123,7 +134,10 @@ async function save(ctx: Ctx, args: RecipeArgs): Promise<unknown> {
 
 async function list(ctx: Ctx, args: RecipeArgs): Promise<unknown> {
 	void args;
-	const storeId = await recipeStore(ctx);
+	// a read action does not create the store: with nothing saved there is nothing to create it for, and a read-only
+	// deployment must be able to list without writing
+	const storeId = await findRecipeStore(ctx);
+	if (!storeId) return { store_item: null, count: 0, recipes: [] };
 	const res = await ctx.request(`${base(ctx)}/content/items/${storeId}/resources`, { f: "json" }).catch(() => ({ resources: [] }));
 	const names: string[] = (res?.resources ?? []).map((r: any) => String(r.resource)).filter((n: string) => n.endsWith(".json"));
 	const recipes: unknown[] = [];
@@ -137,7 +151,9 @@ async function list(ctx: Ctx, args: RecipeArgs): Promise<unknown> {
 }
 
 async function show(ctx: Ctx, args: RecipeArgs): Promise<unknown> {
-	const storeId = await recipeStore(ctx);
+	const storeId = await findRecipeStore(ctx);
+	if (!storeId) throw new ArcGISError(`No recipe named "${args.name ?? ""}": no recipes are saved in this account yet.`,
+		"not_found");
 	const recipe = await readRecipe(ctx, storeId, args.name ?? "");
 	return { store_item: storeId, ...recipe, placeholders: [...placeholdersIn(recipe.steps)] };
 }
@@ -161,14 +177,22 @@ async function runStep(ctx: Ctx, tool: ToolSpec, args: Record<string, unknown>, 
  * audit line are the tool's, not the recipe's. A step that asks for confirmation stops the run with its preview.
  */
 async function run(ctx: Ctx, args: RecipeArgs, tools: Map<string, ToolSpec>): Promise<unknown> {
-	const storeId = await recipeStore(ctx);
+	const storeId = await findRecipeStore(ctx);
+	if (!storeId) throw new ArcGISError("No recipes are saved in this account yet, so there is nothing to run. Save one first.",
+		"not_found");
 	const recipe = await readRecipe(ctx, storeId, args.name ?? "");
 	const params = args.params ?? {};
 	const approved = new Set(args.confirm_steps ?? []);
-	const limit = Math.max(1, Math.min(args.max_steps ?? recipe.steps.length, recipe.steps.length));
+	// `from` is what makes a stopped run resumable: the steps before it already ran, and running them again would repeat
+	// a create or an edit rather than continue the plan. When the caller only says which steps it approved, the run starts
+	// at the first approved step, so an approval can never re-run a write that already succeeded.
+	const from = Math.max(0, Math.min(args.from ?? (approved.size ? Math.min(...approved) : 0), recipe.steps.length - 1));
+	const remaining = recipe.steps.length - from;
+	const limit = Math.max(1, Math.min(args.max_steps ?? remaining, remaining));
 	const results: unknown[] = [];
 	let stopped: { step: number; tool: string; code: string; preview?: unknown } | null = null;
-	for (const [i, step] of recipe.steps.slice(0, limit).entries()) {
+	for (const [offset, step] of recipe.steps.slice(from, from + limit).entries()) {
+		const i = from + offset;
 		const tool = tools.get(step.tool);
 		if (!tool) {
 			results.push({ step: i, tool: step.tool, ok: false, code: "tool_not_allowed",
@@ -218,9 +242,10 @@ async function run(ctx: Ctx, args: RecipeArgs, tools: Map<string, ToolSpec>): Pr
 	audit(ctx.props, { tool: "portal_recipe", action: "run", target: recipe.name, ok: !stopped,
 		details: { steps_run: results.length, steps_ok: done, stopped_at: stopped?.step ?? null, store: storeId } });
 	return {
-		name: recipe.name, store_item: storeId, steps_total: recipe.steps.length, steps_run: results.length, steps_ok: done,
-		completed: !stopped, stopped_at: stopped?.step ?? null, results,
-		...(stopped ? { stop: stopped, resume: `portal_recipe action=run name=${recipe.name} confirm_steps=[${stopped.step}]` } : {}),
+		name: recipe.name, store_item: storeId, steps_total: recipe.steps.length, from, steps_run: results.length,
+		steps_ok: done, completed: !stopped, stopped_at: stopped?.step ?? null, results,
+		...(stopped ? { stop: stopped,
+			resume: `portal_recipe action=run name=${recipe.name} from=${stopped.step} confirm_steps=[${stopped.step}]` } : {}),
 	};
 }
 

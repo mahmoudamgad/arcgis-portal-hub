@@ -121,6 +121,48 @@ describe("portal_recipe", () => {
 		expect(run2.results[0]).toMatchObject({ ok: true });
 	});
 
+	it("a read never creates the store: list and show answer with nothing saved, and run refuses", async () => {
+		silence();
+		// no addItem route: if a read tried to create the store the fake context would fail the test outright
+		const empty = portal({ "/content/users/jdoe_gis": () => ({ items: [], folders: [] }) });
+		const list: any = await recipe(empty.ctx, { action: "list" }, REGISTRY);
+		expect(list).toMatchObject({ count: 0, recipes: [], store_item: null });
+		expect(empty.calls.some((c) => c.url.endsWith("/addItem"))).toBe(false);
+		await expect(recipe(empty.ctx, { action: "show", name: "daily" }, REGISTRY)).rejects.toMatchObject({ code: "not_found" });
+		await expect(recipe(empty.ctx, { action: "run", name: "daily" }, REGISTRY)).rejects.toMatchObject({ code: "not_found" });
+		expect(empty.calls.some((c) => c.url.endsWith("/addItem"))).toBe(false);
+	});
+
+	it("resumes at the step it stopped on, without running the steps before it again", async () => {
+		silence();
+		const three = { ...RECIPE, steps: [
+			{ tool: "portal_whoami", args: {} },
+			{ tool: "portal_item", args: { item_id: ID, action: "delete" } },
+			{ tool: "portal_search", args: { query: "{{term}}" } },
+		] };
+		const ctxFor = () => portal({
+			[`/content/items/${STORE}/resources/daily.json`]: () => JSON.stringify(three),
+			[`/content/items/${ID}`]: () => ({ id: ID, title: "Parcels", type: "Feature Service", owner: "jdoe_gis", url: SVC }),
+			[`/content/users/jdoe_gis/items/${ID}/delete`]: () => ({ success: true }),
+		});
+		const first: any = await recipe(ctxFor().ctx, { action: "run", name: "daily", params: { term: "x" } }, REGISTRY);
+		expect(first.stop).toMatchObject({ step: 1, code: "confirm_required" });
+		expect(first.resume).toContain("from=1");
+		// resuming from step 1 runs 1 and 2: the create in step 0 is not repeated, which is what the old hint did
+		const second = ctxFor();
+		const run: any = await recipe(second.ctx, { action: "run", name: "daily", params: { term: "x" }, from: 1,
+			confirm_steps: [1] }, REGISTRY);
+		expect(run).toMatchObject({ completed: true, from: 1, steps_run: 2, steps_ok: 2 });
+		expect(run.results[0]).toMatchObject({ step: 1, ok: true });
+		expect(second.calls.some((c) => c.url.endsWith("/community/self"))).toBe(false);
+		// an approval alone is enough to say where the run continues: confirm_steps=[1] never re-runs step 0
+		const third = ctxFor();
+		const resumed: any = await recipe(third.ctx, { action: "run", name: "daily", params: { term: "x" },
+			confirm_steps: [1] }, REGISTRY);
+		expect(resumed).toMatchObject({ completed: true, from: 1, steps_run: 2 });
+		expect(third.calls.some((c) => c.url.endsWith("/community/self"))).toBe(false);
+	});
+
 	it("a read-only deployment refuses a write step and stops there, and a withheld tool never runs", async () => {
 		silence();
 		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_item", args: { item_id: ID, action: "delete" } }] };
