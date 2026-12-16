@@ -56,7 +56,7 @@
 | `ARCGIS_EXTRA_HOSTS` | hosts زيادة مسموحلها بالتوكن، مفصولة بفاصلة |
 | `MAX_SUBREQUESTS` | أقصى طلبات لـArcGIS في النداء الواحد، 50 افتراضيًا |
 | `STRUCTURED_CONTENT` | `true` بيرجع `structuredContent` كمان؛ سيبها off لو الكلاينت مش محتاجها |
-| `ARCGIS_ALLOW_HTTP` | `1` بيسمح ببوابة من غير TLS، للتجارب بس |
+| `ARCGIS_ALLOW_HTTP` | `1` بيفتح allowlist صريحة لـhosts الـhttp للتجارب: البوابة والـhosts اللي بتسميها، ومفيش حاجة تانية. أي host تاني بيفضل مرفوض |
 
 على الـWorker بس: `COOKIE_ENCRYPTION_KEY` (بتشفّر توكن KV)، و`MCP_ACCESS_KEY` (لوضع `password` على الـWorker)،
 و`RESEND_API_KEY` و`CONTACT_TO` و`CONTACT_FROM` لفورم التواصل.

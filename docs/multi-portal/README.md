@@ -61,7 +61,7 @@ no config file and no flag other than `--version`.
 | `ARCGIS_EXTRA_HOSTS` | Extra hosts allowed to receive the token, comma separated |
 | `MAX_SUBREQUESTS` | Most requests to ArcGIS one call may make, 50 by default |
 | `STRUCTURED_CONTENT` | `true` also returns `structuredContent`; leave it off unless the client needs it |
-| `ARCGIS_ALLOW_HTTP` | `1` allows a portal without TLS, for a lab only |
+| `ARCGIS_ALLOW_HTTP` | `1` enables an explicit allowlist of http hosts for lab use: the portal and the hosts you name, and nothing else. Every other host is still refused |
 
 Worker only: `COOKIE_ENCRYPTION_KEY` (encrypts the KV token), `MCP_ACCESS_KEY` (for `password` mode on the
 Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form.
