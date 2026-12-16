@@ -146,7 +146,10 @@ Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form
   needs `confirm` unless its operation is on the read allowlist, and a POST needs `confirm` unless the operation
   is read-only (query, search, generateRenderer). Starting a geoprocessing job (submitJob, execute) is a write as
   well: a GET that submits work needs `confirm` like any other write, it is audited, and the answer says when a job
-  was submitted. `portal_geoprocessing` action=submit does the same with more help.
+  was submitted. `portal_geoprocessing` action=submit does the same with more help. One caveat if the server
+  sits behind a proxy that rewrites paths: the gate recognises a job submission by the `GPServer` segment in the
+  path, so a proxy that strips it (`.../rest/services/Clip/submitJob`) makes a submitJob look like a plain GET
+  and it is not gated. Do not put a path-rewriting proxy in front of this server.
 - `portal_batch` — up to 10 tool calls in one request, each reusing earlier results. Within one process.
 - `portal_recipe` — a named sequence of tool calls with {{placeholders}}: save, list, show, and run one with
   params. Every step is gated as if called directly, and a step that needs confirmation stops the run until you
