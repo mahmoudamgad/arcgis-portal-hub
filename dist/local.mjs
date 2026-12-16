@@ -43032,9 +43032,13 @@ async function scanDocuments(ctx, hits2, skip, maxItems) {
 async function dataOf(ctx, id) {
   try {
     return { data: await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" }), failed: false };
-  } catch {
-    return { data: null, failed: true };
+  } catch (error62) {
+    return { data: null, failed: !noDocument(error62) };
   }
+}
+function noDocument(error62) {
+  const message = error62 instanceof Error ? error62.message : String(error62);
+  return /does not have (a )?data|no data (document|resource)/i.test(message) || error62?.status === 404;
 }
 async function impact(ctx, args) {
   const maxItems = Math.max(1, Math.min(args.max_items ?? 25, 100));
@@ -43042,6 +43046,7 @@ async function impact(ctx, args) {
   let serviceUrl = null;
   let layerId = null;
   let title = null;
+  let targetType = null;
   if (args.layer_url) {
     const parsed = parseLayerUrl(args.layer_url);
     serviceUrl = parsed.service;
@@ -43049,11 +43054,13 @@ async function impact(ctx, args) {
     const owner = await serviceItem(ctx, serviceUrl);
     itemId = owner?.id ?? null;
     title = owner?.title ?? null;
+    targetType = owner?.type ?? null;
   }
   if (args.item_id) {
     itemId = requireId(args.item_id);
     const it = await getItem(ctx, itemId);
     title = it.title ?? null;
+    targetType = it.type ?? null;
     if (!serviceUrl && it.url) {
       try {
         const parsed = parseLayerUrl(it.url);
@@ -43082,13 +43089,15 @@ async function impact(ctx, args) {
   let truncated = false;
   const seen = /* @__PURE__ */ new Set();
   if (itemId) {
-    const own2 = await dataOf(ctx, itemId);
-    if (own2.failed) failed++;
-    if (own2.data) {
-      scanned++;
-      for (const hit of hitsIn(own2.data, 30)) {
-        const verdict = judge(hit.path, hit.key, hit.kind);
-        references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
+    if (!targetType || REFERENCING_TYPES.includes(targetType)) {
+      const own2 = await dataOf(ctx, itemId);
+      if (own2.failed) failed++;
+      if (own2.data) {
+        scanned++;
+        for (const hit of hitsIn(own2.data, 30)) {
+          const verdict = judge(hit.path, hit.key, hit.kind);
+          references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
+        }
       }
     }
     const list2 = await dependents(ctx, itemId);
@@ -43155,11 +43164,10 @@ async function impact(ctx, args) {
   const worst = references.filter((r) => r.severity === "will_break");
   const names = worst.slice(0, 3).map((r) => r.title ?? r.item_id).join(", ");
   const gaps = [];
-  if (scanned === 0) gaps.push("no item document could be read");
   if (failed) gaps.push(`${failed} item document(s) could not be read`);
   if (truncated) gaps.push(`the scan stopped at ${maxItems} item(s)`);
   const incomplete = gaps.length > 0;
-  const summary2 = references.length === 0 ? incomplete ? `No reference was found in the ${scanned} item document(s) that were read, and this is not a clean answer: ${gaps.join("; ")}. Treat the change as unverified rather than safe.` : `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no dependency. Changing it is safe as far as this report can see.` : `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, ${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.` + (incomplete ? ` Not fully checked: ${gaps.join("; ")}.` : "");
+  const summary2 = references.length === 0 ? incomplete ? `No reference was found in the ${scanned} item document(s) that were read, and nothing here proves the change is safe: ${gaps.join("; ")}. Treat it as unverified rather than safe.` : `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no dependency. Changing it is safe as far as this report can see.` : `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, ${counts.informational} informational. ${counts.will_break ? `Breaks first: ${names}. ` : ""}${scanned} item document(s) checked${truncated ? `, and the dependent list was capped at ${maxItems}` : ""}.` + (incomplete ? ` Not fully checked: ${gaps.join("; ")}.` : "");
   return {
     target: { kind, item_id: itemId, service_url: serviceUrl, layer_id: layerId, field, title },
     references,
@@ -47843,6 +47851,12 @@ async function run(ctx, args, tools) {
   const recipe2 = await readRecipe(ctx, storeId, args.name ?? "");
   const params = args.params ?? {};
   const approved = new Set(args.confirm_steps ?? []);
+  if (args.from === void 0 && approved.size > 1) {
+    throw new ArcGISError(
+      `confirm_steps=[${[...approved].join(",")}] does not say where the run stopped. Pass from=<step> as well: a resumed run must not repeat a step that already succeeded, and it must not skip one that never ran.`,
+      "bad_argument"
+    );
+  }
   const from = Math.max(0, Math.min(args.from ?? (approved.size ? Math.min(...approved) : 0), recipe2.steps.length - 1));
   const remaining = recipe2.steps.length - from;
   const limit = Math.max(1, Math.min(args.max_steps ?? remaining, remaining));
