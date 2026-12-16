@@ -38,6 +38,40 @@ describe("portal_rest", () => {
 		expect(calls.some((c) => c.url.endsWith("/stop"))).toBe(true);
 	});
 
+	it("confirms a GET that submits work, audits it, and says so in the answer", async () => {
+		const log = silence();
+		const gp = "https://services1.arcgis.com/ORG/arcgis/rest/services/Clip/GPServer/Clip";
+		const { ctx, calls } = fakeCtx({
+			"/submitJob": () => ({ jobId: "j1", jobStatus: "esriJobSubmitted" }),
+			"/execute": () => ({ results: {} }),
+			[`${SVC}/0/query`]: () => ({ features: [] }),
+		});
+		// a read-only GET is untouched: no confirm, and not one extra field in the answer
+		const read = await rest(ctx, { path: `${SVC}/0/query` });
+		expect(read).toEqual({ url: `${SVC}/0/query`, method: "GET", chars: expect.any(Number), next: null,
+			response: { features: [] } });
+		// the job is not submitted without confirm, and nothing reaches the portal
+		const refused: any = await rest(ctx, { path: `${gp}/submitJob` }).catch((e) => e);
+		expect(refused.code).toBe("confirm_required");
+		expect(String(refused.preview.url)).toContain("/submitJob");
+		expect(calls.some((c) => c.url.endsWith("/submitJob"))).toBe(false);
+		// with confirm it runs, the answer says a job was submitted, and the write is audited like any other
+		const ran = await rest(ctx, { path: `${gp}/submitJob`, confirm: true });
+		expect(ran).toMatchObject({ submitted: true, job_id: "j1", job_status: "esriJobSubmitted" });
+		const audited = log.mock.calls.map((c) => String(c[0])).filter((line) => line.includes('"submit_job"'));
+		expect(audited).toHaveLength(1);
+		expect(JSON.parse(audited[0]).audit).toMatchObject({ tool: "portal_rest", action: "submit_job", ok: true,
+			details: { operation: "submitjob", job_id: "j1" } });
+		// execute is the same gate
+		await expect(rest(ctx, { path: `${gp}/execute` })).rejects.toMatchObject({ code: "confirm_required" });
+		expect(await rest(ctx, { path: `${gp}/execute`, confirm: true })).toMatchObject({ submitted: true });
+		// and a deployment that runs read-only refuses it outright, before any request is sent
+		const before = calls.length;
+		ctx.policy = { readOnly: true, allow: null } as any;
+		await expect(rest(ctx, { path: `${gp}/submitJob`, confirm: true })).rejects.toMatchObject({ code: "read_only" });
+		expect(calls.length).toBe(before);
+	});
+
 	it("sends a picture's bytes when the file is given as base64, and refuses text and bytes together", async () => {
 		silence();
 		const addItem = `${USER}/addItem`;

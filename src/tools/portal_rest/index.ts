@@ -5,7 +5,7 @@ import { rest } from "./handler";
 export const tool = defineTool({
 	name: "portal_rest",
 	title: "Raw ArcGIS REST",
-		description: "Raw ArcGIS REST call with the user's token, for anything the other tools do not cover. A GET is a read on most endpoints, but not all: a geoprocessing task's submitJob (or execute) starts a job, and admin endpoints change state through GET (start, stop, delete), so treat those as writes. A POST to an operation that is not a read needs confirm. Prefer a specific tool when one exists.",
+		description: "Raw ArcGIS REST call with the user's token, for anything the other tools do not cover. A GET is a read on most endpoints, but not all: a geoprocessing task's submitJob (or execute) starts a job, and admin endpoints change state through GET (start, stop, delete). Those GETs need confirm and are audited, and the answer says when a job was submitted. A POST to an operation that is not a read needs confirm. Prefer a specific tool when one exists.",
 	schema: z.object({
 		path: z.string(),
 		method: z.enum(["GET", "POST"]).optional().describe("Default GET"),

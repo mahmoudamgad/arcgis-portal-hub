@@ -145,7 +145,8 @@ Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form
   everywhere: the admin endpoints change state through GET too (start, stop, delete, refresh), so an admin GET
   needs `confirm` unless its operation is on the read allowlist, and a POST needs `confirm` unless the operation
   is read-only (query, search, generateRenderer). Starting a geoprocessing job (submitJob, execute) is a write as
-  well: run it through `portal_geoprocessing` action=submit, which confirms first.
+  well: a GET that submits work needs `confirm` like any other write, it is audited, and the answer says when a job
+  was submitted. `portal_geoprocessing` action=submit does the same with more help.
 - `portal_batch` — up to 10 tool calls in one request, each reusing earlier results. Within one process.
 - `portal_recipe` — a named sequence of tool calls with {{placeholders}}: save, list, show, and run one with
   params. Every step is gated as if called directly, and a step that needs confirmation stops the run until you
@@ -218,7 +219,7 @@ Two switches the operator sets, not the model:
   callable.
 
 Both are enforced in three places on purpose: the list the client sees, the wrapper every call goes through,
-and the two tools that can reach a write without being one (`portal_rest` with a POST, `portal_batch`
+and the two tools that can reach a write without being one (`portal_rest` with a POST or a job-submitting GET, `portal_batch`
 reaching another tool). A hidden tool that can still be called is not hidden. They apply on the Worker too.
 
 ## The audit trail

@@ -425,11 +425,11 @@ export const TOOL_DOCS: ToolDoc[] = [
 		summary: "Any ArcGIS REST request with your sign-in, for what the other tools do not cover.",
 		inputs: [
 			{ name: "path", does: "Relative to your portal's sharing/rest, or a full URL on your portal or its services" },
-			{ name: "method", does: "GET (a read on most endpoints) or POST", confirm: "for POSTs that change things, and for admin GETs that do" },
+			{ name: "method", does: "GET (a read on most endpoints) or POST", confirm: "for POSTs that change things, and for GETs that submit work or change state" },
 			{ name: "file", does: "With a POST: a file sent as multipart, e.g. an item resource (ArcGIS sanitizes resources sent as text)" },
 		],
 		examples: ["Show my organization's helper services."],
-		notes: ["A GET is not always a read: a geoprocessing task's submitJob or execute starts a job over GET, and the admin endpoints (start, stop, delete, refresh) change state through GET as well."],
+		notes: ["A GET is not always a read: a geoprocessing task's submitJob or execute starts a job over GET, and the admin endpoints (start, stop, delete, refresh) change state through GET as well. Both need confirm, are audited, and the answer says when a job was submitted."],
 	},
 	{
 		name: "portal_server", category: "power",

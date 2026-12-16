@@ -2,8 +2,9 @@
  * portal_rest: raw ArcGIS REST with the signed-in user's token, for anything the other tools do not cover.
  * GET sends the token in a header and reads on most endpoints, but a GET is not always a read: a geoprocessing
  * task's submitJob (and execute) starts a job over GET, and the admin endpoints change state through GET too
- * (start, stop, delete, refresh, unregister), so an admin GET needs confirm unless its operation is on the read
- * allowlist - and a submitJob is not a read at all. POST needs confirm=true
+ * (start, stop, delete, refresh, unregister). Both are confirmed and audited like any other write: an admin GET
+ * needs confirm unless its operation is on the read allowlist, and a GET that submits work always does. POST needs
+ * confirm=true
  * unless the operation is read-only (query, search, generateRenderer, ...). The token only goes to the portal and
  * its service hosts (hostAllowed). A POST can carry a file (multipart), e.g. an item resource: ArcGIS sanitizes a
  * resource sent as `text` like HTML, a file it keeps as is. A GET of something that is not JSON (a resource file)
@@ -26,6 +27,14 @@ export const READ_ONLY_POST = new Set(["query", "search", "generaterenderer", "q
 export const READ_ONLY_GET = new Set(["info", "self", "status", "list", "services", "machines", "data", "statistics",
 	"logs", "query", "count", "reports", "usage", "licenses", "properties", "settings", "types", "permissions",
 	"versions", "manifest", "healthcheck", "system", "index", "clusters", "servers"]);
+
+/**
+ * The GET operations that submit work instead of reading it. Esri's REST reference lists GET among the methods of
+ * a geoprocessing task's submitJob, and execute runs the task; either one starts work that can edit data, spend
+ * credits and take minutes, so a GET is not a read here. The admin GETs that change state are the other case, and
+ * isAdminPath/READ_ONLY_GET above decide those.
+ */
+export const SUBMITS_WORK_GET = new Set(["submitjob", "execute"]);
 
 /** True for a path that reaches an admin endpoint: /rest/admin/..., /rest/services/.../admin, /portaladmin/... */
 export function isAdminPath(url: string): boolean {
@@ -53,7 +62,9 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 	// same read allowlists the confirm rail uses: a POST to a read operation (a long query) still works, every other
 	// POST is refused, and so is an admin GET that changes state. Refused before any request, host lookup included.
 	if (ctx.policy?.readOnly) {
-		const writes = method === "GET" ? isAdminPath(url) && !READ_ONLY_GET.has(op) : !READ_ONLY_POST.has(op);
+		const writes = method === "GET"
+			? SUBMITS_WORK_GET.has(op) || (isAdminPath(url) && !READ_ONLY_GET.has(op))
+			: !READ_ONLY_POST.has(op);
 		if (writes) {
 			throw new ArcGISError(`portal_rest ${method} to ${op} is refused: this deployment runs read-only `
 				+ "(MCP_READ_ONLY=1) and that call can change data. Nothing was sent. Reads still work, and the operator "
@@ -72,6 +83,10 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 		if (admin && !READ_ONLY_GET.has(op)) {
 			requireConfirm(args.confirm, `GET ${op} on an admin endpoint (it can change the service)`, { url, params },
 				"The admin API changes state through GET too: start, stop, delete and refresh are GETs.");
+		} else if (SUBMITS_WORK_GET.has(op)) {
+			requireConfirm(args.confirm, `GET ${op} on ${new URL(url).pathname} (it submits work, and the job can change data)`,
+				{ url, params },
+				"A geoprocessing task's submitJob (and execute) starts work over GET: it is a write, not a read.");
 		}
 		try {
 			res = await (ctx.get ?? ctx.request)(url, params);
@@ -79,7 +94,13 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 			if (!(e instanceof ArcGISError) || e.code !== "not_json" || e.body === undefined) throw e;
 			return { url, method, chars: e.body.length, next: null, raw: true, response: truncate(e.body, limit) };
 		}
-		if (admin && !READ_ONLY_GET.has(op)) audit(ctx.props, { tool: "portal_rest", action: "admin_get", target: url, ok: true });
+		if (admin && !READ_ONLY_GET.has(op)) {
+			audit(ctx.props, { tool: "portal_rest", action: "admin_get", target: url, ok: true });
+		} else if (SUBMITS_WORK_GET.has(op)) {
+			const job = res as any;
+			audit(ctx.props, { tool: "portal_rest", action: "submit_job", target: url, ok: true,
+				details: { operation: op, ...(job && typeof job === "object" && job.jobId ? { job_id: job.jobId } : {}) } });
+		}
 	} else {
 		if (!READ_ONLY_POST.has(op)) {
 			const sending = file ? { file: { name: file.name, type: file.type, bytes: file.content.length } } : {};
@@ -94,7 +115,18 @@ export async function rest(ctx: Ctx, args: { path: string; method?: "GET" | "POS
 	const body: any = res;
 	const next = body && typeof body === "object" && body.nextStart > 0 ? { start: body.nextStart }
 		: body?.exceededTransferLimit ? { resultOffset: Number(params.resultOffset ?? 0) + (body.features?.length ?? 0) } : null;
-	return { url, method, chars: text.length, next, response: text.length <= limit ? res : truncate(text, limit) };
+	const answer: Record<string, unknown> = { url, method, chars: text.length, next,
+		response: text.length <= limit ? res : truncate(text, limit) };
+	// A GET that submits work is not a read: the answer says so, next to the job the server handed back. A plain
+	// read keeps exactly the shape it had, so nothing changes for the calls that only read.
+	if (method === "GET" && SUBMITS_WORK_GET.has(op)) {
+		answer.submitted = true;
+		if (body && typeof body === "object") {
+			if (body.jobId) answer.job_id = body.jobId;
+			if (body.jobStatus) answer.job_status = body.jobStatus;
+		}
+	}
+	return answer;
 }
 
 /** The file to send: text as is, anything else as JSON; the type follows the name unless given. */
