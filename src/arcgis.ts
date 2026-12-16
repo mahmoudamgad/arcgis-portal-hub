@@ -296,8 +296,10 @@ async function parseArcGIS(res: Response, url: string, token?: string | null): P
 }
 
 /**
- * GET with the token in the `X-Esri-Authorization` header (never in the URL). REST write operations require
- * POST, so a GET cannot change anything - portal_rest relies on that.
+ * GET with the token in the `X-Esri-Authorization` header (never in the URL). Most REST writes require POST, but a
+ * GET is not always a read: a geoprocessing task's submitJob (and execute) starts a job over GET, and the admin
+ * endpoints change state through GET (start, stop, delete, refresh). portal_rest confirms an admin GET for that
+ * reason, and says in its description which GETs submit work.
  */
 export async function arcgisGet(url: string, params: Record<string, unknown>, token: string | null,
 	fetchImpl: Fetch = fetch): Promise<any> {
