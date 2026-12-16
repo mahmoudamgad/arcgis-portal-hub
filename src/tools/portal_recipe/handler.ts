@@ -183,9 +183,15 @@ async function run(ctx: Ctx, args: RecipeArgs, tools: Map<string, ToolSpec>): Pr
 	const recipe = await readRecipe(ctx, storeId, args.name ?? "");
 	const params = args.params ?? {};
 	const approved = new Set(args.confirm_steps ?? []);
+	// A cumulative approval list cannot say where the previous run stopped: guessing low re-runs a write that already
+	// succeeded, and guessing high skips a step that never ran. So the caller says where to continue.
+	if (args.from === undefined && approved.size > 1) {
+		throw new ArcGISError(`confirm_steps=[${[...approved].join(",")}] does not say where the run stopped. Pass from=<step> `
+			+ "as well: a resumed run must not repeat a step that already succeeded, and it must not skip one that never ran.",
+			"bad_argument");
+	}
 	// `from` is what makes a stopped run resumable: the steps before it already ran, and running them again would repeat
-	// a create or an edit rather than continue the plan. When the caller only says which steps it approved, the run starts
-	// at the first approved step, so an approval can never re-run a write that already succeeded.
+	// a create or an edit rather than continue the plan. One approved step with no from is that same statement.
 	const from = Math.max(0, Math.min(args.from ?? (approved.size ? Math.min(...approved) : 0), recipe.steps.length - 1));
 	const remaining = recipe.steps.length - from;
 	const limit = Math.max(1, Math.min(args.max_steps ?? remaining, remaining));

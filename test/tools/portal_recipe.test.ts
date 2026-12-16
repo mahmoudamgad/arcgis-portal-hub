@@ -163,6 +163,19 @@ describe("portal_recipe", () => {
 		expect(third.calls.some((c) => c.url.endsWith("/community/self"))).toBe(false);
 	});
 
+	it("refuses a cumulative approval list, because it does not say where the run stopped", async () => {
+		silence();
+		const { ctx, calls } = portal();
+		await expect(recipe(ctx, { action: "run", name: "daily", params: { term: "x" }, confirm_steps: [0, 1] }, REGISTRY))
+			.rejects.toMatchObject({ code: "bad_argument" });
+		// nothing ran: the refusal is before the first step
+		expect(calls.some((c) => c.url.endsWith("/community/self"))).toBe(false);
+		// with from, the same cumulative list runs only from that step
+		const resumed: any = await recipe(ctx, { action: "run", name: "daily", params: { term: "x" }, from: 1,
+			confirm_steps: [0, 1] }, REGISTRY);
+		expect(resumed).toMatchObject({ completed: true, from: 1, steps_run: 1 });
+	});
+
 	it("a read-only deployment refuses a write step and stops there, and a withheld tool never runs", async () => {
 		silence();
 		const writeRecipe = { ...RECIPE, steps: [{ tool: "portal_item", args: { item_id: ID, action: "delete" } }] };
