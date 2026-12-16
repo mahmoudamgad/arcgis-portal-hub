@@ -47866,6 +47866,9 @@ async function run(ctx, args, tools) {
   if (args.from === void 0 && last?.ok_steps?.length) {
     throw new ArcGISError(`The last run of "${recipe2.name}" stopped at step ${last.stopped_at}, and step(s) ${last.ok_steps.join(", ")} had already run. Pass from=${last.stopped_at} to continue, or from=0 to run the whole recipe again.`, "bad_argument");
   }
+  if (last && args.from !== void 0 && args.from > 0 && args.from < last.stopped_at) {
+    throw new ArcGISError(`from=${args.from} is below step ${last.stopped_at}, where the last run of "${recipe2.name}" stopped: step(s) ${args.from} to ${last.stopped_at - 1} already ran. Pass from=${last.stopped_at} to continue, or from=0 to run the whole recipe again.`, "bad_argument");
+  }
   const from = Math.max(0, Math.min(args.from ?? (approved.size ? Math.min(...approved) : 0), recipe2.steps.length - 1));
   const remaining = recipe2.steps.length - from;
   const limit = Math.max(1, Math.min(args.max_steps ?? remaining, remaining));
@@ -47952,19 +47955,28 @@ async function run(ctx, args, tools) {
     ok: !stopped,
     details: { steps_run: results.length, steps_ok: done, stopped_at: stopped?.step ?? null, store: storeId }
   });
-  if (stopped) {
-    const ok = results.filter((r) => r.ok).map((r) => r.step);
-    await addResource(
-      ctx,
-      storeId,
-      `${recipe2.name}.json`,
-      JSON.stringify(
-        { ...recipe2, last_run: { stopped_at: stopped.step, ok_steps: ok, at: (/* @__PURE__ */ new Date()).toISOString() } },
-        null,
-        2
-      ),
-      "private"
-    ).catch(() => void 0);
+  const progress = { ok: true };
+  try {
+    if (stopped) {
+      const ok = results.filter((r) => r.ok).map((r) => r.step);
+      await addResource(
+        ctx,
+        storeId,
+        `${recipe2.name}.json`,
+        JSON.stringify(
+          { ...recipe2, last_run: { stopped_at: stopped.step, ok_steps: ok, at: (/* @__PURE__ */ new Date()).toISOString() } },
+          null,
+          2
+        ),
+        "private"
+      );
+    } else if (recipe2.last_run) {
+      const { last_run: _cleared, ...rest2 } = recipe2;
+      await addResource(ctx, storeId, `${recipe2.name}.json`, JSON.stringify(rest2, null, 2), "private");
+    }
+  } catch (error62) {
+    progress.ok = false;
+    progress.error = error62 instanceof Error ? error62.message : String(error62);
   }
   return {
     name: recipe2.name,
@@ -47979,7 +47991,8 @@ async function run(ctx, args, tools) {
     ...stopped ? {
       stop: stopped,
       resume: `portal_recipe action=run name=${recipe2.name} from=${stopped.step} confirm_steps=[${stopped.step}]`
-    } : {}
+    } : {},
+    ...progress.ok ? {} : { resume_state_error: `The run's progress was not saved (${progress.error}), so the next run cannot tell which steps already ran. The recipe item is ${storeId}: check it before running this again.` }
   };
 }
 async function recipe(ctx, args, tools) {
