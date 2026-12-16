@@ -79,6 +79,32 @@ describe("portal_impact", () => {
 		expect(String(scan[0].params.q)).toContain("access:shared");
 	});
 
+	it("does not count a service's missing data document as a failed read", async () => {
+		silence();
+		// a hosted feature service has no data document at all: the portal answers "Item does not have data"
+		const { ctx, calls } = portal({
+			[`/content/items/${ID}/data`]: () => { throw new Error("Item does not have data. (https://www.arcgis.com)"); },
+			[`/content/items/${ID}/dependencies/listDependentsTo`]: () => ({ list: [] }),
+			"/search": () => ({ results: [], total: 0 }),
+		});
+		const report = await impact(ctx, { item_id: ID, field: "PARCEL_ID" });
+		expect(report.checked.failed).toBe(0);
+		// the service's own document is not even asked for: it cannot have one
+		expect(calls.some((c) => c.url.endsWith(`/content/items/${ID}/data`))).toBe(false);
+		// and a complete scan that found nothing reads as an answer, not as a warning
+		expect(report.summary).not.toContain("could not be read");
+		expect(report.summary).toContain("Nothing references this field");
+		// the two facts are said once each: a real failure is not also called "nothing was read"
+		const failing = portal({
+			[`/content/items/${ID}/dependencies/listDependentsTo`]: () => ({ list: [{ id: MAP, title: "Parcels map", type: "Web Map" }] }),
+			[`/content/items/${MAP}/data`]: () => { throw new Error("read failed"); },
+			"/search": () => ({ results: [], total: 0 }),
+		});
+		const broken = await impact(failing.ctx, { item_id: ID });
+		expect(broken.summary).toContain("1 item document(s) could not be read");
+		expect(broken.summary).not.toContain("no item document was read");
+	});
+
 	it("never calls a change safe when the scan could not read everything", async () => {
 		silence();
 		// a dependent whose document cannot be read: an empty reference list is not evidence of anything

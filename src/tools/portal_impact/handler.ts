@@ -255,9 +255,20 @@ async function scanDocuments(ctx: Ctx, hits: (document: unknown) => { path: stri
 async function dataOf(ctx: Ctx, id: string): Promise<{ data: unknown | null; failed: boolean }> {
 	try {
 		return { data: await ctx.request(`${base(ctx)}/content/items/${id}/data`, { f: "json" }), failed: false };
-	} catch {
-		return { data: null, failed: true };
+	} catch (error) {
+		return { data: null, failed: !noDocument(error) };
 	}
+}
+
+/**
+ * An item with no data resource answers "Item does not have data" (a hosted feature service has none at all). That is
+ * an answer about the item, not a read that failed - counting it as a failure made every field change on a hosted layer
+ * read as unverified, which is the same as never warning at all.
+ */
+export function noDocument(error: unknown): boolean {
+	const message = error instanceof Error ? error.message : String(error);
+	return /does not have (a )?data|no data (document|resource)/i.test(message)
+		|| (error as { status?: number } | null)?.status === 404;
 }
 
 export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> {
@@ -266,6 +277,7 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 	let serviceUrl: string | null = null;
 	let layerId: number | null = null;
 	let title: string | null = null;
+	let targetType: string | null = null;
 	if (args.layer_url) {
 		const parsed = parseLayerUrl(args.layer_url);
 		serviceUrl = parsed.service;
@@ -273,11 +285,13 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 		const owner = await serviceItem(ctx, serviceUrl);
 		itemId = owner?.id ?? null;
 		title = owner?.title ?? null;
+		targetType = owner?.type ?? null;
 	}
 	if (args.item_id) {
 		itemId = requireId(args.item_id);
 		const it = await getItem(ctx, itemId);
 		title = it.title ?? null;
+		targetType = it.type ?? null;
 		if (!serviceUrl && it.url) {
 			try {
 				const parsed = parseLayerUrl(it.url);
@@ -313,14 +327,17 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 	const seen = new Set<string>();
 
 	if (itemId) {
-		// the target's own document: a field is used by its own layer as much as by anyone else
-		const own = await dataOf(ctx, itemId);
-		if (own.failed) failed++;
-		if (own.data) {
-			scanned++;
-			for (const hit of hitsIn(own.data, 30)) {
-				const verdict = judge(hit.path, hit.key, hit.kind);
-				references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
+		// the target's own document: a field is used by its own layer as much as by anyone else. A type that never has a
+		// data document is not read at all, rather than read and counted as a failure.
+		if (!targetType || REFERENCING_TYPES.includes(targetType)) {
+			const own = await dataOf(ctx, itemId);
+			if (own.failed) failed++;
+			if (own.data) {
+				scanned++;
+				for (const hit of hitsIn(own.data, 30)) {
+					const verdict = judge(hit.path, hit.key, hit.kind);
+					references.push({ item_id: itemId, title, type: null, owner: null, path: hit.path, ...verdict });
+				}
 			}
 		}
 		const list = await dependents(ctx, itemId);
@@ -378,15 +395,17 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 	const worst = references.filter((r) => r.severity === "will_break");
 	const names = worst.slice(0, 3).map((r) => r.title ?? r.item_id).join(", ");
 	// what the report could not look at is part of the answer: an empty list from an incomplete scan is not "safe"
+	// a read that failed and a scan that stopped early are what make an answer incomplete. A search that found nothing to
+	// read is a complete answer about a portal with nothing in it, and calling that unverified is how a warning gets
+	// ignored - the same harm as the false "safe" it replaced.
 	const gaps: string[] = [];
-	if (scanned === 0) gaps.push("no item document could be read");
 	if (failed) gaps.push(`${failed} item document(s) could not be read`);
 	if (truncated) gaps.push(`the scan stopped at ${maxItems} item(s)`);
 	const incomplete = gaps.length > 0;
 	const summary = references.length === 0
 		? (incomplete
-			? `No reference was found in the ${scanned} item document(s) that were read, and this is not a clean answer: `
-				+ `${gaps.join("; ")}. Treat the change as unverified rather than safe.`
+			? `No reference was found in the ${scanned} item document(s) that were read, and nothing here proves the change is `
+				+ `safe: ${gaps.join("; ")}. Treat it as unverified rather than safe.`
 			: `Nothing references this ${kind} in the portal: ${scanned} item document(s) checked, and the portal records no `
 				+ "dependency. Changing it is safe as far as this report can see.")
 		: `${items} item(s) reference this ${kind}: ${counts.will_break} will break, ${counts.will_degrade} will degrade, `
