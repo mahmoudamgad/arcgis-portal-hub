@@ -187,11 +187,18 @@ export function findFieldReferences(document: unknown, field: string, target: Fi
 }
 
 /** The dependents the portal records, and the item card for each: the portal's own answer to "what uses this". */
-async function dependents(ctx: Ctx, itemId: string): Promise<{ id: string; title: string | null; type: string | null;
-	owner: string | null }[]> {
-	const res = await ctx.request(`${base(ctx)}/content/items/${itemId}/dependencies/listDependentsTo`).catch(() => null);
-	const list: any[] = res?.list ?? [];
-	return list.map((d: any) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null, owner: d.owner ?? null }));
+async function dependents(ctx: Ctx, itemId: string): Promise<{ list: { id: string; title: string | null;
+	type: string | null; owner: string | null }[]; failed: boolean }> {
+	// A dependency read that failed is not "no dependents": the same rule as dataOf, because the portal's own record is
+	// the other half of the answer and losing it quietly is how a report ends up saying "safe" about nothing.
+	try {
+		const res = await ctx.request(`${base(ctx)}/content/items/${itemId}/dependencies/listDependentsTo`);
+		const list: any[] = res?.list ?? [];
+		return { failed: false, list: list.map((d: any) => ({ id: String(d.id), title: d.title ?? null, type: d.type ?? null,
+			owner: d.owner ?? null })) };
+	} catch {
+		return { list: [], failed: true };
+	}
 }
 
 /** The item types whose documents name a layer: the ones a change to a layer breaks first. */
@@ -340,7 +347,9 @@ export async function impact(ctx: Ctx, args: ImpactArgs): Promise<ImpactReport> 
 				}
 			}
 		}
-		const list = await dependents(ctx, itemId);
+		const found = await dependents(ctx, itemId);
+		if (found.failed) failed++;
+		const list = found.list;
 		truncated = list.length > maxItems;
 		for (const dependent of list.slice(0, maxItems)) {
 			const key = dependent.id;

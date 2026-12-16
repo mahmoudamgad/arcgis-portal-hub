@@ -105,6 +105,19 @@ describe("portal_impact", () => {
 		expect(broken.summary).not.toContain("no item document was read");
 	});
 
+	it("counts a failed dependency read instead of reading it as no dependents", async () => {
+		silence();
+		// the portal's own record is half the answer: a 500 on it is not "nothing depends on this"
+		const { ctx } = portal({
+			[`/content/items/${ID}/dependencies/listDependentsTo`]: () => { throw new Error("HTTP 500 (dependency index)"); },
+			"/search": () => ({ results: [], total: 0 }),
+		});
+		const report = await impact(ctx, { item_id: ID });
+		expect(report.checked.failed).toBe(1);
+		expect(report.summary).not.toContain("Changing it is safe");
+		expect(report.summary).toContain("1 item document(s) could not be read");
+	});
+
 	it("never calls a change safe when the scan could not read everything", async () => {
 		silence();
 		// a dependent whose document cannot be read: an empty reference list is not evidence of anything
