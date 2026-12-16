@@ -48092,6 +48092,9 @@ var READ_ONLY_GET = /* @__PURE__ */ new Set([
   "servers"
 ]);
 var SUBMITS_WORK_GET = /* @__PURE__ */ new Set(["submitjob", "execute"]);
+function isGpTask(url2) {
+  return /(^|\/)gpserver(\/|$)/i.test(new URL(url2).pathname);
+}
 function isAdminPath(url2) {
   return /(^|\/)(portaladmin|admin)(\/|$)/i.test(new URL(url2).pathname);
 }
@@ -48107,8 +48110,9 @@ async function rest(ctx, args) {
   if (!args.path) throw new ArcGISError("path is required (e.g. portals/self, or a .../FeatureServer/0 URL).", "bad_argument");
   const url2 = restUrl(ctx.props.portal, args.path);
   const op = operationOf(url2);
+  const submits = method === "GET" && SUBMITS_WORK_GET.has(op) && isGpTask(url2);
   if (ctx.policy?.readOnly) {
-    const writes = method === "GET" ? SUBMITS_WORK_GET.has(op) || isAdminPath(url2) && !READ_ONLY_GET.has(op) : !READ_ONLY_POST.has(op);
+    const writes = method === "GET" ? submits || isAdminPath(url2) && !READ_ONLY_GET.has(op) : !READ_ONLY_POST.has(op);
     if (writes) {
       throw new ArcGISError(`portal_rest ${method} to ${op} is refused: this deployment runs read-only (MCP_READ_ONLY=1) and that call can change data. Nothing was sent. Reads still work, and the operator can lift the switch.`, "read_only");
     }
@@ -48128,7 +48132,7 @@ async function rest(ctx, args) {
         { url: url2, params },
         "The admin API changes state through GET too: start, stop, delete and refresh are GETs."
       );
-    } else if (SUBMITS_WORK_GET.has(op)) {
+    } else if (submits) {
       requireConfirm(
         args.confirm,
         `GET ${op} on ${new URL(url2).pathname} (it submits work, and the job can change data)`,
@@ -48144,7 +48148,7 @@ async function rest(ctx, args) {
     }
     if (admin && !READ_ONLY_GET.has(op)) {
       audit(ctx.props, { tool: "portal_rest", action: "admin_get", target: url2, ok: true });
-    } else if (SUBMITS_WORK_GET.has(op)) {
+    } else if (submits) {
       const job = res;
       audit(ctx.props, {
         tool: "portal_rest",
@@ -48174,7 +48178,7 @@ async function rest(ctx, args) {
     next,
     response: text2.length <= limit ? res : truncate(text2, limit)
   };
-  if (method === "GET" && SUBMITS_WORK_GET.has(op)) {
+  if (submits) {
     answer.submitted = true;
     if (body && typeof body === "object") {
       if (body.jobId) answer.job_id = body.jobId;
