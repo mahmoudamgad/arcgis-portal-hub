@@ -15,6 +15,9 @@
  *   MCP_AUDIT_FILE      append one JSON line per call and per write to this file (rotated)
  *   MCP_AUDIT_MAX_BYTES / MCP_AUDIT_MAX_FILES   rotation size (default 10 MiB) and how many files to keep (5)
  *   MCP_HTTP_TOKEN      serve Streamable HTTP on MCP_HTTP_HOST:MCP_HTTP_PORT (default 127.0.0.1:8787), /mcp + /health
+ *   MCP_HTTP_ALLOWED_HOSTS   comma-separated host[:port] values a proxy or tunnel sends; the bind address, loopback and
+ *                       this machine's own name are always accepted
+ *   MCP_HTTP_MAX_BODY_BYTES  largest request body accepted (default 4 MiB)
  *
  * stdout carries the MCP protocol; every log line goes to stderr.
  */
@@ -94,16 +97,17 @@ async function main(): Promise<void> {
 			extraHosts: cfg.extraHosts,
 			maxSubrequests: cfg.maxSubrequests ?? DEFAULT_MAX_SUBREQUESTS,
 			structured: cfg.structured,
+			maxBodyBytes: http.maxBodyBytes,
 			// every request signs in (or renews) first, so a server that started before the portal was reachable recovers
 			props: () => ({ props, ensureFresh: () => currentToken(manager, props) }),
-			allowedHosts: [http.host, `127.0.0.1:${http.port}`, `localhost:${http.port}`,
-				...[`${http.host}:${http.port}`]],
+			allowedHosts: http.allowedHosts,
 		});
 		await new Promise<void>((resolve, reject) => {
 			server.once("error", reject);
 			server.listen(http.port, http.host, () => resolve());
 		});
 		note(`MCP ready on http://${http.host}:${http.port}/mcp (health: /health, bearer token required)`);
+		note(`Host headers accepted: ${http.allowedHosts.join(", ")}`);
 		return;
 	}
 

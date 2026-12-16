@@ -39,10 +39,17 @@ so nothing is exposed by accident:</p>
 <pre><code>export MCP_HTTP_TOKEN="$(openssl rand -hex 32)"   # required, at least 16 characters
 export MCP_HTTP_HOST=0.0.0.0                      # default 127.0.0.1
 export MCP_HTTP_PORT=8787                         # default 8787
+export MCP_HTTP_ALLOWED_HOSTS=gis.example.com:8787  # the name clients (or a proxy) send, when it is not this machine's
 export MCP_READ_ONLY=1                            # optional: reads only
 export MCP_AUDIT_FILE=/var/log/arcgis/audit.log   # optional: the audit trail on disk
 node dist/local.mjs</code></pre>
 <ul>
+  <li><code>Host</code> headers are checked, port included, against the bind address, loopback and this machine's own
+  name. Bind to <code>0.0.0.0</code> and clients will send the name they use for the host, so list it in
+  <code>MCP_HTTP_ALLOWED_HOSTS</code> (or put the reverse proxy's name there) - otherwise the server refuses the request
+  with <code>403 Invalid Host header</code>, which is the DNS-rebinding guard doing its job.</li>
+  <li>Request bodies are capped at 4 MiB (<code>MCP_HTTP_MAX_BODY_BYTES</code>); a larger one is answered with
+  <code>413</code> and never buffered.</li>
   <li><code>POST /mcp</code> speaks MCP (Streamable HTTP) and needs <code>Authorization: Bearer $MCP_HTTP_TOKEN</code>.
   Without it, or with the wrong token, the answer is <code>401</code> and no tool call runs.</li>
   <li><code>GET /health</code> answers without a token: <code>{"status":"ok","version":"...","read_only":true,"tools":21}</code>.
@@ -102,6 +109,9 @@ run it with an env file. The image needs no registry and no internet at run time
   how many rotated files to keep (default 5).</td></tr>
   <tr><td><code>MCP_HTTP_TOKEN</code> / <code>MCP_HTTP_HOST</code> / <code>MCP_HTTP_PORT</code></td><td>The HTTP mode:
   bearer token, bind address and port.</td></tr>
+  <tr><td><code>MCP_HTTP_ALLOWED_HOSTS</code></td><td>Comma-separated <code>host[:port]</code> values a client or proxy
+  sends in the <code>Host</code> header; the bind address, loopback and this machine's name are always accepted.</td></tr>
+  <tr><td><code>MCP_HTTP_MAX_BODY_BYTES</code></td><td>Largest request body accepted (default 4 MiB).</td></tr>
 </table>
 <p>The two switches are enforced in three places on purpose: the list the client sees, the wrapper every call goes
 through, and the two tools that can reach a write without being one. A hidden tool that can still be called is not

@@ -4,16 +4,16 @@
  */
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
-import { createHttpServer, httpConfigFromEnv, type HttpOptions } from "../src/local/http";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { allowedHostsFor, createHttpServer, httpConfigFromEnv, type HttpOptions } from "../src/local/http";
 import { OPEN_POLICY, type ToolPolicy } from "../src/tools/policy";
 import { props } from "./helpers";
 
 const TOKEN = "test-token-0123456789abcdef";
 const servers: Server[] = [];
 
-async function serve(policy: ToolPolicy = OPEN_POLICY): Promise<string> {
-	const options: HttpOptions = { token: TOKEN, policy, props: () => ({ props, ensureFresh: async () => {} }) };
+async function serve(policy: ToolPolicy = OPEN_POLICY, extra: Partial<HttpOptions> = {}): Promise<string> {
+	const options: HttpOptions = { token: TOKEN, policy, props: () => ({ props, ensureFresh: async () => {} }), ...extra };
 	const server = createHttpServer(options);
 	servers.push(server);
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -91,12 +91,54 @@ describe("the HTTP server", () => {
 		expect(response.status).toBe(404);
 	});
 
+	it("answers a body over the cap with 413 instead of buffering it", async () => {
+		const url = await serve(OPEN_POLICY, { maxBodyBytes: 1024 });
+		const response = await fetch(`${url}/mcp`, { method: "POST",
+			headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
+			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { pad: "x".repeat(4000) } }) });
+		expect(response.status).toBe(413);
+	expect((await response.json() as any).error).toBe("payload_too_large");
+	});
+
+	it("answers 500 without the internal error text, and writes the detail to the operator's log", async () => {
+		const written: string[] = [];
+		const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: any) => { written.push(String(chunk)); return true; });
+		try {
+			const url = await serve(OPEN_POLICY, { props: () => { throw new Error("SECRET-INTERNAL-DETAIL"); } });
+			const response = await fetch(`${url}/mcp`, { method: "POST",
+				headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
+				body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+			expect(response.status).toBe(500);
+			const text = await response.text();
+			expect(text).not.toContain("SECRET-INTERNAL-DETAIL");
+			expect(text).toContain("internal_error");
+			expect(written.join("")).toContain("SECRET-INTERNAL-DETAIL");
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
+	it("accepts the bind address, loopback, this machine's name and MCP_HTTP_ALLOWED_HOSTS as Host headers", () => {
+		const hosts = allowedHostsFor("0.0.0.0", 8787, ["gis.example.com:8787"], "build-box");
+		expect(hosts).toContain("127.0.0.1:8787");
+		expect(hosts).toContain("build-box:8787");
+		expect(hosts).toContain("gis.example.com:8787");
+		const cfg = httpConfigFromEnv({ MCP_HTTP_TOKEN: TOKEN, MCP_HTTP_HOST: "0.0.0.0", MCP_HTTP_PORT: "8787",
+			MCP_HTTP_ALLOWED_HOSTS: "gis.example.com:8787" });
+		expect(cfg.allowedHosts).toContain("gis.example.com:8787");
+		expect(cfg.allowedHosts).toContain("0.0.0.0:8787");
+		expect(cfg.maxBodyBytes).toBeGreaterThan(1024);
+	});
+
 	it("HTTP mode refuses to start without a real token", () => {
 		expect(() => httpConfigFromEnv({})).toThrow(/MCP_HTTP_TOKEN is required/);
 		expect(() => httpConfigFromEnv({ MCP_HTTP_TOKEN: "short" })).toThrow(/at least 16/);
 		expect(() => httpConfigFromEnv({ MCP_HTTP_TOKEN: TOKEN, MCP_HTTP_PORT: "eighty" })).toThrow(/port number/);
-		expect(httpConfigFromEnv({ MCP_HTTP_TOKEN: TOKEN })).toEqual({ host: "127.0.0.1", port: 8787, token: TOKEN });
+		expect(() => httpConfigFromEnv({ MCP_HTTP_TOKEN: TOKEN, MCP_HTTP_MAX_BODY_BYTES: "10" })).toThrow(/MCP_HTTP_MAX_BODY_BYTES/);
+		const loopback = httpConfigFromEnv({ MCP_HTTP_TOKEN: TOKEN });
+		expect(loopback).toMatchObject({ host: "127.0.0.1", port: 8787, token: TOKEN });
+		expect(loopback.allowedHosts).toContain("127.0.0.1:8787");
 		expect(httpConfigFromEnv({ MCP_HTTP_TOKEN: TOKEN, MCP_HTTP_HOST: "0.0.0.0", MCP_HTTP_PORT: "9000" }))
-			.toEqual({ host: "0.0.0.0", port: 9000, token: TOKEN });
+			.toMatchObject({ host: "0.0.0.0", port: 9000, token: TOKEN });
 	});
 });
