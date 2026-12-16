@@ -44,6 +44,8 @@ export type HealthReport = {
 export type HealthArgs = { stale_days?: number; max_items?: number; max_checks?: number; include?: string[] };
 
 const SEARCH_PAGE = 100;
+const MEMBER_PAGE = 100;
+const MEMBER_CAP = 10_000;
 const CREDIT_TYPES = new Set(["Geocoding Service", "Geoprocessing Service", "GeoAnalysis Service", "Geoprocessing Sample"]);
 
 /** One page of a search, with the fields this report needs; a page that fails is an error the caller can act on. */
@@ -57,13 +59,37 @@ async function search(ctx: Ctx, q: string, num: number, start = 1): Promise<any[
 async function scan(ctx: Ctx, maxItems: number): Promise<{ items: any[]; truncated: boolean }> {
 	const items: any[] = [];
 	let start = 1;
+	// Scoped to the organization: an unqualified search answers with worldwide public content on ArcGIS Online (the
+	// branch's own end-to-end notes say so), and a health report about this org must not score other orgs' items.
+	const query = `${ctx.props.orgId ? `orgid:${ctx.props.orgId} ` : ""}-type:"Code Attachment"`;
 	for (;;) {
-		const page = await search(ctx, "-type:\"Code Attachment\"", Math.min(SEARCH_PAGE, maxItems - items.length), start);
+		const page = await search(ctx, query, Math.min(SEARCH_PAGE, maxItems - items.length), start);
 		items.push(...page);
 		if (page.length < SEARCH_PAGE || items.length >= maxItems) break;
 		start += page.length;
 	}
 	return { items: items.slice(0, maxItems), truncated: items.length >= maxItems };
+}
+
+/**
+ * The org's members, paged to the end. The portal answers a page at a time; asking for one page of 1,000 called every
+ * member past that page "no longer a member", which is a finding about a person. The cap is said out loud when reached.
+ */
+async function memberList(ctx: Ctx): Promise<{ usernames: Set<string>; complete: boolean }> {
+	const usernames = new Set<string>();
+	let start = 1;
+	for (;;) {
+		const page = await ctx.request(`${base(ctx)}/portals/self/users`, { f: "json", num: MEMBER_PAGE, start });
+		if (page?.error) {
+			throw new ArcGISError(`The portal refused the member list: ${page.error.message ?? JSON.stringify(page.error)}`,
+				"members_failed");
+		}
+		const users: any[] = page?.users ?? [];
+		for (const user of users) usernames.add(String(user.username).toLowerCase());
+		if (users.length < MEMBER_PAGE) return { usernames, complete: true };
+		if (usernames.size >= MEMBER_CAP) return { usernames, complete: false };
+		start += users.length;
+	}
 }
 
 /** A service that answers with an error object is broken; one that does not answer at all is broken too. */
@@ -206,17 +232,17 @@ export async function health(ctx: Ctx, args: HealthArgs): Promise<HealthReport> 
 
 	// 6. Owner left the org: needs the member list, which needs an administrator. Without it the area says so.
 	if (want("owner_left")) {
-		const members = await ctx.request(`${base(ctx)}/portals/self/users`, { f: "json", num: 1000 }).catch((e: unknown) => e);
-		if (members instanceof Error || members?.error) {
+		const listed = await memberList(ctx).catch((e: unknown) => e as Error);
+		if (listed instanceof Error) {
 			areas.push({ id: "owner_left", name: "Items whose owner left the org", checked: false, findings: [], score: null,
 				note: "not checked: the member list needs an administrator account" });
 		} else {
-			const usernames = new Set<string>((members?.users ?? []).map((u: any) => String(u.username).toLowerCase()));
-			const findings: Finding[] = items.filter((i) => i.owner && !usernames.has(String(i.owner).toLowerCase()))
+			const findings: Finding[] = items.filter((i) => i.owner && !listed.usernames.has(String(i.owner).toLowerCase()))
 				.map((item) => ({ item_id: item.id, title: item.title ?? null, type: item.type ?? null, owner: item.owner ?? null,
 					severity: "medium" as Severity, why: "its owner is not a member of this organization any more" }));
 			areas.push({ id: "owner_left", name: "Items whose owner left the org", checked: true, findings,
-				score: scoreOf(findings, Math.max(items.length, 1)) });
+				score: scoreOf(findings, Math.max(items.length, 1)),
+				...(listed.complete ? {} : { note: `the member list was read up to ${listed.usernames.size} members` }) });
 		}
 	}
 

@@ -23,7 +23,9 @@
 <a href="terms.html">Terms</a></nav><main>
 <h1>Portal health</h1>
 <p class="lead"><code>portal_health</code> produces the report a GIS manager takes into a review: what is exposed, what is
-rotting, what is broken, what costs money, what is duplicated, and what belongs to nobody. It is read-only.</p>
+rotting, what is broken, what costs money, what is duplicated, and what belongs to nobody. It is read-only. The scan is
+scoped to the signed-in user's organization (<code>orgid:</code>), so the report is about this portal's content and not
+about whatever else ArcGIS Online would answer with.</p>
 
 <h2>What it measures</h2>
 <table>
@@ -45,7 +47,8 @@ rotting, what is broken, what costs money, what is duplicated, and what belongs 
   <td>Grouped from the scan; every member of the group is listed with the group's ids, because two "Parcels" may be a
   copy or a deliberate pair.</td></tr>
   <tr><td><code>owner_left</code></td><td>Items whose owner is not a member any more</td>
-  <td>Owners are checked against the org's member list. Without an administrator the area is <em>not checked</em> and says
+  <td>Owners are checked against the org's member list, read page by page to the end (up to 10,000 members, and the area
+  says so when it stops there). Without an administrator the area is <em>not checked</em> and says
   so - it is never scored as if it were clean.</td></tr>
 </table>
 

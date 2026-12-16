@@ -98,6 +98,32 @@ describe("portal_health", () => {
 		expect(noAdmin.areas[0].note).toContain("administrator");
 	});
 
+	it("reads the member list to the end, so a member on a later page is not called an ex-employee", async () => {
+		silence();
+		// 250 members, 100 to a page: an owner on page 3 is a member
+		const members = Array.from({ length: 250 }, (_, i) => ({ username: `user${i}` }));
+		const { ctx, calls } = portal({
+			"/search": () => ({ results: [item({ id: "f".repeat(32), title: "Later", owner: "user240" })], total: 1 }),
+			"/portals/self/users": (params: Record<string, unknown>) => {
+					const start = Number(params.start ?? 1);
+					return { users: members.slice(start - 1, start - 1 + Number(params.num ?? 100)) };
+				},
+		});
+		const report = await health(ctx, { include: ["owner_left"] });
+		expect(report.areas[0].checked).toBe(true);
+		expect(report.areas[0].findings).toEqual([]);
+		expect(calls.filter((c) => c.url.endsWith("/portals/self/users"))).toHaveLength(3);
+	});
+
+	it("scopes the content scan to the organization", async () => {
+		silence();
+		const { ctx, calls } = portal();
+		await health(ctx, { include: ["stale"] });
+		const search = calls.filter((c) => c.url.endsWith("/search"));
+		expect(search.length).toBeGreaterThan(0);
+		expect(String(search[0].params.q)).toContain("orgid:ORG");
+	});
+
 	it("gives one report with a score per area and a summary a person can read", async () => {
 		silence();
 		const { ctx } = portal();
