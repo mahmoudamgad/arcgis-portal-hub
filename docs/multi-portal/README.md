@@ -29,8 +29,9 @@ the server never sees a password in `token` or `oauth` mode.
    in `~/.arcgis-web-mcp`. On the Worker, `src/auth` with `@cloudflare/workers-oauth-provider` makes the
    Worker an OAuth server for the MCP client and an OAuth client of ArcGIS; the ArcGIS tokens live
    encrypted in the grant props.
-3. **Transport layer**: `serveStdio` in `dist/local.mjs` for the local server, or HTTP on the Worker at
-   `/mcp` with `/authorize` and `/callback`, rate limited to 120 requests a minute per user.
+3. **Transport layer**: `serveStdio` in `dist/local.mjs` for the local server, Streamable HTTP on plain
+   Node when `MCP_HTTP_TOKEN` is set (`src/local/http.ts`), or HTTP on the Worker at `/mcp` with
+   `/authorize` and `/callback`, rate limited to 120 requests a minute per user.
 
 ## Sign-in modes
 
@@ -62,6 +63,14 @@ no config file and no flag other than `--version`.
 | `MAX_SUBREQUESTS` | Most requests to ArcGIS one call may make, 50 by default |
 | `STRUCTURED_CONTENT` | `true` also returns `structuredContent`; leave it off unless the client needs it |
 | `ARCGIS_ALLOW_HTTP` | `1` enables an explicit allowlist of http hosts for lab use: the portal and the hosts you name, and nothing else. Every other host is still refused |
+| `MCP_HTTP_HOST`, `MCP_HTTP_PORT` | Where the plain-Node HTTP server listens, 127.0.0.1:8787 by default. Setting either one, or `MCP_HTTP_TOKEN`, serves the tools over HTTP instead of stdio |
+| `MCP_HTTP_TOKEN` | The bearer token every `/mcp` request must carry. Required to serve HTTP at all |
+| `MCP_HTTP_ALLOWED_HOSTS` | Host headers the HTTP server accepts, for the name a proxy, tunnel or load balancer sends |
+| `MCP_HTTP_MAX_BODY_BYTES` | Largest request body accepted, 4 MiB by default |
+| `MCP_READ_ONLY` | `1` refuses every call that can change data, before anything is sent |
+| `MCP_TOOLS` | Comma-separated allowlist of tool names; the rest are neither listed nor callable |
+| `MCP_AUDIT_FILE` | Append one JSON line per tool call and one per write to this file |
+| `MCP_AUDIT_MAX_BYTES`, `MCP_AUDIT_MAX_FILES` | When the audit file rotates (10 MiB) and how many rotated files are kept (5) |
 
 Worker only: `COOKIE_ENCRYPTION_KEY` (encrypts the KV token), `MCP_ACCESS_KEY` (for `password` mode on the
 Worker), and `RESEND_API_KEY`, `CONTACT_TO`, `CONTACT_FROM` for the contact form.
@@ -171,6 +180,57 @@ npx wrangler secret put MCP_ACCESS_KEY
 
 Change the Worker name and remove the committed KV namespace id before the first deploy into your own
 account. The portal goes in `ARCGIS_PORTAL_URL` inside `wrangler.jsonc`.
+
+## Serving it over HTTP instead of stdio
+
+Setting `MCP_HTTP_TOKEN`, or `MCP_HTTP_HOST` / `MCP_HTTP_PORT`, moves the same server off stdio and onto
+Streamable HTTP on plain Node: no Cloudflare, no proxy, no second build.
+
+```bash
+ARCGIS_PORTAL_URL=https://gis.example.com/portal \
+AUTH_MODE=token ARCGIS_TOKEN=<token> \
+MCP_HTTP_TOKEN=<a long random string> \
+MCP_HTTP_HOST=0.0.0.0 MCP_HTTP_PORT=8787 \
+node dist/local.mjs
+```
+
+- `/mcp` needs `Authorization: Bearer <MCP_HTTP_TOKEN>`. Without it the answer is a bare 401, with no detail
+  about why.
+- `/health` answers without a token: status, version, whether the deployment is read-only, and how many tools
+  it exposes, so a container probe can use it.
+- Stateless on purpose: every request gets its own server and transport, so two clients cannot share a
+  session and a restart leaves no half-open state behind.
+- `MCP_HTTP_ALLOWED_HOSTS` lists the Host headers accepted, which is what stops a DNS-rebinding request. It
+  defaults to the bind address, so with `MCP_HTTP_HOST=0.0.0.0` add the name your proxy or tunnel sends.
+- `MCP_HTTP_MAX_BODY_BYTES` caps a request body, 4 MiB by default. A larger one is answered 413 and never
+  buffered.
+- Every request signs in, or renews, before the tool runs, so a server that started before the portal was
+  reachable recovers on its own.
+
+## Read-only, and a tool allowlist
+
+Two switches the operator sets, not the model:
+
+- `MCP_READ_ONLY=1` (also `true`, `yes`, `on`) refuses every call that can change data, before anything is
+  sent. It works per action, not per tool: a tool that both reads and writes stays listed with only its read
+  actions, so reading stays whole and writing is impossible.
+- `MCP_TOOLS=portal_search,portal_item,...` exposes only the tools you name. The rest are neither listed nor
+  callable.
+
+Both are enforced in three places on purpose: the list the client sees, the wrapper every call goes through,
+and the two tools that can reach a write without being one (`portal_rest` with a POST, `portal_batch`
+reaching another tool). A hidden tool that can still be called is not hidden. They apply on the Worker too.
+
+## The audit trail
+
+With `MCP_AUDIT_FILE` set, the server appends one JSON line per tool call and one per write to that file:
+who, which tool and action, whether it worked, how long it took, how many requests to ArcGIS it made. Never a
+token, never the arguments.
+
+The file rotates. `MCP_AUDIT_MAX_BYTES` (10 MiB by default) is the size that triggers it and
+`MCP_AUDIT_MAX_FILES` (5) is how many rotated files are kept, oldest dropped; a single line larger than the
+limit is still written whole. When the file cannot be written the line still reaches the console and the
+reason is said once: an audit record is never dropped, and never allowed to fail the call it describes.
 
 ## More than one portal at a time
 

@@ -25,7 +25,8 @@
 2. **طبقة الدخول**: محليًا `src/local/auth.ts` فيها الطرق التلاتة وكاش توكن OAuth في `~/.arcgis-web-mcp`. على
    الـWorker، `src/auth` مع `@cloudflare/workers-oauth-provider` بتخلي الـWorker OAuth server للكلاينت وOAuth client
    لـArcGIS، وتوكنات ArcGIS بتتخزن مشفرة في props الـgrant.
-3. **طبقة النقل**: `serveStdio` في `dist/local.mjs` للسيرفر المحلي، أو HTTP على الـWorker عند `/mcp` مع `/authorize`
+3. **طبقة النقل**: `serveStdio` في `dist/local.mjs` للسيرفر المحلي، أو Streamable HTTP على Node عادي لما
+   `MCP_HTTP_TOKEN` يتظبط (`src/local/http.ts`)، أو HTTP على الـWorker عند `/mcp` مع `/authorize`
    و`/callback`، بحد 120 طلب في الدقيقة لكل مستخدم.
 
 ## طرق الدخول
@@ -57,6 +58,14 @@
 | `MAX_SUBREQUESTS` | أقصى طلبات لـArcGIS في النداء الواحد، 50 افتراضيًا |
 | `STRUCTURED_CONTENT` | `true` بيرجع `structuredContent` كمان؛ سيبها off لو الكلاينت مش محتاجها |
 | `ARCGIS_ALLOW_HTTP` | `1` بيفتح allowlist صريحة لـhosts الـhttp للتجارب: البوابة والـhosts اللي بتسميها، ومفيش حاجة تانية. أي host تاني بيفضل مرفوض |
+| `MCP_HTTP_HOST`، `MCP_HTTP_PORT` | عنوان وبورت سيرفر الـHTTP على Node عادي، 127.0.0.1:8787 افتراضيًا. أي واحد فيهم أو `MCP_HTTP_TOKEN` بيخلي الأدوات تتقدم على HTTP بدل stdio |
+| `MCP_HTTP_TOKEN` | التوكن اللي كل طلب على `/mcp` لازم يبعته. لازم لتشغيل وضع HTTP أصلًا |
+| `MCP_HTTP_ALLOWED_HOSTS` | هيدرات الـHost اللي السيرفر بيقبلها، للاسم اللي بيبعته بروكسي أو tunnel أو load balancer |
+| `MCP_HTTP_MAX_BODY_BYTES` | أقصى حجم body مقبول، 4 ميجا افتراضيًا |
+| `MCP_READ_ONLY` | `1` بيرفض أي نداء ممكن يغيّر داتا قبل ما يتبعت أي حاجة |
+| `MCP_TOOLS` | allowlist بأسماء الأدوات مفصولة بفاصلة؛ الباقي مش بيتعرض ومش بيتنادى |
+| `MCP_AUDIT_FILE` | يضيف سطر JSON لكل نداء ولكل كتابة في الملف ده |
+| `MCP_AUDIT_MAX_BYTES`، `MCP_AUDIT_MAX_FILES` | إمتى ملف الـaudit بيتلف (10 ميجا) وكام ملف بيتحفظ (5) |
 
 على الـWorker بس: `COOKIE_ENCRYPTION_KEY` (بتشفّر توكن KV)، و`MCP_ACCESS_KEY` (لوضع `password` على الـWorker)،
 و`RESEND_API_KEY` و`CONTACT_TO` و`CONTACT_FROM` لفورم التواصل.
@@ -152,6 +161,51 @@ npx wrangler secret put MCP_ACCESS_KEY
 
 غيّر اسم الـWorker وامسح KV namespace id الموجود قبل أول نشر في حسابك. البوابة بتتحط في `ARCGIS_PORTAL_URL` جوه
 `wrangler.jsonc`.
+
+## التقديم على HTTP بدل stdio
+
+لو ظبطت `MCP_HTTP_TOKEN`، أو `MCP_HTTP_HOST` و`MCP_HTTP_PORT`، نفس السيرفر بيقوم من stdio ويشتغل Streamable HTTP
+على Node عادي: من غير Cloudflare ومن غير بروكسي ومن غير build تاني.
+
+```bash
+ARCGIS_PORTAL_URL=https://gis.example.com/portal \
+AUTH_MODE=token ARCGIS_TOKEN=<token> \
+MCP_HTTP_TOKEN=<نص عشوائي طويل> \
+MCP_HTTP_HOST=0.0.0.0 MCP_HTTP_PORT=8787 \
+node dist/local.mjs
+```
+
+- `/mcp` محتاج `Authorization: Bearer <MCP_HTTP_TOKEN>`. من غيره الرد 401 من غير أي تفصيل عن السبب.
+- `/health` بيرد من غير توكن: الحالة والإصدار وهل النشر read-only وكام أداة معروضة، فـprobe بتاع الكونتينر يقدر
+  يستخدمه.
+- من غير حالة بالتصميم: كل طلب بياخد سيرفر وtransport لوحده، فمفيش عميلين يتشاركوا جلسة، وإعادة التشغيل مابتسيبش
+  حالة نص مفتوحة.
+- `MCP_HTTP_ALLOWED_HOSTS` هي هيدرات الـHost المقبولة، وهي اللي بتمنع طلب DNS rebinding. الافتراضي عنوان الـbind،
+  فلو `MCP_HTTP_HOST=0.0.0.0` ضيف الاسم اللي البروكسي أو الـtunnel بيبعته.
+- `MCP_HTTP_MAX_BODY_BYTES` بيحدد أقصى body، 4 ميجا افتراضيًا. الأكبر بيرجع 413 ومابيتخزنش في الذاكرة.
+- كل طلب بيسجّل الدخول أو بيجدد قبل ما الأداة تشتغل، فسيرفر قام قبل ما البوابة تبقى متاحة بيرجع لوحده.
+
+## وضع القراءة بس، وallowlist للأدوات
+
+مفتاحين بيظبطهم المشغّل مش الموديل:
+
+- `MCP_READ_ONLY=1` (وكمان `true` و`yes` و`on`) بيرفض أي نداء ممكن يغيّر داتا قبل ما يتبعت أي حاجة. الشغل
+  بالـaction مش بالأداة: الأداة اللي بتقرا وبتكتب بتفضل معروضة بأكشنات القراءة بس، فالقراءة تفضل كاملة والكتابة
+  مستحيلة.
+- `MCP_TOOLS=portal_search,portal_item,...` بيعرض الأدوات اللي بتسميها بس. الباقي مش بيتعرض ومش بيتنادى.
+
+الاتنين مطبّقين في تلات حتت بالتصميم: القايمة اللي الكلاينت بيشوفها، والغلاف اللي كل نداء بيعدي منه، والأداتين
+اللي ممكن توصل لكتابة من غير ما يبقوا كتابة (`portal_rest` بـPOST، و`portal_batch` وهو بينادي أداة تانية). أداة
+مخفية لكن ممكن تتنادى مش مخفية. والاتنين شغالين على الـWorker كمان.
+
+## سجل الـaudit
+
+لو `MCP_AUDIT_FILE` متظبط، السيرفر بيضيف سطر JSON لكل نداء أداة ولكل كتابة في الملف ده: مين، وأنهي أداة وأكشن،
+ونجح ولا لأ، وكام استغرق، وكام طلب لـArcGIS عمل. من غير توكنز ومن غير وسائط النداء.
+
+الملف بيتلف. `MCP_AUDIT_MAX_BYTES` (10 ميجا افتراضيًا) هو الحجم اللي بيلف عنده، و`MCP_AUDIT_MAX_FILES` (5) هو عدد
+الملفات اللي بتتحفظ والأقدم بيتشال؛ والسطر الأكبر من الحد بيتكتب كامل برضه. ولو الملف ماقدرش يتكتب، السطر بيوصل
+للـconsole والسبب بيتقال مرة واحدة: سجل الـaudit مابيتشالش أبدًا، ومابيسمحش إنه يفشّل النداء اللي بيوصفه.
 
 ## أكتر من بورتال في نفس الوقت
 
