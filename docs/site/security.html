@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security model - ArcGIS Web MCP</title><meta name="description" content="Where the ArcGIS token lives, why it is not sent anywhere else, exactly what the audit log records, what is masked and what is not.">
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<nav><a class="brand" href="index.html">ArcGIS Web MCP</a><span class="ver">v0.10.0 &middot; docs</span>
+<a href="index.html">Overview</a>
+<a href="install.html">Install and register</a>
+<a href="configuration.html">Configuration</a>
+<a href="tools.html">Tools</a>
+<a href="safe-change.html">Safe change</a>
+<a href="portal-health.html">Portal health</a>
+<a href="recipes.html">Recipes</a>
+<a href="dashboards.html">Build a dashboard</a>
+<a href="profile.html">Portal profile</a>
+<a href="compatibility.html">Version compatibility</a>
+<a href="troubleshooting.html">Troubleshooting</a>
+<a href="limitations.html">Known limitations</a>
+<a href="server-admin.html">Server administration</a>
+<a href="geoprocessing.html">Geoprocessing</a>
+<a href="self-hosting.html">Self-hosting</a>
+<a href="data-handling.html">Data handling</a>
+<a href="security.html" class="on">Security</a>
+<a href="privacy.html">Privacy</a>
+<a href="terms.html">Terms</a></nav><main>
+<h1>Security model</h1>
+<p class="lead">Where your ArcGIS token lives, the three checks that keep it from being sent anywhere else, exactly what
+the audit log writes, what is masked, and what this server does not protect against. Every statement here was read out
+of the code in this repository; each section names the file it comes from, so you can check it rather than take it.</p>
+
+<h2>1. The token</h2>
+<p>One ArcGIS token per session, kept the way <a href="data-handling.html">Data handling</a> describes: in memory for
+<code>AUTH_MODE=password</code> and <code>AUTH_MODE=token</code>, in <code>~/.arcgis-web-mcp/</code> with mode
+<code>0600</code> for the local server's <code>AUTH_MODE=oauth</code>, in the Worker's OAuth grant for its OAuth mode,
+and in <code>OAUTH_KV</code> encrypted with AES-GCM under a key derived (HKDF-SHA256) from
+<code>COOKIE_ENCRYPTION_KEY</code> for the Worker's password mode (<code>src/auth/password.ts</code>; without that secret
+the Worker refuses to store a token at all rather than keep one in the clear).</p>
+
+<h3>It is sent only to hosts the portal itself names</h3>
+<p><code>src/tools/shared/hosts.ts</code> decides, per request, whether the token may travel. It may go to:</p>
+<ul>
+  <li>the portal's own host, always;</li>
+  <li>the owning system's host, read from <code>/sharing/rest/info</code> (<code>authInfo.owningSystemUrl</code>), and the
+  federated servers the portal lists in <code>/portals/self/servers</code>;</li>
+  <li>hosts the operator named in <code>ARCGIS_EXTRA_HOSTS</code>;</li>
+  <li>on ArcGIS Online only, <code>services*.arcgis.com</code> - on that platform every organization's hosted services
+  live there, so it is the organization's own service host. On an Enterprise portal that wildcard does not apply: the
+  token goes only where that portal points.</li>
+</ul>
+<p>Everything else is refused, over http and https alike, with an error naming the host that was asked for and the hosts
+that are trusted in this session (<code>refuseHost</code>). Plain <code>http</code> is accepted only when the operator
+declares a lab or intranet portal with <code>ARCGIS_ALLOW_HTTP=1</code>, and then only for those same hosts. An item's
+<code>url</code> is data, not a trust decision: reading an item never adds its host to the allowlist
+(<code>src/tools/shared/lookup.ts</code>, <code>trustItemHost</code>), so a public item that points somewhere else cannot
+make the server send your token there.</p>
+
+<h3>It is scrubbed out of everything that leaves</h3>
+<p><code>src/arcgis.ts</code> (<code>scrub</code>, <code>redactSecrets</code>, <code>displayUrl</code>) and
+<code>src/tools/shared/mcp.ts</code> (<code>envelope</code>) remove secrets from results and errors before a client sees
+them: the access and refresh token values of this session, any <code>name=value</code> or <code>"name": "value"</code>
+whose name is a secret (<code>password</code>, <code>client_secret</code>, <code>token</code>, <code>api_key</code>,
+<code>session_id</code>, ...), <code>Bearer</code>/<code>Basic</code> credentials, and JWTs anywhere in the text. An
+error shows the URL without its query string, so ids and tokens in a query never reach the transcript, and a response
+body is quoted up to 500 characters. A confirmation preview is scrubbed the same way
+(<code>src/tools/shared/safety.ts</code>, <code>requireConfirm</code>), because a preview of a <code>generateToken</code>
+call would otherwise carry the password into the model's transcript.</p>
+
+<h3>It never reaches the model, and the HTTP edge has its own key</h3>
+<p>The token is not part of a tool result, a tool description or a log line. In HTTP mode
+(<code>src/local/http.ts</code>) <code>/mcp</code> requires <code>Authorization: Bearer &lt;MCP_HTTP_TOKEN&gt;</code>,
+compared in constant time, and a wrong token gets a 401 that says nothing else; <code>/health</code> answers without a
+token and says only the version, whether the deployment is read-only, and how many tools it lists. Request bodies are
+capped (4 MiB by default), and the Host header is checked against the names this deployment answers to, which is the
+DNS-rebinding guard. The Worker's <code>MCP_ACCESS_KEY</code> plays that role in password mode.</p>
+
+<h2>2. The audit log</h2>
+<p>Two kinds of line, one JSON object per line, written by <code>src/tools/shared/safety.ts</code>:</p>
+<ul>
+  <li><b><code>call</code></b> - one per tool call: <code>time</code>, <code>user</code>, <code>portal</code>,
+  <code>tool</code>, <code>action</code>, <code>ok</code>, <code>code</code> (the failure code when it failed),
+  <code>duration_ms</code>, <code>requests</code> (how many requests to ArcGIS the call made) and, when it failed,
+  <code>error</code>. It records no arguments.</li>
+  <li><b><code>audit</code></b> - one per write: <code>time</code>, <code>user</code>, <code>portal</code>,
+  <code>tool</code>, <code>action</code>, <code>target</code>, <code>ok</code> and, for some writes, <code>details</code>
+  (a before/after of a capability change, the users added to a group, the format and output item of an export).</li>
+</ul>
+<p>A call the MCP layer itself refuses - an arguments mismatch, a tool this deployment does not expose - is recorded too
+(<code>src/tools/index.ts</code>, <code>auditLayerRejections</code>), so an attempt leaves a trace. For an arguments
+mismatch the line names the field paths that did not match and never their values
+(<code>validationSummary</code>).</p>
+<p>Where the lines go: the console (Workers Logs, <code>wrangler tail</code>, or the container's stderr) by default, or a
+file when <code>MCP_AUDIT_FILE</code> is set. The file sink (<code>src/local/audit.ts</code>) appends synchronously, so
+the record is on disk before the response leaves; it creates the file with mode <code>0600</code>, rotates at 10 MiB and
+keeps 5 files by default (<code>MCP_AUDIT_MAX_BYTES</code>, <code>MCP_AUDIT_MAX_FILES</code>), and when it cannot write
+it says so once and prints the line to the console instead. A line is never dropped and never fails the call it
+describes.</p>
+
+<h2>3. What is masked, and what is not</h2>
+<p>Masked, as described in section 1: token and refresh-token values, secret-named fields and <code>name=value</code>
+pairs, <code>Bearer</code>/<code>Basic</code> credentials, JWTs, and the query string of a URL in an error.</p>
+<p>Not masked, because the server has no way to know it is sensitive, and you should assume it is visible:</p>
+<ul>
+  <li><b>Names, titles and ids.</b> Item titles, item ids, layer and field names, group titles, usernames, folder names
+  and hostnames appear in tool results - and, for a write, in the audit line's <code>target</code> and
+  <code>details</code> (a recipe's name, a folder's name, the title of a published item, the usernames added to a
+  group).</li>
+  <li><b>What you asked for.</b> A <code>where</code> clause, a search string, a list of fields or an item id can appear
+  in a result, and the arguments of a call are visible to the MCP client and the model even though the audit leaves them
+  out.</li>
+  <li><b>Feature data.</b> Attributes a query returns - owner names, addresses, values - are returned as the portal sent
+  them. There is no field-level redaction; if a column must not reach the model, do not query it.</li>
+  <li><b>Counts and structure.</b> How many items exist, what is public, what nobody has touched: that is what
+  <code>portal_audit</code> is for, and it is not treated as secret.</li>
+</ul>
+<p>Who can read the audit: whoever runs the deployment. In a Worker that is the Cloudflare account (Workers Logs); for
+the local server it is the file's owner and anyone who can read that directory. Treat the audit as an operator record,
+not as a private one.</p>
+
+<h2>4. What this does not protect against</h2>
+<ul>
+  <li><b>The portal itself.</b> Every tool call is a request to your portal, made with your token: the portal logs it,
+  and the portal's own administrators can see it. This server cannot change that.</li>
+  <li><b>A compromised machine or a stolen credential.</b> The local server's OAuth cache is protected by the file mode
+  and your account; a process running as you can read it. A stolen <code>MCP_HTTP_TOKEN</code> is a working key to that
+  endpoint.</li>
+  <li><b>Plain HTTP.</b> Without a TLS-terminating proxy in front, the bearer token and the portal token travel in the
+  clear. The server refuses a password or token sign-in over plain http unless <code>ARCGIS_ALLOW_HTTP=1</code> says the
+  portal is a lab.</li>
+  <li><b>The client and the model.</b> What a tool returns goes to the model that asked for it. That is described on
+  <a href="data-handling.html">Data handling</a>; this page does not change it.</li>
+  <li><b>What a write does.</b> The confirmation rail makes an irreversible, bulk, public or credit-spending write come
+  back with a preview until it is repeated with <code>confirm=true</code>, and every write is audited - but once it is
+  confirmed, the write happens. There is no undo beyond what the portal offers (recycle bin, item resources, the
+  <code>portal_change</code> undo where a field change was recorded).</li>
+  <li><b>Read-only is a switch, not a sandbox.</b> <code>MCP_READ_ONLY=1</code> refuses every write action before it is
+  sent, and <code>MCP_TOOLS</code> hides tools; both are enforced in three places (the tool list, the wrapper, and the
+  tools that can reach a write), but they are configuration. A deployment that does not set them is not read-only.</li>
+</ul>
+
+<h2>5. Checking it yourself</h2>
+<p>The claims above are covered by tests you can run: <code>test/scrub.test.ts</code> (what leaves in an error),
+<code>test/hosts.test.ts</code> (which host may receive the token), <code>test/audit-file.test.ts</code> (rotation, mode
+and the console fallback), <code>test/http.test.ts</code> (the bearer check, <code>/health</code>, the body cap),
+<code>test/auth-password.test.ts</code> (the encrypted KV token) and <code>test/demo.test.ts</code> (the demo cannot
+reach a host that is not its own). <code>npm test</code> runs them all. To read the code instead, start at
+<code>src/arcgis.ts</code> (<code>scrub</code>, <code>redactSecrets</code>), <code>src/tools/shared/hosts.ts</code>,
+<code>src/tools/shared/safety.ts</code> and <code>src/local/audit.ts</code>.</p>
+
+<h2>6. Reporting a vulnerability</h2>
+<p>See <a href="https://github.com/mahmoudamgad/arcgis-portal-hub/blob/main/SECURITY.md">SECURITY.md</a> in the repository:
+a private report through GitHub's Security tab, not a public issue. Please do not test against a portal or an account you
+do not own.</p>
+<footer>ArcGIS Web MCP v0.10.0. Built and maintained by Mahmoud Amgad.
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>
