@@ -13,7 +13,7 @@ const CLOSURES = "c3d4e5f60718293a4b5c6d7e8f011223";
 
 describe("the demo fetch", () => {
 	it("answers the sample portal's own endpoints", async () => {
-		const self = await (await demoFetch(`${DEMO_PORTAL}/sharing/rest/portals/self`)).json();
+		const self = await (await demoFetch(`${DEMO_PORTAL}/sharing/rest/portals/self`)).json() as any;
 		expect(self.isPortal).toBe(true);
 		expect(self.currentVersion).toBe("11.5");
 	});

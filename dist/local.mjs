@@ -35692,6 +35692,9 @@ Audience: ${a.audience}` : ""}
 });
 
 // src/arcgis.ts
+function setDefaultFetch(next) {
+  activeFetch = next ?? ((input2, init) => fetch(input2, init));
+}
 async function withTimeout(url2, ms, send2) {
   try {
     return await send2(AbortSignal.timeout(ms));
@@ -35730,7 +35733,7 @@ function errorCode(code) {
   if (code === 429) return "rate_limited";
   return "arcgis_error";
 }
-async function arcgisRequest(url2, params, token, fetchImpl = fetch) {
+async function arcgisRequest(url2, params, token, fetchImpl = activeFetch) {
   const form = new URLSearchParams({ f: "json" });
   for (const [key, value] of Object.entries(params)) {
     if (value === void 0 || value === null || value === "") continue;
@@ -35820,7 +35823,7 @@ async function parseArcGIS(res, url2, token) {
   }
   return body2;
 }
-async function arcgisGet(url2, params, token, fetchImpl = fetch) {
+async function arcgisGet(url2, params, token, fetchImpl = activeFetch) {
   const u = new URL(url2);
   u.searchParams.set("f", "json");
   for (const [key, value] of Object.entries(params)) {
@@ -35834,7 +35837,7 @@ async function arcgisGet(url2, params, token, fetchImpl = fetch) {
     { redirect: "manual", method: "GET", headers, signal }
   ), url2, token));
 }
-async function arcgisUpload(url2, params, file2, token, fetchImpl = fetch) {
+async function arcgisUpload(url2, params, file2, token, fetchImpl = activeFetch) {
   const form = new FormData();
   form.set("f", "json");
   for (const [key, value] of Object.entries(params)) {
@@ -35848,7 +35851,7 @@ async function arcgisUpload(url2, params, file2, token, fetchImpl = fetch) {
     { redirect: "manual", method: "POST", body: form, signal }
   ), url2, token));
 }
-async function hubApi(url2, method, body2, token, fetchImpl = fetch) {
+async function hubApi(url2, method, body2, token, fetchImpl = activeFetch) {
   return withTimeout(url2, REQUEST_TIMEOUT_MS, async (signal) => {
     const res = await fetchImpl(url2, {
       method,
@@ -35908,7 +35911,7 @@ function scrub(text2, ...secrets) {
   for (const s of secrets) if (s && s.length >= 8) out = out.split(s).join("***");
   return out.replace(new RegExp(`(${SECRET_KEY}=)[^&\\s"',}]+`, "gi"), "$1***").replace(new RegExp(`("${SECRET_KEY}"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, "gi"), '$1"***"').replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 ***").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{5,}/g, "***");
 }
-var ArcGISError, REQUEST_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, ERROR_BODY_CHARS, SECRET_KEY;
+var ArcGISError, activeFetch, REQUEST_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, ERROR_BODY_CHARS, SECRET_KEY;
 var init_arcgis = __esm({
   "src/arcgis.ts"() {
     "use strict";
@@ -35926,6 +35929,7 @@ var init_arcgis = __esm({
       body;
       auth;
     };
+    activeFetch = (input2, init) => fetch(input2, init);
     REQUEST_TIMEOUT_MS = 3e4;
     UPLOAD_TIMEOUT_MS = 9e4;
     ERROR_BODY_CHARS = 500;
@@ -50970,7 +50974,7 @@ var init_dataset = __esm({
     DEMO_SERVICES = {
       Parcels: { name: "Parcels", description: "County parcel fabric (sample data)", capabilities: "Query,Extract", layers: [PARCELS] },
       StreetLights: { name: "StreetLights", description: "Street light inventory (sample data)", capabilities: "Query,Extract", layers: [STREET_LIGHTS] },
-      RoadClosures: { name: "RoadClosures", description: "Road closures reported by public works (sample data)", capabilities: "Query,Extract", layers: [ROAD_CLOSURES] }
+      RoadClosures: { name: "RoadClosures", description: "Road closures reported by public works (sample data)", capabilities: "Query,Create,Update,Delete,Uploads,Editing", layers: [ROAD_CLOSURES] }
     };
     T = (iso2) => Date.parse(iso2);
     DEMO_ITEMS = [
@@ -52101,21 +52105,21 @@ var init_page = __esm({
   }
 });
 
-// src/demo/server.ts
-var server_exports = {};
-__export(server_exports, {
-  DEMO_POLICY: () => DEMO_POLICY,
-  DEMO_PROPS: () => DEMO_PROPS,
-  DEMO_TOOLS: () => DEMO_TOOLS,
-  createDemoServer: () => createDemoServer,
-  invokeDemoTool: () => invokeDemoTool,
-  startDemo: () => startDemo
-});
-import { createServer as createServer3 } from "node:http";
+// src/demo/tools.ts
+function installDemoData() {
+  if (installed) return;
+  installed = true;
+  setDefaultFetch(demoFetch);
+}
 async function invokeDemoTool(name, args) {
+  installDemoData();
   const tool28 = TOOLS.find((t) => t.name === name);
   if (!tool28) {
-    return { ok: false, error: `'${name}' is not part of the demo. It answers: ${DEMO_TOOLS.join(", ")}.`, code: "unknown_tool" };
+    return {
+      ok: false,
+      error: `'${name}' is not part of the demo. It answers: ${DEMO_TOOLS.join(", ")}.`,
+      code: "unknown_tool"
+    };
   }
   const props = { ...DEMO_PROPS };
   const ctx = makeCtx(props, [], 50, { policy: DEMO_POLICY });
@@ -52134,6 +52138,54 @@ async function invokeDemoTool(name, args) {
   });
   return result;
 }
+var DEMO_TOOLS, DEMO_POLICY, DEMO_PROPS, installed;
+var init_tools2 = __esm({
+  "src/demo/tools.ts"() {
+    "use strict";
+    init_arcgis();
+    init_tools();
+    init_policy();
+    init_context();
+    init_mcp();
+    init_safety();
+    init_dataset();
+    init_fetch();
+    DEMO_TOOLS = [
+      "portal_whoami",
+      "portal_search",
+      "portal_item",
+      "portal_layer_read",
+      "portal_audit",
+      "portal_groups"
+    ];
+    DEMO_POLICY = { readOnly: true, allow: DEMO_TOOLS };
+    DEMO_PROPS = {
+      username: DEMO_USER,
+      fullName: "Dana Whitfield",
+      role: "org_publisher",
+      orgId: DEMO_ORG_ID,
+      orgName: "Riverside County GIS (sample)",
+      isPortal: true,
+      portal: DEMO_PORTAL,
+      accessToken: "demo-token-not-a-real-token",
+      refreshToken: null,
+      expiresAt: Number.MAX_SAFE_INTEGER
+    };
+    installed = false;
+  }
+});
+
+// src/demo/server.ts
+var server_exports = {};
+__export(server_exports, {
+  DEMO_POLICY: () => DEMO_POLICY,
+  DEMO_PROPS: () => DEMO_PROPS,
+  DEMO_TOOLS: () => DEMO_TOOLS,
+  createDemoServer: () => createDemoServer,
+  invokeDemoTool: () => invokeDemoTool,
+  startDemo: () => startDemo
+});
+import { createServer as createServer3 } from "node:http";
 function allowed(address) {
   const now = Date.now();
   const entry = hits2.get(address);
@@ -52263,6 +52315,7 @@ async function startDemo(env2) {
   const host = String(env2.MCP_HTTP_HOST ?? "").trim() || "127.0.0.1";
   const port = Number(env2.MCP_HTTP_PORT ?? 8787);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`MCP_HTTP_PORT must be a port number (got "${env2.MCP_HTTP_PORT}").`);
+  installDemoData();
   installDemoFetch();
   const extra = String(env2.MCP_HTTP_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
   const server = createDemoServer({ host, port, allowedHosts: [...extra, host, "localhost", "127.0.0.1"] });
@@ -52274,7 +52327,7 @@ async function startDemo(env2) {
 `);
   return { host, port };
 }
-var DEMO_TOOLS, DEMO_POLICY, DEMO_PROPS, LIMIT_PER_MINUTE, hits2, MAX_BODY, MCP_INSTRUCTIONS_FOR_DEMO;
+var LIMIT_PER_MINUTE, hits2, MAX_BODY, MCP_INSTRUCTIONS_FOR_DEMO;
 var init_server2 = __esm({
   "src/demo/server.ts"() {
     "use strict";
@@ -52282,34 +52335,10 @@ var init_server2 = __esm({
     init_identity();
     init_prompts();
     init_tools();
-    init_policy();
-    init_context();
-    init_mcp();
-    init_safety();
-    init_dataset();
     init_fetch();
     init_page();
-    DEMO_TOOLS = [
-      "portal_whoami",
-      "portal_search",
-      "portal_item",
-      "portal_layer_read",
-      "portal_audit",
-      "portal_groups"
-    ];
-    DEMO_POLICY = { readOnly: true, allow: DEMO_TOOLS };
-    DEMO_PROPS = {
-      username: DEMO_USER,
-      fullName: "Dana Whitfield",
-      role: "org_publisher",
-      orgId: DEMO_ORG_ID,
-      orgName: "Riverside County GIS (sample)",
-      isPortal: true,
-      portal: DEMO_PORTAL,
-      accessToken: "demo-token-not-a-real-token",
-      refreshToken: null,
-      expiresAt: Number.MAX_SAFE_INTEGER
-    };
+    init_tools2();
+    init_tools2();
     LIMIT_PER_MINUTE = 120;
     hits2 = /* @__PURE__ */ new Map();
     MAX_BODY = 256 * 1024;

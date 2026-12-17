@@ -8,48 +8,15 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { McpServer, WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
-import type { ArcGISProps } from "../arcgis";
 import { MCP_SERVER_INFO, VERSION } from "../pages/identity";
 import { registerPrompts } from "../prompts";
-import { registerTools, TOOLS } from "../tools";
-import { assertExposed, type ToolPolicy } from "../tools/policy";
-import { makeCtx } from "../tools/shared/context";
-import { envelope, type Envelope } from "../tools/shared/mcp";
-import { logCall } from "../tools/shared/safety";
-import { DEMO_ORG_ID, DEMO_PORTAL, DEMO_USER } from "./dataset";
+import { registerTools } from "../tools";
 import { installDemoFetch } from "./fetch";
 import { demoPage } from "./page";
+import { DEMO_POLICY, DEMO_PROPS, DEMO_TOOLS, installDemoData, invokeDemoTool } from "./tools";
 
-/** The tools the demo exposes: reads only, and only ones the sample dataset can answer. */
-export const DEMO_TOOLS = ["portal_whoami", "portal_search", "portal_item", "portal_layer_read", "portal_audit",
-	"portal_groups"];
-
-export const DEMO_POLICY: ToolPolicy = { readOnly: true, allow: DEMO_TOOLS };
-
-/** The signed-in user the demo acts as. Not a real account, and the token is never sent anywhere: the fetch ignores it. */
-export const DEMO_PROPS: ArcGISProps = {
-	username: DEMO_USER, fullName: "Dana Whitfield", role: "org_publisher", orgId: DEMO_ORG_ID,
-	orgName: "Riverside County GIS (sample)", isPortal: true, portal: DEMO_PORTAL,
-	accessToken: "demo-token-not-a-real-token", refreshToken: null, expiresAt: Number.MAX_SAFE_INTEGER,
-};
-
-/** One tool call against the sample portal, through the same policy and envelope the MCP path uses. */
-export async function invokeDemoTool(name: string, args: unknown): Promise<Envelope> {
-	const tool = TOOLS.find((t) => t.name === name);
-	if (!tool) {
-		return { ok: false, error: `'${name}' is not part of the demo. It answers: ${DEMO_TOOLS.join(", ")}.`, code: "unknown_tool" };
-	}
-	const props: ArcGISProps = { ...DEMO_PROPS };
-	const ctx = makeCtx(props, [], 50, { policy: DEMO_POLICY });
-	const started = Date.now();
-	const result = await envelope(props, () => {
-		assertExposed(tool, DEMO_POLICY, args);
-		return tool.handle(ctx, args as any);
-	});
-	logCall(props, { tool: tool.name, action: typeof (args as any)?.action === "string" ? (args as any).action : null, ok: result.ok,
-		code: result.ok ? null : result.code, duration_ms: Date.now() - started, requests: ctx.budget?.used ?? 0 });
-	return result;
-}
+// the tool surface lives in ./tools so the Worker entry can use it without the Node server
+export { DEMO_POLICY, DEMO_PROPS, DEMO_TOOLS, invokeDemoTool } from "./tools";
 
 /** 120 requests a minute per address: enough for a person trying it, not enough to be a load test. */
 const LIMIT_PER_MINUTE = 120;
@@ -176,6 +143,7 @@ export async function startDemo(env: Record<string, string | undefined>): Promis
 	const host = String(env.MCP_HTTP_HOST ?? "").trim() || "127.0.0.1";
 	const port = Number(env.MCP_HTTP_PORT ?? 8787);
 	if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`MCP_HTTP_PORT must be a port number (got "${env.MCP_HTTP_PORT}").`);
+	installDemoData();
 	installDemoFetch();
 	const extra = String(env.MCP_HTTP_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 	const server = createDemoServer({ host, port, allowedHosts: [...extra, host, "localhost", "127.0.0.1"] });
