@@ -1,7 +1,7 @@
 # ArcGIS Web MCP
 
 An MCP server for **ArcGIS Online** and **ArcGIS Enterprise**. Your MCP client (Claude Code, VS Code, Cursor, or any MCP
-client) gets 27 tools that search, edit, publish and build apps as **you**: every call runs with your own ArcGIS
+client) gets 31 tools that search, edit, publish and build apps as **you**: every call runs with your own ArcGIS
 sign-in, and the server never sees your password.
 
 **Documentation: https://mahmoudamgad.github.io/arcgis-portal-hub/** — the full site: install, configuration, every
@@ -32,6 +32,30 @@ claude mcp add arcgis-portal \
 A portal on an intranet or behind a VPN: run the server on a machine that can see it. The Cloudflare Worker path stays
 as a second option for portals reachable from the internet.
 
+## Install from npm
+
+The package is published as **`arcgis-web-mcp`**. It ships the bundled `dist/local.mjs`, so `npx` runs the server
+without a clone, an install step or a build:
+
+```bash
+npx -y arcgis-web-mcp@0.10.0 --version     # 0.10.0
+```
+
+Register the published package with Claude Code:
+
+```bash
+claude mcp add arcgis-portal \
+  --env ARCGIS_PORTAL_URL=https://your-portal.example.com/portal \
+  --env AUTH_MODE=token --env ARCGIS_TOKEN=your-token \
+  -- npx -y arcgis-web-mcp@0.10.0
+```
+
+Pin the version (`@0.10.0`) instead of following `latest`, so an upgrade is a change you make on purpose.
+`arcgis-portal-hub` is the same binary under its older name, so a config that already names it keeps working. The
+GitHub spec above stays useful when you want a commit that is not a release.
+
+A machine with no internet at all, or a container host: see [docs/offline/README.md](docs/offline/README.md).
+
 ## What it does
 
 - Search, inspect, move, share and protect items; folders, groups, users and roles.
@@ -47,7 +71,7 @@ as a second option for portals reachable from the internet.
 | --- | --- |
 | [Install and register](https://mahmoudamgad.github.io/arcgis-portal-hub/install.html) | Requirements, the build, registration in Claude Code and VS Code |
 | [Configuration](https://mahmoudamgad.github.io/arcgis-portal-hub/configuration.html) | Environment variables, auth modes |
-| [Tools](https://mahmoudamgad.github.io/arcgis-portal-hub/tools.html) | All 27 tools, one line each |
+| [Tools](https://mahmoudamgad.github.io/arcgis-portal-hub/tools.html) | All 31 tools, one line each |
 | [Build a dashboard](https://mahmoudamgad.github.io/arcgis-portal-hub/dashboards.html) | A worked example from a layer to a published dashboard |
 | [Portal profile](https://mahmoudamgad.github.io/arcgis-portal-hub/profile.html) | The profile fields, and what "estimated" means |
 | [Version compatibility](https://mahmoudamgad.github.io/arcgis-portal-hub/compatibility.html) | Which release ships which app build |
@@ -55,6 +79,11 @@ as a second option for portals reachable from the internet.
 | [Known limitations](https://mahmoudamgad.github.io/arcgis-portal-hub/limitations.html) | What it does not do |
 
 The Arabic deployment guide is [README.ar.md](README.ar.md).
+
+## License
+
+MIT: see [LICENSE](LICENSE). ArcGIS, ArcGIS Online and ArcGIS Enterprise are trademarks of Esri; this project is not
+affiliated with, endorsed or sponsored by Esri.
 
 ---
 
