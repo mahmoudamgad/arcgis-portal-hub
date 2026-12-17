@@ -52,12 +52,16 @@ node dist/local.mjs</code></pre>
   <code>413</code> and never buffered.</li>
   <li><code>POST /mcp</code> speaks MCP (Streamable HTTP) and needs <code>Authorization: Bearer $MCP_HTTP_TOKEN</code>.
   Without it, or with the wrong token, the answer is <code>401</code> and no tool call runs.</li>
-  <li><code>GET /health</code> answers without a token: <code>{"status":"ok","version":"...","read_only":true,"tools":21}</code>.
-  It says nothing about the portal or the signed-in user, so a probe can use it.</li>
+  <li><code>GET /health</code> answers without a token: <code>{"status":"ok","version":"...","read_only":false,"tools":31}</code>.
+  <code>tools</code> is what this deployment exposes, not what the server registers: with <code>MCP_READ_ONLY=1</code>
+  the same answer says <code>"read_only":true,"tools":25</code>. It says nothing about the portal or the signed-in user,
+  so a probe can use it.</li>
   <li>Every request is served by a fresh server and transport: there is no session between requests, so two clients
   cannot share one and a restart leaves no half-open state.</li>
   <li>The server refuses to start without a token of at least 16 characters. It is plain HTTP: put it behind a reverse
-  proxy that terminates TLS, and do not publish the port directly.</li>
+  proxy that terminates TLS, and do not publish the port directly. The proxy has to pass the path through unchanged:
+  the gate that recognises a geoprocessing job submission reads the <code>GPServer</code> segment of the path, so a
+  proxy that rewrites paths defeats it (see <a href="limitations.html">Known limitations</a>).</li>
 </ul>
 <p>A client that speaks Streamable HTTP points at <code>https://your-host/mcp</code> with the bearer token as its
 authorization header. The ArcGIS sign-in is separate and comes from the environment
@@ -100,8 +104,10 @@ env file, the health and tool calls that prove it, and what to do when the load 
 <h2>The switches, and where they are enforced</h2>
 <table>
   <tr><th>Variable</th><th>What it does</th></tr>
-  <tr><td><code>MCP_READ_ONLY=1</code></td><td>Lists only the read actions: the six tools that have none are hidden,
-  and inside a tool that both reads and writes only its read actions run. A write is refused with
+  <tr><td><code>MCP_READ_ONLY=1</code></td><td>Lists only the read actions: of the 31 registered tools the six that
+  have none are hidden - <code>portal_item_create</code>, <code>portal_item_data_update</code>,
+  <code>portal_item_clone</code>, <code>portal_share</code>, <code>portal_publish</code>, <code>portal_layer</code> - so
+  25 are exposed, and inside a tool that both reads and writes only its read actions run. A write is refused with
   <code>read_only</code> before anything is sent, including through <code>portal_batch</code> and a
   <code>portal_rest</code> POST.</td></tr>
   <tr><td><code>MCP_TOOLS=a,b,c</code></td><td>Exposes only the named tools. Anything else is refused with
