@@ -35,6 +35,14 @@
 <h2>One portal per server process</h2>
 <p><code>ARCGIS_PORTAL_URL</code> is fixed at start-up. To work against two portals, run two servers.</p>
 
+<h2>A path-rewriting proxy defeats the job gate</h2>
+<p>The gate recognises a geoprocessing job submission by the <code>GPServer</code> segment of the path. A reverse proxy
+that rewrites paths, or a gateway that flattens them, turns
+<code>.../rest/services/Clip/GPServer/submitJob</code> into <code>.../rest/services/Clip/submitJob</code>: the segment is
+gone, the request looks like a plain GET, and it is not gated - no <code>confirm</code>, and the audit trail records the
+call as a read rather than as the write it is. Do not put a path-rewriting proxy in front of this server. A proxy that
+terminates TLS and passes the path through unchanged is fine.</p>
+
 <h2>ArcGIS Online and Enterprise are not identical</h2>
 <p>Enterprise portals federate their own servers, and some endpoints behave differently (token generation, hosting server discovery, app versions). The server handles both, but a workflow tested on ArcGIS Online can need a change on an Enterprise portal.</p>
 

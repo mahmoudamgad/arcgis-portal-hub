@@ -4,8 +4,8 @@ The manual for `arcgis-web-mcp` 0.10.0: what the server is, how it is put togeth
 three sign-in modes, every configuration variable, running it locally and on Cloudflare, working against
 several portals at once, and what it guarantees and refuses to do.
 
-Everything below was checked against the code at tag `v0.10.0` (`npm run type-check`, `npm test`: 410 tests
-in 46 files, and `npm run build:local` producing the committed `dist/local.mjs`).
+Everything below was checked against the code at tag `v0.10.0` (`npm run type-check`, `npm test`: 510 tests
+in 57 files, and `npm run build:local` producing the committed `dist/local.mjs`).
 
 ## What it is
 
@@ -167,7 +167,7 @@ node dist/local.mjs                # stdio server: logs on stderr, MCP on stdout
 ```
 
 `dist/local.mjs` is committed, so `npx -y github:mahmoudamgad/arcgis-portal-hub` runs without a build. Add
-`#v0.10.0` to pin a release. The local path is the primary one and the only one that works with a portal
+`#v0.10.0` to pin a release. The package is also on npm: `npx -y arcgis-web-mcp@0.10.0` runs the same file. The local path is the primary one and the only one that works with a portal
 behind a VPN or on an intranet.
 
 ## Running it on a Cloudflare Worker
@@ -217,7 +217,9 @@ Two switches the operator sets, not the model:
 
 - `MCP_READ_ONLY=1` (also `true`, `yes`, `on`) refuses every call that can change data, before anything is
   sent. It works per action, not per tool: a tool that both reads and writes stays listed with only its read
-  actions, so reading stays whole and writing is impossible.
+  actions, so reading stays whole and writing is impossible. Of the 31 tools, the six that only write are hidden
+  entirely - `portal_item_create`, `portal_item_data_update`, `portal_item_clone`, `portal_share`, `portal_publish`
+  and `portal_layer` - so a read-only deployment exposes 25, which is what `/health` reports as `tools`.
 - `MCP_TOOLS=portal_search,portal_item,...` exposes only the tools you name. The rest are neither listed nor
   callable.
 

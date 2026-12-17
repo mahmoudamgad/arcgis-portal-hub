@@ -3,7 +3,7 @@
 دليل `arcgis-web-mcp` 0.10.0: السيرفر ده إيه، اتبنى إزاي، الأدوات الـ31، طرق الدخول التلاتة، كل متغير إعداد،
 التشغيل المحلي وعلى Cloudflare، الشغل على أكتر من بورتال، وإيه اللي السيرفر بيضمنه وإيه اللي بيرفضه.
 
-كل اللي تحت اتأكد من الكود على tag `v0.10.0` (`npm run type-check`، و`npm test`: 410 تست في 46 ملف، و
+كل اللي تحت اتأكد من الكود على tag `v0.10.0` (`npm run type-check`، و`npm test`: 510 تست في 57 ملف، و
 `npm run build:local` بيطلع نفس `dist/local.mjs` المرفوع).
 
 ## السيرفر ده إيه
@@ -144,7 +144,8 @@ npm run build:local                # -> dist/local.mjs
 node dist/local.mjs                # سيرفر stdio: اللوج على stderr وMCP على stdout
 ```
 
-`dist/local.mjs` مرفوع في الريبو، فـ`npx -y github:mahmoudamgad/arcgis-portal-hub` بيشتغل من غير build. وزوّد
+`dist/local.mjs` مرفوع في الريبو، فـ`npx -y github:mahmoudamgad/arcgis-portal-hub` بيشتغل من غير build. والحزمة
+كمان على npm: `npx -y arcgis-web-mcp@0.10.0` بيشغّل نفس الملف. وزوّد
 `#v0.10.0` لو عايز تثبّت إصدار. المسار المحلي هو الأساسي، وهو الوحيد اللي بيشتغل مع بوابة على VPN أو إنترانت.
 
 ## التشغيل على Cloudflare Worker
@@ -191,7 +192,9 @@ node dist/local.mjs
 
 - `MCP_READ_ONLY=1` (وكمان `true` و`yes` و`on`) بيرفض أي نداء ممكن يغيّر داتا قبل ما يتبعت أي حاجة. الشغل
   بالـaction مش بالأداة: الأداة اللي بتقرا وبتكتب بتفضل معروضة بأكشنات القراءة بس، فالقراءة تفضل كاملة والكتابة
-  مستحيلة.
+  مستحيلة. ومن الـ31 أداة، الستة اللي بتكتب بس بتتشال خالص — `portal_item_create` و`portal_item_data_update`
+  و`portal_item_clone` و`portal_share` و`portal_publish` و`portal_layer` — فالنسخة read-only بتعرض 25 أداة، وده
+  اللي `/health` بيرجّعه في `tools`.
 - `MCP_TOOLS=portal_search,portal_item,...` بيعرض الأدوات اللي بتسميها بس. الباقي مش بيتعرض ومش بيتنادى.
 
 الاتنين مطبّقين في تلات حتت بالتصميم: القايمة اللي الكلاينت بيشوفها، والغلاف اللي كل نداء بيعدي منه، والأداتين

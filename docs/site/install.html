@@ -37,19 +37,20 @@ npm run build:local          # -&gt; dist/local.mjs (committed, so a clone can r
 node dist/local.mjs          # stdio server: logs to stderr, MCP on stdout</code></pre>
 
 <h2>Run it without a clone (npx)</h2>
-<p><code>dist/local.mjs</code> is committed and <code>package.json</code> exposes it as the <code>arcgis-portal-hub</code> bin, so npx can run it straight from the repository:</p>
+<p>The package is published as <code>arcgis-web-mcp</code>; 0.10.0 went up on 16 December 2026. It carries the bundled
+<code>dist/local.mjs</code> and has no dependencies, so npx runs the server with no install step and no build:</p>
+<pre><code>npx -y arcgis-web-mcp@0.10.0 --version     # 0.10.0
+npx -y arcgis-web-mcp@0.10.0               # the stdio server</code></pre>
+<p><code>arcgis-portal-hub</code> is the same binary under its older name, so a config that names it keeps working. A
+commit that is not a release is still reachable straight from the repository, which follows <code>main</code>:</p>
 <pre><code>npx -y github:mahmoudamgad/arcgis-portal-hub</code></pre>
-<p>The package is published as <code>arcgis-web-mcp</code>, so the shorter form is a bare package name:
-<code>npx -y arcgis-web-mcp@0.10.0</code>. It carries the same committed <code>dist/local.mjs</code>, and
-<code>arcgis-portal-hub</code> is the same binary under its older name. The GitHub spec above stays useful for a commit
-that is not a release.</p>
 
 <h2>Register it in Claude Code</h2>
 <pre><code>claude mcp add arcgis-portal \
   --env ARCGIS_PORTAL_URL=https://your-portal.example.com/portal \
   --env AUTH_MODE=token \
   --env ARCGIS_TOKEN=your-token \
-  -- npx -y github:mahmoudamgad/arcgis-portal-hub</code></pre>
+  -- npx -y arcgis-web-mcp@0.10.0</code></pre>
 <p>On Windows (cmd) npx resolves to a <code>.cmd</code> shim, so it needs <code>cmd /c</code> in front of the command.</p>
 
 <h2>Register it in VS Code or another client</h2>
@@ -71,14 +72,19 @@ that is not a release.</p>
 <h2>Check that it works</h2>
 <p>Ask the agent to call <code>portal_whoami</code>. It returns the signed-in user, the organization and the platform. If that answers, everything else will reach the same portal with the same account.</p>
 <h2>Pin a release</h2>
-<p><code>npx -y github:mahmoudamgad/arcgis-portal-hub</code> follows <code>main</code>, which is what you want while you
-are trying it. For a deployment that must not move under you, pin the tag instead:
-<code>npx -y github:mahmoudamgad/arcgis-portal-hub#v0.10.0</code>. A tag is a fixed commit, so the same command keeps
-running the same code until you change the number.</p>
+<p>Pin the version in the package spec, so an upgrade is a change you make on purpose:
+<code>npx -y arcgis-web-mcp@0.10.0</code> keeps running 0.10.0 until you change the number. The GitHub form pins a
+commit instead - <code>npx -y github:mahmoudamgad/arcgis-portal-hub#v0.10.0</code> - and without a ref it follows
+<code>main</code>, which is what you want while you are trying it.</p>
 <h2>What is committed, and what is built</h2>
 <p><code>dist/</code> is in <code>.gitignore</code> because it is a build output - except <code>dist/local.mjs</code>,
 which is committed on purpose: that is the file <code>npx</code> runs, so the repository has to carry it, and CI fails a
 push whose committed <code>dist/local.mjs</code> differs from a fresh <code>npm run build:local</code>. If you change
 <code>src/</code>, rebuild before you commit.</p>
+<h2>The full manual</h2>
+<p>Everything on this page is the short version. The manual covers the architecture, all 31 tools, every variable, the
+three sign-in modes, the audit trail, running several portals at once, and what the server refuses to do:
+<a href="https://github.com/mahmoudamgad/arcgis-portal-hub/blob/main/docs/multi-portal/README.md">docs/multi-portal/README.md</a>
+(Arabic: <code>README.ar.md</code> in the same folder).</p>
 <footer>ArcGIS Web MCP v0.10.0. Built and maintained by Mahmoud Amgad.
 <a href="https://github.com/mahmoudamgad/arcgis-portal-hub">Source on GitHub</a></footer></main></body></html>
