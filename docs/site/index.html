@@ -29,6 +29,9 @@
 <p class="ver">0.10.0 adds ArcGIS Server administration (<code>portal_server</code>) and geoprocessing
 (<code>portal_geoprocessing</code>): see <a href="server-admin.html">Server administration</a> and
 <a href="geoprocessing.html">Geoprocessing</a>.</p>
+<p class="ver">Try it without installing: <a href="https://arcgis-web-mcp-demo.mahmoud-games.workers.dev">the
+read-only demo</a> - six read tools over a sample portal, with no ArcGIS account and no network, or run it yourself with
+<code>npx arcgis-web-mcp --demo</code>.</p>
 <h2>What it is</h2>
 <p>MCP (Model Context Protocol) is how a coding agent calls tools outside itself. This server speaks MCP and translates each call into ArcGIS REST. It runs <strong>locally over stdio</strong> on the machine that can reach your portal, which is what makes it work for an intranet portal behind a VPN; a Cloudflare Worker path exists as a second option for portals reachable from the internet.</p>
 

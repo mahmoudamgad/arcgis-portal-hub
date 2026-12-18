@@ -71,7 +71,11 @@ export async function demoWorker(request: Request): Promise<Response> {
 			enableDnsRebindingProtection: true, allowedHosts: [url.host] });
 		await server.connect(transport);
 		try {
-			return await transport.handleRequest(request);
+			// the body is read here, before the server closes: an SSE answer is a stream, and returning it unread would
+			// hand the runtime a stream whose producer is already shut
+			const response = await transport.handleRequest(request);
+			const body = await response.text();
+			return new Response(body, { status: response.status, headers: response.headers });
 		} finally {
 			await server.close().catch(() => undefined);
 		}
