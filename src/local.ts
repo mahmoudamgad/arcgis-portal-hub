@@ -18,6 +18,7 @@
  *   MCP_HTTP_ALLOWED_HOSTS   comma-separated host[:port] values a proxy or tunnel sends; the bind address, loopback and
  *                       this machine's own name are always accepted
  *   MCP_HTTP_MAX_BODY_BYTES  largest request body accepted (default 4 MiB)
+ *   MCP_DEMO=1 (or --demo)  read-only demo: sample data, no portal, no credentials, no network
  *
  * stdout carries the MCP protocol; every log line goes to stderr.
  */
@@ -57,6 +58,14 @@ async function main(): Promise<void> {
 	if (tooOld) {
 		note(tooOld);
 		process.exit(1);
+	}
+
+	// The demo: read-only, sample data, no portal and no network. It answers on / (a page), /demo/call and /mcp.
+	const demo = process.argv.includes("--demo") || ["1", "true", "yes", "on"].includes(String(process.env.MCP_DEMO ?? "").trim().toLowerCase());
+	if (demo) {
+		const { startDemo } = await import("./demo/server");
+		await startDemo(process.env);
+		return;
 	}
 
 	const files = loadEnvFiles();

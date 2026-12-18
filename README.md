@@ -7,6 +7,11 @@ sign-in, and the server never sees your password.
 **Documentation: https://mahmoudamgad.github.io/arcgis-portal-hub/** — the full site: install, configuration, every
 tool, a worked dashboard example, the portal profile and version compatibility.
 
+**Try it first, without installing anything: https://arcgis-web-mcp-demo.mahmoud-games.workers.dev** — a read-only
+demo of six of the read tools over a small sample portal. It has no ArcGIS account, no credentials and no network, so it
+cannot touch a real portal; the page runs the tools and shows their real answers, and `/mcp` on the same host is an MCP
+endpoint a client can connect to. Run the same thing locally with `npx arcgis-web-mcp --demo`.
+
 ## Quick start
 
 Requires **Node.js 22 or newer**.

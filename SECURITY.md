@@ -2,20 +2,27 @@
 
 ## Reporting a vulnerability
 
-Report it privately to **security@[OPERATOR DOMAIN]**, and only to that address: please do not open a public issue, and do
-not test against a portal or an account you do not own.
+Report it privately: open the repository's **Security** tab and choose **Report a vulnerability** (GitHub private
+advisory), and do not open a public issue. If private reporting is not enabled on the repository, contact the maintainer
+through the address on their GitHub profile and say it is a security report. Please do not test against a portal or an
+account you do not own.
 
 Include what you did, what happened, what you expected, and the version (`node dist/local.mjs --version`, or the release
 tag). If the report involves a credential, describe it; do not send the credential itself.
 
 | | |
 | --- | --- |
-| Contact | security@[OPERATOR DOMAIN] (placeholder: fill in before publishing) |
+| Contact | the repository's Security tab (private advisory), or the maintainer's address on GitHub |
 | Acknowledgement | within 3 working days |
 | First assessment | within 10 working days |
 | Disclosure | coordinated; we will agree a date with you, and credit you unless you prefer otherwise |
 
 There is no bug bounty. This is a small project: the commitment above is time, not money.
+
+The security model itself - where the token lives, why it is not sent anywhere else, what the audit log records, what is
+masked and what is not - is written out in [`docs/site/security.html`](docs/site/security.html), and published with the
+rest of the docs at <https://mahmoudamgad.github.io/arcgis-portal-hub/security.html>. Each claim there names the file it
+was read from.
 
 ## Supported versions
 

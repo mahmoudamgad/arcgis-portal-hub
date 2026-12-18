@@ -56,6 +56,18 @@ export class ArcGISError extends Error {
 
 export type Fetch = typeof fetch;
 
+/**
+ * The fetch every request uses when a call passes none. It is a variable rather than the global on purpose: the demo
+ * deployment replaces it with one that answers from a sample dataset and refuses every other host, and a runtime that
+ * makes `globalThis` read-only (a Worker does) still gets the demo's answers instead of the network's.
+ */
+let activeFetch: Fetch = (input, init) => fetch(input as RequestInfo | URL, init);
+
+/** Replaces the fetch every request uses; null puts the global one back. */
+export function setDefaultFetch(next: Fetch | null): void {
+	activeFetch = next ?? ((input, init) => fetch(input as RequestInfo | URL, init));
+}
+
 /** How long one ArcGIS request may take before the call gives up on it (uploads get longer: they carry a file). */
 export const REQUEST_TIMEOUT_MS = 30_000;
 export const UPLOAD_TIMEOUT_MS = 90_000;
@@ -151,7 +163,7 @@ async function tokenCall(portal: string, form: Record<string, string>, fetchImpl
 
 export function exchangeCode(
 	opts: { portal: string; clientId: string; redirectUri: string; code: string; verifier: string },
-	fetchImpl: Fetch = fetch,
+	fetchImpl: Fetch = activeFetch,
 ): Promise<TokenResponse> {
 	return tokenCall(opts.portal, {
 		grant_type: "authorization_code",
@@ -164,7 +176,7 @@ export function exchangeCode(
 
 export function refreshAccessToken(
 	opts: { portal: string; clientId: string; refreshToken: string },
-	fetchImpl: Fetch = fetch,
+	fetchImpl: Fetch = activeFetch,
 ): Promise<TokenResponse> {
 	return tokenCall(opts.portal, {
 		grant_type: "refresh_token",
@@ -192,7 +204,7 @@ export async function arcgisRequest(
 	url: string,
 	params: Record<string, unknown>,
 	token: string | null,
-	fetchImpl: Fetch = fetch,
+	fetchImpl: Fetch = activeFetch,
 ): Promise<any> {
 	const form = new URLSearchParams({ f: "json" });
 	for (const [key, value] of Object.entries(params)) {
@@ -307,7 +319,7 @@ async function parseArcGIS(res: Response, url: string, token?: string | null): P
  * reason, and says in its description which GETs submit work.
  */
 export async function arcgisGet(url: string, params: Record<string, unknown>, token: string | null,
-	fetchImpl: Fetch = fetch): Promise<any> {
+	fetchImpl: Fetch = activeFetch): Promise<any> {
 	const u = new URL(url);
 	u.searchParams.set("f", "json");
 	for (const [key, value] of Object.entries(params)) {
@@ -325,7 +337,7 @@ export type UploadFile = { name: string; content: string | Uint8Array; type: str
 
 /** Multipart upload (addItem with a file). Measured: a CSV added as `text` cannot be analyzed or published. */
 export async function arcgisUpload(url: string, params: Record<string, unknown>,
-	file: UploadFile, token: string | null, fetchImpl: Fetch = fetch): Promise<any> {
+	file: UploadFile, token: string | null, fetchImpl: Fetch = activeFetch): Promise<any> {
 	const form = new FormData();
 	form.set("f", "json");
 	for (const [key, value] of Object.entries(params)) {
@@ -344,7 +356,7 @@ export async function arcgisUpload(url: string, params: Record<string, unknown>,
  * a hostname means "free"), so it is returned rather than thrown. The caller checks the host first.
  */
 export async function hubApi(url: string, method: "GET" | "POST" | "DELETE", body: unknown, token: string,
-	fetchImpl: Fetch = fetch): Promise<{ status: number; body: any }> {
+	fetchImpl: Fetch = activeFetch): Promise<{ status: number; body: any }> {
 	return withTimeout(url, REQUEST_TIMEOUT_MS, async (signal) => {
 		const res = await fetchImpl(url, { method, signal, headers: { Authorization: token, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
 			...(body === undefined ? {} : { body: JSON.stringify(body) }) });

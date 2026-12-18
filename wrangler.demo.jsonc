@@ -1,0 +1,19 @@
+/**
+ * The read-only demo as its own Worker: `npx wrangler deploy --config wrangler.demo.jsonc`.
+ *
+ * It needs no secrets and no KV: the demo has no ArcGIS account, no sign-in and no network, and its six read tools answer
+ * from the dataset in src/demo. Deploying it does not touch any other Worker.
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "arcgis-web-mcp-demo",
+	"main": "src/demo/index.ts",
+	"minify": true,
+	"compatibility_date": "2026-10-19",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"vars": {
+		"MCP_DEMO": "1"
+	},
+	"observability": { "enabled": true },
+	"dev": { "port": 8788 }
+}
